@@ -134,6 +134,9 @@ gateway:
         title: "Rabhadh rogha samhla"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: '`/model reset` — glan sárú an tseisiúin seo'
+    reset_done: Glanadh sárú mhúnla an tseisiúin — `{model}` (réamhshocrú an chainéil/domhanda) in úsáid anois. Coinníodh stair an chomhrá.
+    reset_none: Níl aon sárú múnla gníomhach sa seisiún seo — tá `{model}` (réamhshocrú an chainéil/domhanda) in úsáid cheana.
   agents:
     header: "🤖 **Gníomhairí & Tascanna Gníomhacha**"
     active_agents: "**Gníomhairí gníomhacha:** {count}"
@@ -224,6 +227,9 @@ gateway:
     share_hint: "Roinn na naisc seo le foireann Hermes le haghaidh tacaíochta."
     report_label: "Tuairisc"
     local_refused: "Coinníonn `/debug local` an tuarascáil ar an meaisín a ritheann Hermes, mar sin níl sé ar fáil ó chomhrá. Seol `/debug` chun an achoimre a uaslódáil."
+    upload_hint: Níor uaslódáladh aon rud. Seol `/debug upload` chun an achoimre a uaslódáil.
+    upload_hint_local: Níor uaslódáladh aon rud. Seol `/debug upload` chun an achoimre a uaslódáil, nó `/debug local` chun í a fheiceáil anseo.
+    nous_refused: 'Níor uaslódáladh aon rud. Níl uaslódálacha príobháideacha Nous ar fáil as seo: rith `hermes debug share --nous` i dteirminéal, nó úsáid Send diagnostics san aip deisce. Uaslódálann `/debug upload` an achoimre chuig greamán poiblí ina ionad sin.'
   deny:
     stale: "❌ Ordú diúltaithe (bhí an cead imithe i léig)."
     no_pending: "Níl aon ordú ag fanacht le diúltú."
@@ -388,6 +394,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — seisiún tosaithe gan teideal."
     title_empty_untitled: "\n💡 Tá an teideal folamh tar éis glanta — seisiún tosaithe gan teideal."
     tip: "\n✦ Leid: {tip}"
+    paused_left: "\n⚠️ Tá {count} teachtaireacht a sheol tú agus an comhrá roimhe ar sos fós sábháilte ar an gcomhrá roimhe, gan freagra. Chun iad a rith: /resume {session_id}, ansin {discard}."
   restart:
     in_progress: "⏳ Tá atosú gateway ar siúl cheana féin..."
     restarting: "🔄 Ag atosú gateway. Mura gcuirfear in iúl duit laistigh de 60 soicind, atosaigh ón gconsól le `hermes gateway restart`."
@@ -489,6 +496,20 @@ gateway:
       provider_usage_plus_estimate: "úsáid an tsoláthraí + teachtaireachtaí nua measta"
     source_line: "Foinse: {source}; is meastacháin áitiúla iad na comhairimh chatagóire."
     hint_all: "Úsáid /context all le haghaidh costas de réir scile agus de réir tacar uirlisí."
+    cache_warm: 'Taisce an phrompta: te go dtí {until} ({remaining} fágtha; {ttl}, {confidence}).'
+    cache_expired: 'Taisce an phrompta: chuaigh in éag {ago} ó shin ({ttl}, {confidence}); athphróiseálfaidh an chéad teachtaireacht eile an prompta iomlán.'
+    cache_maybe_warm: "Taisce an phróimpte: d'fhéadfadh sí a bheith te go dtí {until} ({remaining} eile ar a mhéad; {ttl}, {confidence})."
+    cache_unknown_moved: "Taisce an phrompta: anaithnid (d'athraigh an bealach, an seisiún nó an comhthéacs ón iarratas taisce deireanach)."
+    cache_unknown_route: 'Taisce an phrompta: anaithnid (ní fhoilsíonn an soláthraí seo a choinneáil taisce).'
+    cache_unknown_runtime: 'Taisce an phróimpte: anaithnid (socraíonn an timpeallacht rite seo a roghanna taisce féin, nach féidir le Hermes a fheiceáil).'
+    cache_unknown_storage: 'Taisce an phróimpte: anaithnid (níorbh fhéidir stór an tseisiúin a léamh).'
+    cache_warming_off: 'Coimeád beo: múchta (chaill faoi dhó).'
+    cache_tier_pending: 'Leibhéal: 5m go dtí go rachaidh an taisce 5 nóiméad in éag den chéad uair, ansin 1h.'
+    cache_learned: 'Foghlamtha: {rule}.'
+    cache_confidence:
+      proven: cruthaithe
+      declared: fógartha
+      assumed: glactha leis
   status:
     header: "📊 **Stádas Hermes Gateway**"
     matrix_scope_header: "**Scóip Matrix:**"
@@ -593,6 +614,7 @@ gateway:
     last_lines: "{msg}\n\nLínte deiridh:\n```\n{tail}\n```"
     managed_action: "Hermes Agent a nuashonrú"
     not_applicable: "✗ Ní bhaineann `hermes update` leis an suiteáil seo ({method}).\nNuashonraigh le: {command}"
+    already_running: ⏳ Tá nuashonrú ar siúl cheana; ní fhreagraíonn ach an té a thosaigh é a cheisteanna. Fan go gcríochnóidh sé, ansin bain triail as /update arís.
   usage:
     rate_limits: "⏱️ **Teorainneacha Ráta:** {state}"
     header_session: "📊 **Úsáid Comharthaí Seisiúin**"
@@ -677,6 +699,7 @@ gateway:
     none_marker: "(ceann ar bith)"
     none_value: "ceann ar bith"
     unknown_value: "anaithnid"
+    fallback_model_suffix: ' — cúltaca do `{primary}`'
   exec_approval:
     header: "Ba mhaith le Hermes ordú a rith a dteastaíonn do chead uaidh"
     reason_label: "Cén fáth ar bratacháladh é"
@@ -697,6 +720,11 @@ gateway:
     text_choice_joiner: ", "
     text_choice_last: ", nó {choice}.\n"
     text_body: "{heading}\n```\n{command}\n```\n{reason_label}: {reason}\n\n"
+    not_requester: Ní féidir ach le {requester} an cead seo a fhreagairt.
+    not_requester_admins_only: Ní féidir ach le riarthóir nó le ceadaitheoir liostaithe an cead seo a fhreagairt.
+    truncated_full_above: 'Réamhamharc giorraithe: tá an t-ordú iomlán ({total} carachtar) sa teachtaireacht thuas.'
+    truncated_deny_only: Réamhamharc giorraithe ({total} carachtar) agus níorbh fhéidir an t-ordú iomlán a thaispeáint anseo, mar sin níl ach Diúltaigh ar fáil. Athbhreithnigh é sa CLI nó san aip Desktop.
+    text_prompt_deny_only: Tá an leid cheadaithe iomlán rófhada don ardán seo, mar sin níl ach Diúltaigh ar fáil. Athbhreithnigh é sa CLI nó san aip Desktop.
   notify:
     media_kind:
       audio: "fuaime"
@@ -765,6 +793,7 @@ gateway:
     no_credentials: "💡 Níorbh fhéidir liom ceangal le seirbhís na samhla AI, mar sin níor próiseáladh an teachtaireacht seo. Úsáid /login chun síniú isteach arís, nó /model chun samhail eile a roghnú. Má leanann sé ag teip, rith `hermes doctor` ar an óstach."
     cron_session_read_only: "💡 Baineann an comhrá seo le jab sceidealaithe agus ní ritheann sé ach an jab sin, mar sin níor ritheadh do theachtaireacht. Tosaigh comhrá nua chun í a sheoladh."
     workspace_unavailable: "💡 Níl fillteán oibre an chomhrá seo ann a thuilleadh ({path}), mar sin níor ritheadh do theachtaireacht. Athchruthaigh an fillteán, nó bog an comhrá go ceann eile (`/worktree new` sa CLI, “Move to project” san aip deisce), agus ansin seol do theachtaireacht arís."
+    launch_credentials_unavailable: ⚠️ Ní féidir leis an gcomhrá seo an eochair API ar tosaíodh leis a úsáid a thuilleadh{detail}, mar sin ní féidir aon rud a rith ann. Ní athraíonn comhrá oscailte go heochair eile as a stuaim féin, mar sin teipeann ar /retry ar an mbealach céanna. Úsáid /new chun comhrá nua a thosú le d'eochair reatha.
   skills:
     disabled: "Tá an scil **{name}** suiteáilte ach díchumasaithe.\nCumasaigh í le: `hermes skills config`"
     not_installed: "Tá an scil **{name}** ar fáil ach níl sí suiteáilte.\nSuiteáil í le: `hermes skills install {install_name}`"
@@ -816,6 +845,8 @@ gateway:
     unknown_mode: "Mód anaithnid `{arg}`. Úsáid `/busy queue`, `/busy steer`, nó `/busy interrupt`."
     save_failed: "Níorbh fhéidir an mód ionchuir gnóthach a shábháil sa chumraíocht. Mód gan athrú."
     set: "Mód ionchuir gnóthach socraithe go **`{mode}`** (sábháilte).\n_{behavior}_"
+    setup_timeout: ⏳ Chuaigh socrú an tseala i bhfostú gan aon ghníomhaíocht ón ngníomhaire agus cuireadh ar ceal é. Seol do theachtaireacht arís, le do thoil.
+    setup_waiting: ⏳ Tá an seal seo fós ag tosú ({minutes} nóim, gan ghníomhaíocht ón ngníomhaire fós). Tá do theachtaireacht sa scuaine. Úsáid /stop chun é agus gach rud sa scuaine a chur ar ceal.
   pause:
     resumed: "▶️ Atosaithe — glactar le hobair nua arís."
     not_paused: "Ní raibh Hermes ar sos."
@@ -864,6 +895,7 @@ gateway:
     ack_generate: "Ag giniúint AGENTS.md ó scanadh tionscadail…"
   moa:
     prepare_failed: "Theip ar sheal MoA a ullmhú."
+    managed_session: 'Níl /moa ar fáil sa seisiún seo: ritheann seisiúin mhód sábháilte, gan chumraíocht, kanban agus oibrí bainistithe gach seal ar a samhail féin. Seol an leid gan /moa.'
   quick_command:
     no_output: "Níor chuir an t-ordú aon aschur ar ais."
     timed_out: "Chuaigh an mear-ordú thar am (30s)."
@@ -1054,6 +1086,17 @@ platform:
       video_failed: "💡 Níorbh fhéidir an ceangaltán físe a sheachadadh."
       file_failed: "💡 Níorbh fhéidir an ceangaltán comhaid a sheachadadh ({name})."
       attachment_failed: "💡 Níorbh fhéidir an ceangaltán a sheachadadh."
+    vault_code:
+      title: 🔐 Cód fíoraithe do {site}
+      body: 'Tá cód aonúsáide (téacs nó ríomhphost) á iarraidh ag {site}. Brúigh an cnaipe agus clóscríobh é san fhoirm a osclaíonn: téann sé díreach isteach sa leathanach agus ní phostáiltear anseo é choíche.'
+      button: Cuir isteach cód
+      modal_title: Cód do {site}
+      input_label: Cód aonúsáide
+      submitted: Cód seolta; á chur isteach sa leathanach.
+      ended: Tá an t-iarratas cóid seo thart; níor cuireadh aon rud isteach.
+      not_author: Ní féidir ach leis an duine a thosaigh an t-iarratas seo an cód a chur isteach.
+      submitted_footer: ✓ Cód seolta
+    response_as_file: '📎 Freagra fada: tá an téacs iomlán ceangailte.'
   weixin:
     voice_as_attachment: "[teachtaireacht ghutha mar cheangaltán]"
   signal:
@@ -1077,6 +1120,8 @@ platform:
       resolved_session: "Ceadaithe don seisiún"
       resolved_always: "Ceadaithe go buan"
       resolved_deny: "Diúltaithe"
+      no_longer_pending: ⌛ Níl an cead seo ar feitheamh a thuilleadh (chuaigh sé in éag nó freagraíodh in áit eile é)
+      click_failed: ⚠️ Níorbh fhéidir do rogha a thaifeadadh. Cliceáil arís, nó freagair le /approve nó /deny.
     slash_confirm:
       already_resolved: "Tá an leid seo réitithe cheana féin~"
       approve_once: "Ceadaigh uair amháin"
@@ -1319,6 +1364,11 @@ platform:
       update_answered: "Leid nuashonraithe freagraithe: {answer}"
       affirm_word: "Tá"
       negate_word: "Níl"
+      multi_hint: Roghnaigh ceann amháin nó níos mó, ansin tapáil Seol.
+      send: ✅ Seol
+      selected_count: 'Roghnaithe: {count}'
+      select_one: Roghnaigh rogha amháin ar a laghad ar dtús.
+      toggle_failed: Níorbh fhéidir an rogha a nuashonrú — tapáil arís.
     media:
       download_failed: "💡 Níorbh fhéidir do {kind}{name} a íoslódáil ({error}). Bain triail as é a sheoladh arís le do thoil."
       named_suffix: " ({name})"
@@ -1348,6 +1398,9 @@ platform:
       appended_by: "— {label} ag {user}"
     user_fallback: "Úsáideoir"
     install_hint: "Rith `hermes setup` chun tacaíocht Telegram a shuiteáil."
+    vault_code:
+      body: Freagair an teachtaireacht seo leis an gcód. Scriosann Hermes do fhreagra láithreach agus cuireann sé an cód isteach sa leathanach; ní fheiceann an tsamhail é riamh.
+      delete_failed: Níorbh fhéidir do fhreagra a scriosadh anseo. Scrios féin é, le do thoil.
   slack:
     approval:
       fallback_text: "💡 Cead ordaithe de dhíth: {command}"
@@ -1470,6 +1523,12 @@ platform:
     media:
       gif_downgraded: "[GIF íosghrádaithe go comhad]"
       gif_downgraded_caption: "[GIF íosghrádaithe go comhad]\n{caption}"
+    clarify:
+      title: Tá d'ionchur de dhíth ar Hermes
+      other: ✏️ Eile (clóscríobh freagra)
+      awaiting_typed: Ag fanacht le freagra clóscríofa ó {user}…
+    picker:
+      apply_error: 'Earráid agus an rogha á cur i bhfeidhm: {error}'
   google_chat:
     clarify:
       other_button: "Eile / clóscríobh freagra"
@@ -1778,6 +1837,8 @@ slash:
     description: "Uaslódáil tuairisc dhífhabhtaithe (eolas córais + logaí) agus faigh naisc in-roinnte"
   quit:
     description: "Scoir den CLI (úsáid --delete chun stair an tseisiúin a bhaint freisin)"
+  rewind:
+    description: Athchas go leid níos luaithe chun í a chur in eagar & a athsheoladh, nó gabhlaigh as sin (Esc Esc)
 cli:
   modern:
     thought_for: "Smaoinigh ar feadh {seconds}s"
@@ -2106,6 +2167,8 @@ cli:
     restored_from_session: "Samhail aischurtha ón seisiún: {model}"
     could_not_load_config: "❌ níorbh fhéidir an chumraíocht a lódáil: {error}"
     tip_reset_new_session: "Leid: tosaíonn `/reset` seisiún nua láithreach."
+    reset_none: Ar an réamhshocrú cumraithe cheana ({model}) — níl aon rud le hathshocrú.
+    reset_no_default: Níl model.default in config.yaml — níl aon rud le filleadh air.
   single_query:
     query_label: "Iarratas:"
     kanban_run_reclaimed: "kanban: athghabhadh rith an oibrí seo roimh dó tosú; ag scor"
@@ -2248,6 +2311,7 @@ cli:
     shutting_down: "Ag múchadh… (seisiún á chríochnú)"
     session_deleted: "✓ Seisiún {session_id} scriosta"
     session_delete_missing: "✗ Níor aimsíodh seisiún {session_id} le scriosadh"
+    vscode_images_hint: 'Is féidir le VS Code íomhánna lánrúin a thaispeáint anseo: cas air terminal.integrated.enableImages sna socruithe.'
   voice:
     err_termux_app_missing: "Braitheadh pacáiste ordaithe Termux:API, ach tá an aip Android in easnamh.\nSuiteáil/nuashonraigh an aip Android Termux:API, ansin bain triail as /voice on arís."
     err_mic_access: "Teastaíonn rochtain ar an micreafón ón mód gutha.\nRith pkg install termux-api agus suiteáil an aip Android Termux:API, ansin bain triail as /voice on arís."
@@ -2701,6 +2765,7 @@ cli:
     stash_header_other: "📌 Taisce ({count} mír)"
     stash_footer: "↑↓ Enter=aischuir  D=scrios  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' cúltaca'
   stream:
     busy_skills_search: "Ag cuardach scileanna..."
     busy_skills_browse: "Ag lódáil scileanna..."
@@ -3452,6 +3517,24 @@ cli:
     sweep_archived_removed: "cartlannaithe + bainte → {ref}"
     sweep_archived_kept: "cartlannaithe, coinnithe ({reason}) → {ref}"
     discarded: "Worktree bainte agus a athruithe caite uait: {path}"
+  backtrack:
+    title: ↺ Tras-scríbhinn — roghnaigh leid le cur in eagar
+    keys_hint: Ag brabhsáil na tras-scríbhinne · ↑↓/jk scrollaigh · ←→/hl leideanna · ↵ cuir in eagar · f gabhlaigh · esc siar
+    prime_hint: esc arís chun an teachtaireacht roimhe seo a chur in eagar
+    no_previous: Níl aon teachtaireacht roimhe seo le cur in eagar.
+    editing_hint: ↺ Leid {number} á cur in eagar — athchasann Enter go dtí seo agus seolann · cealaíonn Esc Esc
+    edit_cancelled: ↺ Athchasadh cealaithe; níor baineadh aon rud.
+    rewound: ↺ Athchasta go leid {number} ({count} teachtaireacht curtha i gcartlann); an t-eagarthóireacht á seoladh.
+    forked: ⑂ Gabhlaithe roimh leid {number}; níor athraíodh an seisiún bunaidh {parent}. Cuir an leid thíos in eagar agus brúigh Enter chun é a sheoladh.
+    nothing: (._.) Níl aon leideanna níos luaithe le hathchasadh chucu.
+    target_changed: (x_x) D'athraigh an seisiún ó roghnaigh tú leid {number}; níor baineadh aon rud. Tá d'eagarthóireacht ar ais sa chumadóir.
+    invalid: (._.) Níl leid {value} ann — roghnaigh 1 go {total}.
+    usage: 'Úsáid: /rewind [N | fork N]'
+    rewind_failed: '(x_x) Theip ar an athchasadh; níor athraíodh an stair: {error}'
+  gateway_restart:
+    waiting: Tá Hermes ag atosú chun nuashonrú nó atosú a chríochnú; ag fanacht go dtiocfaidh sé ar ais…
+    timed_out: Níor tháinig Hermes ar ais óna atosú in am. Seiceáil `hermes gateway status`, ansin tosaigh `hermes` arís.
+    stopped: Stopadh ag fanacht le hatosú Hermes; níor tosaíodh aon rud.
 display:
   verb:
     web_search: "ag cuardach an ghréasáin"
@@ -4047,3 +4130,7 @@ plan_usage:
   large_notice_limit: "Samhail mhór: tá do theorainn {name} bainte amach ({resets})."
   large_notice_limit_stops: "Samhail mhór: tá do theorainn {name} bainte amach ({resets}), mar sin ní rithfidh sí go dtí sin."
   large_notice_percent: "Samhail mhór: úsáideann sí níos mó de d’úsáid plean in aghaidh na teachtaireachta. Teorainn mhíosúil na samhlacha móra: {percent} úsáidte."
+shared:
+  undo_rollback:
+    list: '↶ Comhaid a athraíodh sna seal a cealaíodh: {files}. Rith /rollback chun seicphointí a liostú agus ceann a athchóiriú.'
+    more: +{count} eile

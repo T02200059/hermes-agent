@@ -763,7 +763,6 @@ pickers.session.title: "Seisiúin"
 
 prompt.approval.always: "Ceadaigh i gcónaí"
 prompt.approval.deny: "Diúltaigh"
-prompt.approval.moreLines: "… +{0} líne eile (téacs iomlán thuas)"
 prompt.approval.once: "Ceadaigh uair amháin"
 prompt.approval.session: "Ceadaigh don seisiún seo"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "brabhsálaí ceangailte: {0}"
 slashCmd.ops.browser.connectedLive: "Brabhsálaí ceangailte le brabhsálaí beo den teaghlach Chromium trí CDP"
 slashCmd.ops.browser.disconnected: "brabhsálaí dícheangailte"
 slashCmd.ops.browser.endpoint: "Críochphointe: {0}"
-slashCmd.ops.browser.modeBrowserUse: "Brabhsálaí: mód Browser Use (browser_exec trí Browser Use CLI 3.0)"
-slashCmd.ops.browser.newSessionsOnly: "baineann sé le seisiúin nua — coinníonn an ceann seo a uirlisí reatha (/new chun ceann a thosú)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "úsáidfidh an chéad ghlao uirlise brabhsálaí eile an críochphointe CDP seo"
 slashCmd.ops.browser.notConnected: "níl an brabhsálaí ceangailte (bain triail as /browser connect <url> nó socraigh browser.cdp_url in config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(gan url ar fáil)"
 slashCmd.ops.browser.usage: "úsáid: /browser [connect|disconnect|status|use] [url] · go buan: socraigh browser.cdp_url in config.yaml"
-slashCmd.ops.browser.useDisabled: "Mód Browser Use díchumasaithe — uirlisí brabhsálaí ionsuite aischurtha"
-slashCmd.ops.browser.useEnabled: "Mód Browser Use cumasaithe — browser_exec trí Browser Use CLI 3.0"
-slashCmd.ops.browser.useUsage: "Úsáid: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: ".env athlódáilte ({0} athróg nuashonraithe)"
 slashCmd.ops.reloadEnv.reloadedOther: ".env athlódáilte ({0} athróg nuashonraithe)"
 slashCmd.ops.reloadMcp.complete: "athlódáil críochnaithe"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Roghnaigh samhail eile le /model
 userMessages.turn.layer.streaming.title: "Thit an ceangal le soláthraí na samhla i lár an fhreagra"
 userMessages.turn.notAnswered: "{0}. Níor freagraíodh do theachtaireacht."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: ní thacaíonn an gateway le polasaí seisiúin {0}; nuashonraigh/atosaigh an gateway
+    unsupportedSessionOptions: 'ní thacaíonn an gateway leis na roghanna seisiúin seo: {0}'
+  queue:
+    imagesNotRestored: Níor athcheanglaíodh {0} íomhá ón teachtaireacht curtha in eagar (d’athraigh an dréacht)
+    pasteNotApplied: 'greamú tréigthe: níl an dréacht inar greamaíodh é ann a thuilleadh'
+chatBits:
+  messageLine:
+    pasteSection: 'Téacs greamaithe #{0}'
+    pasteSectionHideHint: '{0} líne · cliceáil nó Ctrl+P le folú'
+    pasteSectionShowHint: '{0} líne · cliceáil nó Ctrl+P le taispeáint'
+composer:
+  pasteCollapseHint: ag eagarthóireacht téacs greamaithe · Ctrl+P laghdaigh
+  pasteExpandHint: Ctrl+P leathnaigh an greamú le léamh / eagarthóireacht
+hints:
+  pasteExpand: leathnaigh / laghdaigh sliseog téacs greamaithe (greamuithe seolta mura bhfuil ceann san ionchur)
+  rewindPicker: 'cumadóir folamh, díomhaoin: Esc ansin Esc chun leideanna níos luaithe a bhrabhsáil (/rewind)'
+prompt:
+  approval:
+    pageEnd: línte {0}–{1} as {2} (deireadh) · brúigh v chun filleadh ar an mbarr
+    pageMore: línte {0}–{1} as {2} · brúigh v chun an chuid eile a fheiceáil sula roghnaíonn tú
+    tell: Ní hea, agus inis do Hermes cad ba cheart a dhéanamh ina ionad
+    tellHint: clóscríobh cad ba cheart do Hermes a dhéanamh ina ionad · Enter diúltaigh agus seol · Esc siar
+  rewind:
+    browse: Brabhsáil tras-scríbhinne · ↑↓/jk scrollaigh · ←→/hl leideanna · ↵ eagar · f gabhlaigh · esc siar
+    pending: ↺ Leid {0} á cur in eagar — Enter casann siar anseo agus seolann · Esc Esc cealaíonn
+    prime: esc arís chun an teachtaireacht roimhe a chur in eagar
+session:
+  lifecycle:
+    backgroundFinished: chríochnaigh an seisiún cúlra "{0}" a sheal · Ctrl+X chun aistriú
+    backgroundWaiting: tá an seisiún cúlra "{0}" ag fanacht ar do fhreagra · Ctrl+X chun aistriú
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: seisiún nua tosaithe · leanann an ceann roimhe ar aghaidh sa chúlra (Ctrl+X chun aistriú)
+    queue:
+      alreadyStarted: Tá mír {0} den scuaine tosaithe cheana; ritheann sí mar a seoladh í.
+      clearedOne: Glanadh {0} leid ón scuaine.
+      clearedOther: Glanadh {0} leid ón scuaine.
+      empty: Tá an scuaine folamh.
+      gatewayFifo: Ritheann an gateway na leideanna san ord inar seoladh iad; cuir ceann in eagar nó bain ceann ina ionad.
+      moveOutOfRange: 'Bogadh lasmuigh den raon. Méid reatha: {0}'
+      moved: Bogadh mír {0} go {1}.
+      notFound: 'Níor aimsíodh mír {0}. Méid reatha: {1}'
+      pendingHeader: 'Scuaine ({0} ar feitheamh):'
+      removed: 'Baineadh mír {0}: {1}'
+      updated: 'Nuashonraíodh mír {0}: {1}'
+      usage: 'Úsáid: /queue <leid> | /queue list | /queue edit N <leid> | /queue rm N | /queue move Ó GO | /queue clear'
+      usageAdd: 'Úsáid: /queue add <leid>'
+      usageEdit: 'Úsáid: /queue edit <uimhir> <leid nua>'
+      usageMove: 'Úsáid: /queue move <ó> <go>'
+      usageRemove: 'Úsáid: /queue rm <uimhir>'
+    rewind:
+      cancelled: ↺ Casadh siar cealaithe; níor baineadh aon rud.
+      done: casadh siar go leid {0} (baineadh {1} teachtaireacht)
+      editNotSent: "↺ níor seoladh an eagarthóireacht: d'athraigh an seisiún roimh an athchasadh, mar sin níor baineadh aon rud (↑ chun an téacs a fháil ar ais)"
+      editNotSentUnknown: '↺ níor seoladh an t-eagarthóireacht: d’athraigh an seisiún le linn an athchasta, mar sin b’fhéidir gur cuireadh i bhfeidhm é; seiceáil an seisiún sin (↑ chun an téacs a fháil ar ais)'
+      forked: gabhlaithe ó roimh leid {0} — cuir an leid in eagar agus brúigh Enter chun é a sheoladh
+      imagesKeptAsNotes: 'Níorbh fhéidir {0} íomhá a athcheangal: ní féidir comhaid an gheata a léamh ar an meaisín seo, mar sin fanann na nótaí íomhá sa téacs'
+      noPrevious: Níl aon teachtaireacht roimhe seo le cur in eagar.
+      nothing: níl aon rud le casadh siar chuige
+      unsupported: teastaíonn an gateway comhroinnte ó /rewind (hermes serve)
+    save:
+      legacyRefused: 'níor sábháladh: ní sholáthraíonn an geata seo easpórtáil /save (geata níos sine, nó sidecar gan údarás an tseisiúin), mar sin ní féidir leis cóip chuimilte, ainmnithe nó md/html a scríobh. Ceangail leis an ngeata ar leis an seisiún nó nuashonraigh é, nó rith /save gan roghanna chun JSON amh a scríobh ar óstach an gheata.'
+      savedOnHost: 'sábháladh an comhrá mar JSON amh ar óstach an gheata: {0}'
+  ops:
+    pluginsUpdate:
+      current: = cothrom le dáta cheana
+      failed: ✗ theip air
+      needsReview: '! athbhreithniú ag teastáil'
+      none: Níl aon nuashonrú breiseáin le cur i bhfeidhm.
+      review: Athbhreithnigh iad le `hermes plugins update <name>` i dteirminéal.
+      running: ag seiceáil nuashonruithe na mbreiseán suiteáilte…
+      skipped: 'scipeáladh {0}: {1}'
+      title: 'Nuashonruithe breiseán:'
+      updated: ✓ nuashonraithe
+userMessages:
+  rpc:
+    launchCredentialsChanged: Ní féidir leis an gcomhrá seo an eochair API ar tosaíodh leis a úsáid a thuilleadh (athraíodh nó baineadh í), mar sin ní dhearnadh é sin. Ní athraíonn comhrá go heochair eile as a stuaim féin. Clóscríobh /new chun comhrá nua a thosú le d'eochair reatha.
+    methodUnavailable: Ní sholáthraíonn an t-inneall Hermes seo {0}, mar sin ní dhearnadh é sin.
+    sessionHasChildren: Tá seisiúin linbh (mar ritheanna fo-ghníomhairí) ag an gcomhrá seo a bhainfí freisin dá scriosfaí é, mar sin níor scriosadh é.
+    sessionReadOnly: Is stair stóráilte é an comhrá seo is féidir le Hermes a thaispeáint ach nach féidir leis leanúint air, mar sin níor ritheadh do theachtaireacht. Clóscríobh /new chun comhrá nua a thosú.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Bain triail as /retry nuair a bheidh sé ar siúl, nó athraigh le /model.
+        hintNoRetry: Tosaigh an freastalaí samhlacha áitiúil (aip deisce Hermes, nó `hermes model` → Local models), nó athraigh le /model.
+        title: Níl an freastalaí samhlacha áitiúil ag rith

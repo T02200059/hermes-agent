@@ -205,11 +205,71 @@ def plan_recap_input(
     )
 
 
+def _read_ctx(db: Any):
+    """(conn-context, closer)：优先旧 db 的私有读接口，其次 persistence reader。
+
+    [owner] C13: hermes_state.SessionDB 已降级为兼容壳，`_read_all` 不再可用；
+    persistence 的压缩链工具只需要 ``holder``，因此这里统一从 reader 取 holder。
+    """
+    import contextlib
+
+    if db is not None and callable(getattr(db, "_read_all", None)):
+        try:
+            db._read_all("SELECT 1", ())  # 探活：兼容壳会 AttributeError
+            return None, None
+        except Exception:
+            pass
+
+    from hermes_constants import get_hermes_home
+    from persistence_assembly import open_persistence_reader
+
+    stack = contextlib.ExitStack()
+    try:
+        reader = stack.enter_context(open_persistence_reader(get_hermes_home()))
+        holder = reader.sessions._store.holder()
+    except Exception:
+        stack.close()
+        raise
+    return holder, stack
+
+
+def _query(holder: Any, db: Any, sql: str, params: tuple) -> list[Any]:
+    if holder is not None:
+        with holder._read_ctx() as conn:
+            return conn.execute(sql, params).fetchall()
+    return db._read_all(sql, params)
+
+
+def _lineage_ids(holder: Any, db: Any, session_id: str) -> list[str]:
+    if holder is not None:
+        try:
+            from persistence.sqlite.conversation._store.compression import get_compression_lineage
+            return [str(x) for x in (get_compression_lineage(holder, session_id) or []) if str(x or "").strip()]
+        except Exception as exc:  # 退回单会话，绝不阻塞回顾
+            logger.debug("recap hybrid lineage via persistence failed sid=%s: %s", session_id, exc)
+    return []
+
+
 def compression_lineage_ids(db: Any, session_id: str) -> list[str]:
     """Session ids on the current tip's compression chain; never reset parents."""
     sid = str(session_id or "").strip()
-    if not sid or db is None:
-        return [sid] if sid else []
+    if not sid:
+        return []
+    # [owner] C13: 先走 persistence（兼容壳已封掉私有读接口），失败再退回旧探测路径。
+    holder = closer = None
+    try:
+        holder, closer = _read_ctx(db)
+        if holder is not None:
+            lineage = _lineage_ids(holder, db, sid)
+            if lineage:
+                return lineage
+    except Exception as exc:  # 打开失败时退回单会话
+        logger.debug("recap hybrid lineage open failed sid=%s: %s", sid, exc)
+    finally:
+        if closer is not None:
+            closer.close()
+    if db is None:
+        return [sid]
     resolved = sid
     try:
         resolve = getattr(db, "resolve_session_id", None)
@@ -251,14 +311,20 @@ def load_prior_recaps(session_id: str, *, db: Any = None) -> list[PriorRecap]:
         if not ids:
             return []
         placeholders = ",".join("?" for _ in ids)
-        rows = db._read_all(
-            f"SELECT id, session_id, content, display_metadata FROM messages "
-            f"WHERE session_id IN ({placeholders}) "
-            f"AND role = ? AND display_kind = ? "
-            f"AND COALESCE(active, 1) = 1 "
-            f"ORDER BY id ASC",
-            (*ids, NOTICE_ROLE, "recap"),
-        ) or []
+        holder, closer = _read_ctx(db)
+        try:
+            rows = _query(
+                holder, db,
+                f"SELECT id, session_id, content, display_metadata FROM messages "
+                f"WHERE session_id IN ({placeholders}) "
+                f"AND role = ? AND display_kind = ? "
+                f"AND COALESCE(active, 1) = 1 "
+                f"ORDER BY id ASC",
+                (*ids, NOTICE_ROLE, "recap"),
+            ) or []
+        finally:
+            if closer is not None:
+                closer.close()
         out: list[PriorRecap] = []
         for row in rows:
             try:

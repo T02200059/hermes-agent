@@ -763,7 +763,6 @@ pickers.session.title: "セッション"
 
 prompt.approval.always: "常に許可"
 prompt.approval.deny: "拒否"
-prompt.approval.moreLines: "… 他 {0} 行（全文は上記）"
 prompt.approval.once: "今回のみ許可"
 prompt.approval.session: "このセッション中は許可"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "ブラウザに接続しました: {0}"
 slashCmd.ops.browser.connectedLive: "CDP 経由で実行中の Chromium 系ブラウザに接続しました"
 slashCmd.ops.browser.disconnected: "ブラウザから切断しました"
 slashCmd.ops.browser.endpoint: "エンドポイント: {0}"
-slashCmd.ops.browser.modeBrowserUse: "ブラウザ: Browser Use モード (Browser Use CLI 3.0 経由の browser_exec)"
-slashCmd.ops.browser.newSessionsOnly: "新しいセッションに適用されます — このセッションは現在のツールのままです（/new で新規開始）"
 slashCmd.ops.browser.nextCallUsesEndpoint: "次のブラウザツール呼び出しからこの CDP エンドポイントを使用します"
 slashCmd.ops.browser.notConnected: "ブラウザに接続していません（/browser connect <url> を試すか、config.yaml で browser.cdp_url を設定してください）"
 slashCmd.ops.browser.urlUnavailable: "（URL 不明）"
 slashCmd.ops.browser.usage: "使い方: /browser [connect|disconnect|status|use] [url] · 永続化: config.yaml で browser.cdp_url を設定"
-slashCmd.ops.browser.useDisabled: "Browser Use モードを無効にしました — 組み込みのブラウザツールに戻しました"
-slashCmd.ops.browser.useEnabled: "Browser Use モードを有効にしました — Browser Use CLI 3.0 経由の browser_exec"
-slashCmd.ops.browser.useUsage: "使い方: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: ".env を再読み込みしました（{0} 個の変数を更新）"
 slashCmd.ops.reloadEnv.reloadedOther: ".env を再読み込みしました（{0} 個の変数を更新）"
 slashCmd.ops.reloadMcp.complete: "再読み込み完了"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "/model で別のモデルを選�
 userMessages.turn.layer.streaming.title: "応答の途中でモデルプロバイダーとの接続が切れました"
 userMessages.turn.notAnswered: "{0}。メッセージへの応答はありませんでした。"
 userMessages.turn.withProvider: "{0}（{1}）"
+canonical:
+  launch:
+    noSourcePolicy: ゲートウェイが {0} セッションポリシーに対応していません。ゲートウェイを更新/再起動してください
+    unsupportedSessionOptions: 'ゲートウェイがこれらのセッションオプションに対応していません: {0}'
+  queue:
+    imagesNotRestored: 編集したメッセージの画像 {0} 件を再添付できませんでした（下書きが変更されました）
+    pasteNotApplied: '貼り付けを破棄しました: 貼り付け先の下書きはもうありません'
+chatBits:
+  messageLine:
+    pasteSection: '貼り付けたテキスト #{0}'
+    pasteSectionHideHint: '{0} 行 · クリックまたは Ctrl+P で非表示'
+    pasteSectionShowHint: '{0} 行 · クリックまたは Ctrl+P で表示'
+composer:
+  pasteCollapseHint: 貼り付けテキストを編集中 · Ctrl+P で折りたたむ
+  pasteExpandHint: Ctrl+P で貼り付けを展開して閲覧 / 編集
+hints:
+  pasteExpand: 貼り付けテキストのチップを展開 / 折りたたみ（入力欄に無ければ送信済みの貼り付け）
+  rewindPicker: '入力欄が空でアイドル時: Esc を2回押すと以前のプロンプトを選んで編集 (/rewind)'
+prompt:
+  approval:
+    pageEnd: '{2} 行中 {0}–{1} 行目（末尾）· v で先頭に戻る'
+    pageMore: '{2} 行中 {0}–{1} 行目 · 選択する前に v で残りを表示'
+    tell: いいえ、代わりにすることを Hermes に伝える
+    tellHint: Hermes に代わりにしてほしいことを入力 · Enter 拒否して送信 · Esc 戻る
+  rewind:
+    browse: 履歴を閲覧中 · ↑↓/jk スクロール · ←→/hl プロンプト · ↵ 編集 · f 分岐 · esc 戻る
+    pending: ↺ プロンプト {0} を編集中 — Enter でここまで巻き戻して送信 · Esc Esc でキャンセル
+    prime: もう一度 esc で前のメッセージを編集
+session:
+  lifecycle:
+    backgroundFinished: バックグラウンドセッション「{0}」のターンが完了しました · Ctrl+X で切り替え
+    backgroundWaiting: バックグラウンドセッション「{0}」があなたの回答を待っています · Ctrl+X で切り替え
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: 新しいセッションを開始しました · 前のセッションはバックグラウンドで実行中です (Ctrl+X で切り替え)
+    queue:
+      alreadyStarted: キュー項目 {0} はすでに開始しています。送信されたとおりに実行されます。
+      clearedOne: キュー済みプロンプトを {0} 件クリアしました。
+      clearedOther: キュー済みプロンプトを {0} 件クリアしました。
+      empty: キューは空です。
+      gatewayFifo: ゲートウェイはキュー済みプロンプトを送信順に実行します。代わりに編集または削除してください。
+      moveOutOfRange: '移動先が範囲外です。現在のサイズ: {0}'
+      moved: キュー項目 {0} を {1} に移動しました。
+      notFound: 'キュー項目 {0} が見つかりません。現在のサイズ: {1}'
+      pendingHeader: 'キュー（保留中 {0} 件）:'
+      removed: 'キュー項目 {0} を削除しました: {1}'
+      updated: 'キュー項目 {0} を更新しました: {1}'
+      usage: '使い方: /queue <プロンプト> | /queue list | /queue edit N <プロンプト> | /queue rm N | /queue move 移動元 移動先 | /queue clear'
+      usageAdd: '使い方: /queue add <プロンプト>'
+      usageEdit: '使い方: /queue edit <番号> <新しいプロンプト>'
+      usageMove: '使い方: /queue move <移動元> <移動先>'
+      usageRemove: '使い方: /queue rm <番号>'
+    rewind:
+      cancelled: ↺ 巻き戻しをキャンセルしました。何も削除されていません。
+      done: プロンプト {0} に巻き戻しました（{1} 件のメッセージを削除）
+      editNotSent: '↺ 編集は送信されていません: 巻き戻し前にセッションが変わったため、何も削除されていません (↑ でテキストを呼び出せます)'
+      editNotSentUnknown: '↺ 編集は送信されませんでした: 巻き戻し中にセッションが切り替わったため、適用済みの可能性があります。そのセッションを確認してください（↑ でテキストを呼び出せます）'
+      forked: プロンプト {0} の直前から分岐しました — プロンプトを編集して Enter で送信
+      imagesKeptAsNotes: '画像 {0} 件を再添付できませんでした: ゲートウェイのファイルをこのマシンで読み取れないため、画像メモはテキストに残ります'
+      noPrevious: 編集できる前のメッセージがありません。
+      nothing: 巻き戻せる対象がありません
+      unsupported: /rewind には共有ゲートウェイ (hermes serve) が必要です
+    save:
+      legacyRefused: '保存していません: このゲートウェイは /save エクスポートを提供していないため（古いゲートウェイ、またはセッション権限を持たないサイドカー）、マスク済み・名前付き・md/html のコピーを書き出せません。セッションを所有するゲートウェイに接続するか更新するか、オプションなしの /save でゲートウェイホストに生の JSON を書き出してください。'
+      savedOnHost: '会話を生の JSON としてゲートウェイホストに保存しました: {0}'
+  ops:
+    pluginsUpdate:
+      current: = 最新
+      failed: ✗ 失敗
+      needsReview: '! 確認が必要'
+      none: 適用するプラグインの更新はありません。
+      review: ターミナルで `hermes plugins update <name>` を実行して確認してください。
+      running: インストール済みプラグインの更新を確認中…
+      skipped: '{0} をスキップ: {1}'
+      title: 'プラグインの更新:'
+      updated: ✓ 更新済み
+userMessages:
+  rpc:
+    launchCredentialsChanged: このチャットは開始時の API キーをもう使えないため（変更または削除されました）、実行されませんでした。チャットが自動で別のキーに切り替わることはありません。/new と入力して、現在のキーで新しいチャットを始めてください。
+    methodUnavailable: この Hermes バックエンドは {0} を提供していないため、実行されませんでした。
+    sessionHasChildren: このチャットには、削除すると一緒に消えてしまう子セッション（サブエージェントの実行など）があるため、削除されませんでした。
+    sessionReadOnly: このチャットは Hermes が表示はできても続行できない保存済みの履歴のため、メッセージは実行されませんでした。/new と入力して新しいチャットを始めてください。
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: 起動したら /retry を試すか、/model で切り替えてください。
+        hintNoRetry: ローカルモデルサーバーを起動する（Hermes デスクトップアプリ、または `hermes model` → Local models）か、/model で切り替えてください。
+        title: ローカルモデルサーバーが動作していません

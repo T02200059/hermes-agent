@@ -166,11 +166,14 @@ class TestOfficialDriveToolStaysUpstream(unittest.TestCase):
         self.assertTrue(drive_tool_patch.apply_patch(), "re-apply must not fail")
         self.assertIs(drive.get_client, wrapped, "re-apply must not double-wrap get_client")
 
-        drive.set_client("INJECTED")
+        # 上游已移除 set_client：注入通道改成 tools.feishu_lark 的 ContextVar
+        from tools import feishu_lark
+
+        token = feishu_lark.current_client.set("INJECTED")
         try:
             self.assertIs(drive.get_client(), "INJECTED")
         finally:
-            drive.set_client(None)
+            feishu_lark.current_client.reset(token)
 
     def test_handler_reports_upstream_error_without_any_client(self):
         from owner.feishu import client_utils as fcu

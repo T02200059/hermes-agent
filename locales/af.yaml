@@ -134,6 +134,9 @@ gateway:
         title: "Waarskuwing oor modelkeuse"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: '`/model reset` — verwyder hierdie sessie se oorheersing'
+    reset_done: Sessie-modeloorheersing verwyder — gebruik nou `{model}` (die kanaal-/globale verstek). Gespreksgeskiedenis behou.
+    reset_none: Geen sessie-modeloorheersing is aktief nie — gebruik reeds `{model}` (die kanaal-/globale verstek).
   agents:
     header: "🤖 **Aktiewe Agente & Take**"
     active_agents: "**Aktiewe agente:** {count}"
@@ -224,6 +227,9 @@ gateway:
     share_hint: "Deel hierdie skakels met die Hermes-span vir ondersteuning."
     report_label: "Verslag"
     local_refused: "`/debug local` hou die verslag op die masjien waarop Hermes loop, so dit is nie vanuit 'n klets beskikbaar nie. Stuur `/debug` om die opsommingsverslag op te laai."
+    upload_hint: Niks is opgelaai nie. Stuur `/debug upload` om die opsommingsverslag op te laai.
+    upload_hint_local: Niks is opgelaai nie. Stuur `/debug upload` om die opsommingsverslag op te laai, of `/debug local` om dit hier te bekyk.
+    nous_refused: "Niks is opgelaai nie. Private Nous-oplaaie is nie van hier af beskikbaar nie: voer `hermes debug share --nous` in 'n terminaal uit, of gebruik Send diagnostics in die rekenaartoepassing. `/debug upload` laai die opsomming eerder na 'n publieke plakblad op."
   deny:
     stale: "❌ Opdrag geweier (goedkeuring was verouderd)."
     no_pending: "Geen hangende opdrag om te weier nie."
@@ -388,6 +394,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — sessie sonder titel begin."
     title_empty_untitled: "\n💡 Titel is leeg na opruiming — sessie sonder titel begin."
     tip: "\n✦ Wenk: {tip}"
+    paused_left: "\n⚠️ {count} boodskap(pe) wat jy gestuur het terwyl die vorige gesprek gepouseer was, is nog op die vorige gesprek gestoor en nie beantwoord nie. Om hulle te laat loop: /resume {session_id}, dan {discard}."
   restart:
     in_progress: "⏳ Gateway-herbegin reeds aan die gang..."
     restarting: "🔄 Herbegin van gateway. As jy nie binne 60 sekondes in kennis gestel word nie, herbegin vanaf die konsole met `hermes gateway restart`."
@@ -489,6 +496,20 @@ gateway:
       provider_usage_plus_estimate: "verskaffer-gebruik + geskatte nuwe boodskappe"
     source_line: "Bron: {source}; kategorietellings is plaaslike skattings."
     hint_all: "Gebruik /context all vir koste per vaardigheid en per gereedskapstel."
+    cache_warm: 'Prompt-kas: warm tot {until} ({remaining} oor; {ttl}, {confidence}).'
+    cache_expired: 'Prompt-kas: {ago} gelede verval ({ttl}, {confidence}); die volgende boodskap verwerk die volle prompt weer.'
+    cache_maybe_warm: 'Prompt-kas: mag nog warm wees tot {until} (hoogstens nog {remaining}; {ttl}, {confidence}).'
+    cache_unknown_moved: 'Prompt-kas: onbekend (die roete, sessie of konteks het sedert die laaste gekaste versoek verander).'
+    cache_unknown_route: 'Prompt-kas: onbekend (hierdie verskaffer publiseer nie sy kasretensie nie).'
+    cache_unknown_runtime: 'Prompt-kas: onbekend (hierdie looptyd stel sy eie kasopsies wat Hermes nie kan sien nie).'
+    cache_unknown_storage: 'Prompt-kas: onbekend (die sessiestoor kon nie gelees word nie).'
+    cache_warming_off: 'Lewendhouers: af (twee keer gemis).'
+    cache_tier_pending: 'Vlak: 5m totdat die 5-minuut-kas die eerste keer verval, dan 1h.'
+    cache_learned: 'Geleer: {rule}.'
+    cache_confidence:
+      proven: bewys
+      declared: verklaar
+      assumed: aanvaar
   status:
     header: "📊 **Hermes Gateway-status**"
     matrix_scope_header: "**Matrix-omvang:**"
@@ -593,6 +614,7 @@ gateway:
     last_lines: "{msg}\n\nLaaste reëls:\n```\n{tail}\n```"
     managed_action: "Hermes Agent opdateer"
     not_applicable: "✗ `hermes update` geld nie vir hierdie installasie nie ({method}).\nOpdateer met: {command}"
+    already_running: ⏳ 'n Opdatering loop reeds; net wie dit begin het, kan sy vrae beantwoord. Wag tot dit klaar is en probeer dan weer /update.
   usage:
     rate_limits: "⏱️ **Tariefperke:** {state}"
     header_session: "📊 **Sessie-tokengebruik**"
@@ -677,6 +699,7 @@ gateway:
     none_marker: "(geen)"
     none_value: "geen"
     unknown_value: "onbekend"
+    fallback_model_suffix: ' — terugval vir `{primary}`'
   exec_approval:
     header: "Hermes wil 'n opdrag uitvoer wat jou goedkeuring nodig het"
     reason_label: "Hoekom dit gemerk is"
@@ -697,6 +720,11 @@ gateway:
     text_choice_joiner: ", "
     text_choice_last: ", of {choice}.\n"
     text_body: "{heading}\n```\n{command}\n```\n{reason_label}: {reason}\n\n"
+    not_requester: Slegs {requester} kan hierdie goedkeuring beantwoord.
+    not_requester_admins_only: Slegs 'n admin of 'n gelyste goedkeurder kan hierdie goedkeuring beantwoord.
+    truncated_full_above: 'Voorskou verkort: die volledige opdrag ({total} karakters) is in die boodskap hierbo.'
+    truncated_deny_only: Voorskou verkort ({total} karakters) en die volledige opdrag kon nie hier gewys word nie, dus is slegs Weier beskikbaar. Hersien dit in die CLI of die Desktop-toep.
+    text_prompt_deny_only: Die volledige goedkeuringsboodskap is te lank vir hierdie platform, dus is slegs Weier beskikbaar. Hersien dit in die CLI of die Desktop-toep.
   notify:
     media_kind:
       audio: "klank"
@@ -765,6 +793,7 @@ gateway:
     no_credentials: "💡 Ek kon nie met die KI-modeldiens verbind nie, so hierdie boodskap is nie verwerk nie. Gebruik /login om weer aan te meld, of /model om 'n ander model te kies. As dit aanhou misluk, voer `hermes doctor` op die gasheer uit."
     cron_session_read_only: "💡 Hierdie klets behoort aan 'n geskeduleerde taak en voer net daardie taak uit, so jou boodskap is nie uitgevoer nie. Begin 'n nuwe klets om dit te stuur."
     workspace_unavailable: "💡 Hierdie klets se werkvouer bestaan nie meer nie ({path}), so jou boodskap is nie uitgevoer nie. Skep die vouer weer, of skuif die klets na 'n ander een (`/worktree new` in die CLI, “Move to project” in die rekenaarprogram), en stuur dan jou boodskap weer."
+    launch_credentials_unavailable: ⚠️ Hierdie klets kan nie meer die API-sleutel gebruik waarmee dit begin is nie{detail}, daarom kan niks daarin loop nie. 'n Oop klets skakel nooit self na 'n ander sleutel oor nie, so /retry misluk op dieselfde manier. Gebruik /new om 'n nuwe klets met jou huidige sleutel te begin.
   skills:
     disabled: "Die **{name}**-vaardigheid is geïnstalleer, maar gedeaktiveer.\nAktiveer dit met: `hermes skills config`"
     not_installed: "Die **{name}**-vaardigheid is beskikbaar, maar nie geïnstalleer nie.\nInstalleer dit met: `hermes skills install {install_name}`"
@@ -816,6 +845,8 @@ gateway:
     unknown_mode: "Onbekende modus `{arg}`. Gebruik `/busy queue`, `/busy steer`, of `/busy interrupt`."
     save_failed: "Besig-invoermodus kon nie in die konfigurasie gestoor word nie. Modus onveranderd."
     set: "Besig-invoermodus gestel op **`{mode}`** (gestoor).\n_{behavior}_"
+    setup_timeout: ⏳ Die beurt se opstelling het vasgehaak sonder agentaktiwiteit en is gekanselleer. Stuur asseblief jou boodskap weer.
+    setup_waiting: ⏳ Begin steeds hierdie beurt ({minutes} min, nog geen agentaktiwiteit nie). Jou boodskap is in die tou. Gebruik /stop om dit en alles in die tou te kanselleer.
   pause:
     resumed: "▶️ Hervat — nuwe werk word weer aanvaar."
     not_paused: "Hermes was nie gepouseer nie."
@@ -864,6 +895,7 @@ gateway:
     ack_generate: "AGENTS.md word vanaf 'n projekskandering gegenereer…"
   moa:
     prepare_failed: "Kon nie MoA-beurt voorberei nie."
+    managed_session: '/moa is nie in hierdie sessie beskikbaar nie: veiligemodus-, konfigurasievrye, kanban- en bestuurde-werker-sessies voer elke beurt op hul eie model uit. Stuur die opdrag sonder /moa.'
   quick_command:
     no_output: "Opdrag het geen uitvoer teruggegee nie."
     timed_out: "Vinnige opdrag het uitgetel (30s)."
@@ -1054,6 +1086,17 @@ platform:
       video_failed: "💡 Kon nie die video-aanhegsel aflewer nie."
       file_failed: "💡 Kon nie die lêeraanhegsel aflewer nie ({name})."
       attachment_failed: "💡 Kon nie die aanhegsel aflewer nie."
+    vault_code:
+      title: 🔐 Verifikasiekode vir {site}
+      body: "{site} vra 'n eenmalige kode (SMS of e-pos). Druk die knoppie en tik dit in die vorm wat oopmaak: dit gaan reguit na die bladsy en word nooit hier geplaas nie."
+      button: Voer kode in
+      modal_title: Kode vir {site}
+      input_label: Eenmalige kode
+      submitted: Kode ingedien; dit word in die bladsy ingevoer.
+      ended: Hierdie kodeversoek is verby; niks is ingevoer nie.
+      not_author: Slegs die persoon wat hierdie versoek begin het, kan die kode invoer.
+      submitted_footer: ✓ Kode ingedien
+    response_as_file: '📎 Lang antwoord: die volledige teks is aangeheg.'
   weixin:
     voice_as_attachment: "[stemboodskap as aanhegsel]"
   signal:
@@ -1077,6 +1120,8 @@ platform:
       resolved_session: "Vir sessie goedgekeur"
       resolved_always: "Permanent goedgekeur"
       resolved_deny: "Geweier"
+      no_longer_pending: ⌛ Hierdie goedkeuring wag nie meer nie (dit het verval of is elders beantwoord)
+      click_failed: ⚠️ Kon nie jou keuse aanteken nie. Klik weer, of antwoord met /approve of /deny.
     slash_confirm:
       already_resolved: "Hierdie prompt is reeds afgehandel~"
       approve_once: "Eenmalig goedkeur"
@@ -1319,6 +1364,11 @@ platform:
       update_answered: "Opdateringsprompt beantwoord: {answer}"
       affirm_word: "Ja"
       negate_word: "Nee"
+      multi_hint: Kies een of meer, tik dan Stuur.
+      send: ✅ Stuur
+      selected_count: 'Gekies: {count}'
+      select_one: Kies eers ten minste een opsie.
+      toggle_failed: Kon nie die keuse bywerk nie — tik weer.
     media:
       download_failed: "💡 Kon nie jou {kind}{name} aflaai nie ({error}). Probeer asseblief om dit weer te stuur."
       named_suffix: " ({name})"
@@ -1348,6 +1398,9 @@ platform:
       appended_by: "— {label} deur {user}"
     user_fallback: "Gebruiker"
     install_hint: "Voer `hermes setup` uit om Telegram-ondersteuning te installeer."
+    vault_code:
+      body: Antwoord op hierdie boodskap met die kode. Hermes vee jou antwoord dadelik uit en vul die kode op die bladsy in; die model sien dit nooit.
+      delete_failed: Kon nie jou antwoord hier uitvee nie. Vee dit asseblief self uit.
   slack:
     approval:
       fallback_text: "💡 Opdraggoedkeuring vereis: {command}"
@@ -1470,6 +1523,12 @@ platform:
     media:
       gif_downgraded: "[GIF as lêer gestuur]"
       gif_downgraded_caption: "[GIF as lêer gestuur]\n{caption}"
+    clarify:
+      title: Hermes het jou insette nodig
+      other: ✏️ Ander (tik antwoord)
+      awaiting_typed: Wag vir getikte antwoord van {user}…
+    picker:
+      apply_error: 'Fout met toepassing van keuse: {error}'
   google_chat:
     clarify:
       other_button: "Ander / tik antwoord"
@@ -1778,6 +1837,8 @@ slash:
     description: "Laai ontfoutverslag op (stelselinligting + loglae) en kry deelbare skakels"
   quit:
     description: "Verlaat die CLI (gebruik --delete om ook sessiegeskiedenis te verwyder)"
+  rewind:
+    description: Spoel terug na 'n vroeëre opdrag om dit te wysig & weer te stuur, of vurk van daar af (Esc Esc)
 cli:
   modern:
     thought_for: "Het {seconds}s gedink"
@@ -2106,6 +2167,8 @@ cli:
     restored_from_session: "Model vanaf sessie herstel: {model}"
     could_not_load_config: "❌ kon nie konfigurasie laai nie: {error}"
     tip_reset_new_session: "Wenk: `/reset` begin dadelik 'n nuwe sessie."
+    reset_none: Reeds op die gekonfigureerde verstek ({model}) — niks om terug te stel nie.
+    reset_no_default: Geen model.default in config.yaml nie — niks om na terug te stel nie.
   single_query:
     query_label: "Navraag:"
     kanban_run_reclaimed: "kanban: hierdie werker se lopie is teruggeëis voordat dit begin het; sluit af"
@@ -2248,6 +2311,7 @@ cli:
     shutting_down: "Sluit af… (sessie word afgehandel)"
     session_deleted: "✓ Sessie {session_id} uitgevee"
     session_delete_missing: "✗ Sessie {session_id} nie gevind vir uitvee nie"
+    vscode_images_hint: 'VS Code kan hier beelde in volle resolusie wys: skakel terminal.integrated.enableImages in die instellings aan.'
   voice:
     err_termux_app_missing: "Termux:API-opdragpakket bespeur, maar die Android-toep ontbreek.\nInstalleer/opdateer die Termux:API Android-toep en probeer dan weer /voice on."
     err_mic_access: "Stemmodus benodig mikrofoontoegang.\nVoer pkg install termux-api uit en installeer die Termux:API Android-toep, en probeer dan weer /voice on."
@@ -2701,6 +2765,7 @@ cli:
     stash_header_other: "📌 Bergplek ({count} items)"
     stash_footer: "↑↓ Enter=herstel  D=skrap  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' terugval'
   stream:
     busy_skills_search: "Soek vaardighede..."
     busy_skills_browse: "Laai vaardighede..."
@@ -3452,6 +3517,24 @@ cli:
     sweep_archived_removed: "geargiveer + verwyder → {ref}"
     sweep_archived_kept: "geargiveer, behou ({reason}) → {ref}"
     discarded: "Werkboom verwyder en sy veranderinge weggegooi: {path}"
+  backtrack:
+    title: ↺ Transkripsie — kies 'n opdrag om te wysig
+    keys_hint: Blaai deur transkripsie · ↑↓/jk rol · ←→/hl opdragte · ↵ wysig · f vurk · esc terug
+    prime_hint: esc weer om die vorige boodskap te wysig
+    no_previous: Geen vorige boodskap om te wysig nie.
+    editing_hint: ↺ Wysig opdrag {number} — Enter spoel hierheen terug en stuur · Esc Esc kanselleer
+    edit_cancelled: ↺ Terugspoel gekanselleer; niks is verwyder nie.
+    rewound: ↺ Teruggespoel na opdrag {number} ({count} boodskap(pe) geargiveer); stuur die wysiging.
+    forked: ⑂ Gevurk voor opdrag {number}; die oorspronklike sessie {parent} is onveranderd. Wysig die opdrag hieronder en druk Enter om te stuur.
+    nothing: (._.) Geen vroeëre opdragte om na terug te spoel nie.
+    target_changed: (x_x) Die sessie het verander sedert jy opdrag {number} gekies het; niks is verwyder nie. Jou wysiging is terug in die opsteller.
+    invalid: (._.) Geen opdrag {value} nie — kies 1 tot {total}.
+    usage: 'Gebruik: /rewind [N | fork N]'
+    rewind_failed: '(x_x) Terugspoel het misluk; geskiedenis is nie verander nie: {error}'
+  gateway_restart:
+    waiting: Hermes herbegin om 'n opdatering of herbegin te voltooi; wag dat dit terugkom…
+    timed_out: Hermes het nie betyds van sy herbegin teruggekom nie. Kyk na `hermes gateway status` en begin `hermes` weer.
+    stopped: Opgehou wag vir Hermes om te herbegin; niks is begin nie.
 display:
   verb:
     web_search: "Soek op die web"
@@ -4047,3 +4130,7 @@ plan_usage:
   large_notice_limit: "Groot model: {name} bereik ({resets})."
   large_notice_limit_stops: "Groot model: {name} bereik ({resets}), dit sal nie tot dan loop nie."
   large_notice_percent: "Groot model: gebruik meer van jou plan per boodskap. Maandelikse limiet vir groot modelle: {percent} gebruik."
+shared:
+  undo_rollback:
+    list: '↶ Lêers wat in die ongedane beurte verander is: {files}. Voer /rollback uit om kontrolepunte te lys en een te herstel.'
+    more: +{count} meer

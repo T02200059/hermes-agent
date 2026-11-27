@@ -133,6 +133,9 @@ gateway:
         title: "모델 선택 경고"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: '`/model reset` — 이 세션의 오버라이드 해제'
+    reset_done: 세션 모델 오버라이드가 해제되었습니다 — 이제 `{model}`(채널/전역 기본값)을 사용합니다. 대화 기록은 유지됩니다.
+    reset_none: 이 세션에 활성화된 모델 오버라이드가 없습니다 — 이미 `{model}`(채널/전역 기본값)을 사용 중입니다.
   agents:
     header: "🤖 **활성 에이전트 및 작업**"
     active_agents: "**활성 에이전트:** {count}"
@@ -223,6 +226,9 @@ gateway:
     share_hint: "지원을 받으려면 이 링크를 Hermes 팀과 공유하세요."
     report_label: "리포트"
     local_refused: "`/debug local`은 보고서를 Hermes가 실행 중인 컴퓨터에만 보관하므로 채팅에서는 사용할 수 없습니다. 요약 보고서를 업로드하려면 `/debug`를 보내세요."
+    upload_hint: 아무것도 업로드되지 않았습니다. 요약 보고서를 업로드하려면 `/debug upload`를 보내세요.
+    upload_hint_local: 아무것도 업로드되지 않았습니다. 요약 보고서를 업로드하려면 `/debug upload`를, 여기에서 보려면 `/debug local`을 보내세요.
+    nous_refused: 아무것도 업로드되지 않았습니다. 여기에서는 Nous 비공개 업로드를 사용할 수 없습니다. 터미널에서 `hermes debug share --nous`를 실행하거나 데스크톱 앱의 Send diagnostics를 사용하세요. `/debug upload`는 대신 요약을 공개 paste에 업로드합니다.
   deny:
     stale: "❌ 명령이 거부되었습니다 (승인이 만료됨)."
     no_pending: "거부 대기 중인 명령이 없습니다."
@@ -387,6 +393,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — 제목 없이 세션을 시작했습니다."
     title_empty_untitled: "\n💡 정리 후 제목이 비어 있습니다 — 제목 없이 세션을 시작했습니다."
     tip: "\n✦ 팁: {tip}"
+    paused_left: "\n⚠️ 이전 대화가 일시 중지된 동안 보낸 메시지 {count}개가 이전 대화에 저장된 채 답변되지 않았습니다. 실행하려면: /resume {session_id} 후 {discard}."
   restart:
     in_progress: "⏳ 게이트웨이 재시작이 이미 진행 중입니다..."
     restarting: "🔄 게이트웨이를 재시작 중입니다. 60초 이내에 알림이 오지 않으면 콘솔에서 `hermes gateway restart`로 재시작하세요."
@@ -488,6 +495,20 @@ gateway:
       provider_usage_plus_estimate: "제공자 사용량 + 새 메시지 추정치"
     source_line: "출처: {source}. 카테고리별 수치는 로컬 추정치예요."
     hint_all: "스킬별·도구 세트별 비용은 /context all로 볼 수 있어요."
+    cache_warm: '프롬프트 캐시: {until}까지 활성 ({remaining} 남음; {ttl}, {confidence}).'
+    cache_expired: '프롬프트 캐시: {ago} 전에 만료됨 ({ttl}, {confidence}). 다음 메시지에서 전체 프롬프트를 다시 처리합니다.'
+    cache_maybe_warm: '프롬프트 캐시: {until}까지 유효할 수 있음 (최대 {remaining} 남음; {ttl}, {confidence}).'
+    cache_unknown_moved: '프롬프트 캐시: 알 수 없음 (마지막 캐시 요청 이후 경로, 세션 또는 컨텍스트가 변경됨).'
+    cache_unknown_route: '프롬프트 캐시: 알 수 없음 (이 공급자는 캐시 보존 기간을 공개하지 않음).'
+    cache_unknown_runtime: '프롬프트 캐시: 알 수 없음 (이 런타임은 자체 캐시 옵션을 사용하며 Hermes가 관찰할 수 없습니다).'
+    cache_unknown_storage: '프롬프트 캐시: 알 수 없음 (세션 저장소를 읽을 수 없습니다).'
+    cache_warming_off: '킵얼라이브: 꺼짐 (두 번 실패).'
+    cache_tier_pending: '단계: 5분 캐시가 처음 만료될 때까지 5m, 이후 1h.'
+    cache_learned: '학습됨: {rule}.'
+    cache_confidence:
+      proven: 입증됨
+      declared: 요청됨
+      assumed: 추정
   status:
     header: "📊 **Hermes 게이트웨이 상태**"
     matrix_scope_header: "**Matrix 범위:**"
@@ -592,6 +613,7 @@ gateway:
     last_lines: "{msg}\n\n마지막 줄:\n```\n{tail}\n```"
     managed_action: "Hermes Agent 업데이트"
     not_applicable: "✗ `hermes update`는 이 설치 방식({method})에는 적용되지 않아요.\n업데이트 방법: {command}"
+    already_running: ⏳ 이미 업데이트가 진행 중이에요. 업데이트 질문에는 시작한 사람만 답할 수 있어요. 끝난 뒤 /update를 다시 시도해 주세요.
   usage:
     rate_limits: "⏱️ **요청 제한:** {state}"
     header_session: "📊 **세션 토큰 사용량**"
@@ -676,6 +698,7 @@ gateway:
     none_marker: "(없음)"
     none_value: "없음"
     unknown_value: "알 수 없음"
+    fallback_model_suffix: ' — 대체 모델, 기본: `{primary}`'
   exec_approval:
     header: "Hermes가 승인이 필요한 명령을 실행하려고 해요"
     reason_label: "표시된 이유"
@@ -696,6 +719,11 @@ gateway:
     text_choice_joiner: ", "
     text_choice_last: ", 또는 {choice}으로 답해 주세요.\n"
     text_body: "{heading}\n```\n{command}\n```\n{reason_label}: {reason}\n\n"
+    not_requester: '{requester}님만 이 승인에 응답할 수 있습니다.'
+    not_requester_admins_only: 관리자 또는 지정된 승인자만 이 승인에 응답할 수 있습니다.
+    truncated_full_above: '미리보기가 줄여졌습니다: 전체 명령({total}자)은 위 메시지에 있습니다.'
+    truncated_deny_only: 미리보기가 줄여졌고({total}자) 전체 명령을 여기에 표시할 수 없어 거부만 선택할 수 있습니다. CLI나 데스크톱 앱에서 확인하세요.
+    text_prompt_deny_only: 전체 승인 프롬프트가 이 플랫폼에는 너무 길어 거부만 선택할 수 있습니다. CLI나 데스크톱 앱에서 확인하세요.
   notify:
     media_kind:
       audio: "오디오"
@@ -764,6 +792,7 @@ gateway:
     no_credentials: "💡 AI 모델 서비스에 연결할 수 없어서 이 메시지는 처리되지 않았어요. /login으로 다시 로그인하거나, /model로 다른 모델을 선택하세요. 계속 실패하면 호스트에서 `hermes doctor`를 실행하세요."
     cron_session_read_only: "💡 이 채팅은 예약된 작업 전용이며 그 작업만 실행하므로 메시지가 실행되지 않았습니다. 보내려면 새 채팅을 시작하세요."
     workspace_unavailable: "💡 이 채팅의 작업 폴더가 더 이상 없습니다({path}). 그래서 메시지가 실행되지 않았습니다. 폴더를 다시 만들거나 채팅을 다른 폴더로 옮긴 뒤(CLI에서는 `/worktree new`, 데스크톱 앱에서는 'Move to project') 메시지를 다시 보내세요."
+    launch_credentials_unavailable: ⚠️ 이 채팅은 시작할 때 사용한 API 키를 더 이상 사용할 수 없어서{detail} 이 채팅에서는 아무것도 실행할 수 없습니다. 열려 있는 채팅은 스스로 다른 키로 바뀌지 않으므로 /retry도 같은 이유로 실패합니다. /new로 현재 키를 사용하는 새 채팅을 시작하세요.
   skills:
     disabled: "**{name}** 스킬은 설치되어 있지만 비활성화되어 있어요.\n활성화 방법: `hermes skills config`"
     not_installed: "**{name}** 스킬은 사용할 수 있지만 설치되어 있지 않아요.\n설치 방법: `hermes skills install {install_name}`"
@@ -815,6 +844,8 @@ gateway:
     unknown_mode: "알 수 없는 모드 `{arg}`. `/busy queue`, `/busy steer`, `/busy interrupt` 중 하나를 사용하세요."
     save_failed: "바쁠 때 입력 모드를 설정에 저장하지 못했어요. 모드는 변경되지 않았어요."
     set: "바쁠 때 입력 모드를 **`{mode}`**(으)로 설정했어요 (저장됨).\n_{behavior}_"
+    setup_timeout: ⏳ 에이전트 활동 없이 턴 준비가 멈춰 취소되었습니다. 메시지를 다시 보내 주세요.
+    setup_waiting: ⏳ 이 턴은 아직 시작 중입니다({minutes}분, 아직 에이전트 활동 없음). 메시지는 대기열에 있습니다. /stop을 사용하면 이 턴과 대기열의 모든 메시지가 취소됩니다.
   pause:
     resumed: "▶️ 재개됨 — 새 작업을 다시 받아요."
     not_paused: "Hermes는 일시 중지 상태가 아니었어요."
@@ -863,6 +894,7 @@ gateway:
     ack_generate: "프로젝트 스캔 결과로 AGENTS.md를 생성하고 있어요…"
   moa:
     prepare_failed: "MoA 턴을 준비하지 못했어요."
+    managed_session: 이 세션에서는 /moa를 사용할 수 없습니다. 안전 모드, 설정 없음, kanban, 관리형 워커 세션은 모든 턴을 자체 모델로 실행합니다. /moa 없이 프롬프트를 보내세요.
   quick_command:
     no_output: "명령이 출력을 반환하지 않았어요."
     timed_out: "빠른 명령 시간 초과 (30초)."
@@ -1053,6 +1085,17 @@ platform:
       video_failed: "💡 동영상 첨부 파일을 전송할 수 없었어요."
       file_failed: "💡 첨부 파일({name})을 전송할 수 없었어요."
       attachment_failed: "💡 첨부 파일을 전송할 수 없었어요."
+    vault_code:
+      title: 🔐 {site} 인증 코드
+      body: '{site}에서 일회용 코드(문자 또는 이메일)를 요청하고 있어요. 버튼을 눌러 열리는 양식에 입력하세요. 코드는 페이지에 바로 입력되고 여기에는 절대 게시되지 않아요.'
+      button: 코드 입력
+      modal_title: '{site} 코드'
+      input_label: 일회용 코드
+      submitted: 코드를 제출했어요. 페이지에 입력하는 중이에요.
+      ended: 이 코드 요청은 끝났어요. 아무것도 입력되지 않았어요.
+      not_author: 이 요청을 시작한 사람만 코드를 입력할 수 있어요.
+      submitted_footer: ✓ 코드 제출됨
+    response_as_file: 📎 긴 답변이라 전체 내용을 파일로 첨부했습니다.
   weixin:
     voice_as_attachment: "[음성 메시지 첨부]"
   signal:
@@ -1076,6 +1119,8 @@ platform:
       resolved_session: "세션 동안 승인됨"
       resolved_always: "영구 승인됨"
       resolved_deny: "거부됨"
+      no_longer_pending: ⌛ 이 승인은 더 이상 대기 중이 아니에요 (만료되었거나 다른 곳에서 응답됨)
+      click_failed: ⚠️ 선택을 기록하지 못했어요. 다시 클릭하거나 /approve 또는 /deny로 답해 주세요.
     slash_confirm:
       already_resolved: "이 프롬프트는 이미 처리되었어요~"
       approve_once: "한 번 승인"
@@ -1318,6 +1363,11 @@ platform:
       update_answered: "업데이트 프롬프트 답변: {answer}"
       affirm_word: "예"
       negate_word: "아니요"
+      multi_hint: 하나 이상 선택한 다음 보내기를 누르세요.
+      send: ✅ 보내기
+      selected_count: '선택됨: {count}'
+      select_one: 먼저 옵션을 하나 이상 선택하세요.
+      toggle_failed: 선택을 업데이트하지 못했습니다. 다시 눌러 주세요.
     media:
       download_failed: "💡 {kind}{name}을(를) 다운로드할 수 없었어요 ({error}). 다시 보내 주세요."
       named_suffix: " ({name})"
@@ -1347,6 +1397,9 @@ platform:
       appended_by: "— {user}: {label}"
     user_fallback: "사용자"
     install_hint: "`hermes setup`을 실행해 Telegram 지원을 설치하세요."
+    vault_code:
+      body: 이 메시지에 코드로 답장하세요. Hermes가 답장을 즉시 삭제하고 코드를 페이지에 입력합니다. 모델은 코드를 보지 않습니다.
+      delete_failed: 여기서 답장을 삭제하지 못했습니다. 직접 삭제해 주세요.
   slack:
     approval:
       fallback_text: "💡 명령 승인 필요: {command}"
@@ -1469,6 +1522,12 @@ platform:
     media:
       gif_downgraded: "[GIF를 파일로 전환했어요]"
       gif_downgraded_caption: "[GIF를 파일로 전환했어요]\n{caption}"
+    clarify:
+      title: Hermes가 입력을 기다리고 있어요
+      other: ✏️ 기타 (직접 입력)
+      awaiting_typed: '{user}의 직접 입력을 기다리고 있어요…'
+    picker:
+      apply_error: '선택 적용 오류: {error}'
   google_chat:
     clarify:
       other_button: "기타 / 직접 입력"
@@ -1777,6 +1836,8 @@ slash:
     description: "디버그 보고서(시스템 정보 + 로그) 업로드 및 공유 링크 받기"
   quit:
     description: "CLI 종료 (--delete를 붙이면 세션 기록도 삭제)"
+  rewind:
+    description: 이전 프롬프트로 되감아 편집 후 다시 보내거나, 그 지점에서 분기 (Esc Esc)
 cli:
   modern:
     thought_for: "{seconds}초 동안 생각함"
@@ -2105,6 +2166,8 @@ cli:
     restored_from_session: "세션에서 모델 복원됨: {model}"
     could_not_load_config: "❌ 설정을 불러올 수 없어요: {error}"
     tip_reset_new_session: "팁: `/reset`으로 바로 새 세션을 시작할 수 있어요."
+    reset_none: 이미 설정된 기본값({model})을 사용 중입니다 — 재설정할 것이 없습니다.
+    reset_no_default: config.yaml에 model.default가 없습니다 — 되돌릴 대상이 없습니다.
   single_query:
     query_label: "질의:"
     kanban_run_reclaimed: "kanban: 이 워커의 실행이 시작 전에 회수됐어요. 종료해요"
@@ -2247,6 +2310,7 @@ cli:
     shutting_down: "종료 중… (세션 마무리)"
     session_deleted: "✓ 세션 {session_id} 삭제됨"
     session_delete_missing: "✗ 삭제할 세션 {session_id}을(를) 찾을 수 없어요"
+    vscode_images_hint: VS Code에서 여기에 이미지를 원본 해상도로 표시할 수 있어요. 설정에서 terminal.integrated.enableImages을(를) 켜세요.
   voice:
     err_termux_app_missing: "Termux:API 명령 패키지는 감지됐지만 Android 앱이 없어요.\nTermux:API Android 앱을 설치/업데이트한 뒤 /voice on을 다시 시도해 주세요."
     err_mic_access: "음성 모드에는 마이크 접근 권한이 필요해요.\npkg install termux-api를 실행하고 Termux:API Android 앱을 설치한 뒤 /voice on을 다시 시도해 주세요."
@@ -2700,6 +2764,7 @@ cli:
     stash_header_other: "📌 스태시 ({count}개 항목)"
     stash_footer: "↑↓ Enter=복원  D=삭제  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' 기본값'
   stream:
     busy_skills_search: "스킬 검색 중..."
     busy_skills_browse: "스킬 불러오는 중..."
@@ -3451,6 +3516,24 @@ cli:
     sweep_archived_removed: "보관 후 제거 → {ref}"
     sweep_archived_kept: "보관됨, 유지 ({reason}) → {ref}"
     discarded: "워크트리를 제거하고 변경 사항을 버렸어요: {path}"
+  backtrack:
+    title: ↺ 대화 기록 — 편집할 프롬프트 선택
+    keys_hint: 대화 기록 탐색 중 · ↑↓/jk 스크롤 · ←→/hl 프롬프트 · ↵ 편집 · f 분기 · esc 뒤로
+    prime_hint: esc를 한 번 더 누르면 이전 메시지를 편집합니다
+    no_previous: 편집할 이전 메시지가 없습니다.
+    editing_hint: ↺ 프롬프트 {number} 편집 중 — Enter를 누르면 여기로 되감고 전송 · Esc Esc 취소
+    edit_cancelled: ↺ 되감기가 취소되었습니다. 아무것도 제거되지 않았습니다.
+    rewound: ↺ 프롬프트 {number}(으)로 되감았습니다({count}개 메시지 보관됨). 편집 내용을 전송합니다.
+    forked: ⑂ 프롬프트 {number} 이전에서 분기했습니다. 원래 세션 {parent}은(는) 변경되지 않았습니다. 아래 프롬프트를 편집하고 Enter를 눌러 전송하세요.
+    nothing: (._.) 되감을 이전 프롬프트가 없습니다.
+    target_changed: (x_x) 프롬프트 {number}을(를) 선택한 이후 세션이 변경되었습니다. 아무것도 제거되지 않았습니다. 편집 내용이 입력창으로 돌아왔습니다.
+    invalid: (._.) 프롬프트 {value}이(가) 없습니다 — 1부터 {total} 사이에서 선택하세요.
+    usage: '사용법: /rewind [N | fork N]'
+    rewind_failed: '(x_x) 되감기에 실패했습니다. 기록은 변경되지 않았습니다: {error}'
+  gateway_restart:
+    waiting: Hermes가 업데이트 또는 재시작을 마치기 위해 재시작 중입니다. 돌아올 때까지 기다리는 중…
+    timed_out: Hermes가 제시간에 재시작에서 돌아오지 않았습니다. `hermes gateway status`를 확인한 뒤 `hermes`를 다시 시작하세요.
+    stopped: Hermes 재시작 대기를 중단했습니다. 아무것도 시작되지 않았습니다.
 display:
   verb:
     web_search: "웹 검색 중"
@@ -4046,3 +4129,7 @@ plan_usage:
   large_notice_limit: "대형 모델: {name} 한도에 도달했습니다({resets})."
   large_notice_limit_stops: "대형 모델: {name} 한도에 도달했습니다({resets}). 그때까지 실행되지 않습니다."
   large_notice_percent: "대형 모델: 메시지당 플랜 사용량을 더 많이 씁니다. 대형 모델 월간 한도: {percent} 사용."
+shared:
+  undo_rollback:
+    list: '↶ 취소한 턴에서 변경된 파일: {files}. /rollback 으로 체크포인트 목록을 보고 하나를 복원하세요.'
+    more: 외 {count}개

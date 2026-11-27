@@ -763,7 +763,6 @@ pickers.session.title: "Sessies"
 
 prompt.approval.always: "Laat altyd toe"
 prompt.approval.deny: "Weier"
-prompt.approval.moreLines: "… +{0} reël(s) meer (volledige teks hierbo)"
 prompt.approval.once: "Laat eenmalig toe"
 prompt.approval.session: "Laat vir hierdie sessie toe"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "blaaier gekoppel: {0}"
 slashCmd.ops.browser.connectedLive: "Blaaier via CDP aan 'n lewende Chromium-familie-blaaier gekoppel"
 slashCmd.ops.browser.disconnected: "blaaier ontkoppel"
 slashCmd.ops.browser.endpoint: "Eindpunt: {0}"
-slashCmd.ops.browser.modeBrowserUse: "Blaaier: Browser Use-modus (browser_exec via die Browser Use CLI 3.0)"
-slashCmd.ops.browser.newSessionsOnly: "geld vir nuwe sessies — hierdie een behou sy huidige gereedskap (/new om een te begin)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "die volgende blaaier-gereedskapsoproep gebruik hierdie CDP-eindpunt"
 slashCmd.ops.browser.notConnected: "blaaier nie gekoppel nie (probeer /browser connect <url> of stel browser.cdp_url in config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(url nie beskikbaar nie)"
 slashCmd.ops.browser.usage: "gebruik: /browser [connect|disconnect|status|use] [url] · permanent: stel browser.cdp_url in config.yaml"
-slashCmd.ops.browser.useDisabled: "Browser Use-modus gedeaktiveer — ingeboude blaaiergereedskap herstel"
-slashCmd.ops.browser.useEnabled: "Browser Use-modus geaktiveer — browser_exec via die Browser Use CLI 3.0"
-slashCmd.ops.browser.useUsage: "Gebruik: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: ".env herlaai ({0} veranderlike opgedateer)"
 slashCmd.ops.reloadEnv.reloadedOther: ".env herlaai ({0} veranderlikes opgedateer)"
 slashCmd.ops.reloadMcp.complete: "herlaai voltooi"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Kies 'n ander model met /model."
 userMessages.turn.layer.streaming.title: "Die verbinding met die modelverskaffer het halfpad deur die antwoord gebreek"
 userMessages.turn.notAnswered: "{0}. Jou boodskap is nie beantwoord nie."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: gateway ondersteun nie {0}-sessiebeleid nie; werk die gateway by/herbegin dit
+    unsupportedSessionOptions: 'gateway ondersteun nie hierdie sessie-opsies nie: {0}'
+  queue:
+    imagesNotRestored: '{0} prent(e) van die geredigeerde boodskap nie weer aangeheg nie (die konsep het verander)'
+    pasteNotApplied: 'plak laat val: die konsep waarin dit geplak is, bestaan nie meer nie'
+chatBits:
+  messageLine:
+    pasteSection: 'Geplakte teks #{0}'
+    pasteSectionHideHint: '{0} reëls · klik of Ctrl+P om te versteek'
+    pasteSectionShowHint: '{0} reëls · klik of Ctrl+P om te wys'
+composer:
+  pasteCollapseHint: wysig geplakte teks · Ctrl+P vou toe
+  pasteExpandHint: Ctrl+P vou plaksel oop om te lees / wysig
+hints:
+  pasteExpand: vou 'n geplakte-teks-skyfie oop / toe (gestuurde plaksels as die invoer geen het nie)
+  rewindPicker: 'leë opsteller, ledig: Esc dan Esc blaai deur vroeëre prompts om te wysig (/rewind)'
+prompt:
+  approval:
+    pageEnd: reëls {0}–{1} van {2} (einde) · druk v om terug te gaan na bo
+    pageMore: reëls {0}–{1} van {2} · druk v om die res te sien voor jy kies
+    tell: Nee, en sê vir Hermes wat om eerder te doen
+    tellHint: tik wat Hermes eerder moet doen · Enter weier en stuur · Esc terug
+  rewind:
+    browse: Blaai deur transkripsie · ↑↓/jk rol · ←→/hl prompts · ↵ wysig · f vurk · esc terug
+    pending: ↺ Wysig prompt {0} — Enter spoel hierheen terug en stuur · Esc Esc kanselleer
+    prime: esc weer om die vorige boodskap te wysig
+session:
+  lifecycle:
+    backgroundFinished: agtergrondsessie "{0}" het sy beurt voltooi · Ctrl+X om te wissel
+    backgroundWaiting: agtergrondsessie "{0}" wag vir jou antwoord · Ctrl+X om te wissel
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: nuwe sessie begin · die vorige een loop in die agtergrond voort (Ctrl+X om te wissel)
+    queue:
+      alreadyStarted: Tou-item {0} het reeds begin; dit loop soos dit gestuur is.
+      clearedOne: '{0} prompt in die tou verwyder.'
+      clearedOther: '{0} prompts in die tou verwyder.'
+      empty: Die tou is leeg.
+      gatewayFifo: Die gateway voer prompts in die tou uit in die volgorde waarin hulle gestuur is; wysig of verwyder eerder een.
+      moveOutOfRange: 'Tou-skuif buite bereik. Huidige grootte: {0}'
+      moved: Tou-item {0} na {1} geskuif.
+      notFound: 'Tou-item {0} nie gevind nie. Huidige grootte: {1}'
+      pendingHeader: 'Tou ({0} hangend):'
+      removed: 'Tou-item {0} verwyder: {1}'
+      updated: 'Tou-item {0} opgedateer: {1}'
+      usage: 'Gebruik: /queue <prompt> | /queue list | /queue edit N <prompt> | /queue rm N | /queue move VAN NA | /queue clear'
+      usageAdd: 'Gebruik: /queue add <prompt>'
+      usageEdit: 'Gebruik: /queue edit <nommer> <nuwe prompt>'
+      usageMove: 'Gebruik: /queue move <van> <na>'
+      usageRemove: 'Gebruik: /queue rm <nommer>'
+    rewind:
+      cancelled: ↺ Terugspoel gekanselleer; niks is verwyder nie.
+      done: teruggespoel na prompt {0} ({1} boodskappe verwyder)
+      editNotSent: '↺ wysiging nie gestuur nie: die sessie het voor die terugspoel verander, so niks is verwyder nie (↑ roep die teks terug)'
+      editNotSentUnknown: '↺ bewerking nie gestuur nie: die sessie het verander terwyl die terugspoel aan die gang was, so dit is dalk toegepas; kontroleer daardie sessie (↑ roep die teks terug)'
+      forked: gevurk van voor prompt {0} — wysig die prompt en druk Enter om te stuur
+      imagesKeptAsNotes: '{0} prent(e) kon nie weer aangeheg word nie: die gateway se lêers is nie op hierdie masjien leesbaar nie, dus bly die prentnotas in die teks'
+      noPrevious: Geen vorige boodskap om te wysig nie.
+      nothing: niks om na terug te spoel nie
+      unsupported: /rewind benodig die gedeelde gateway (hermes serve)
+    save:
+      legacyRefused: "nie gestoor nie: hierdie gateway bedien nie /save-uitvoer nie ('n ouer gateway, of 'n sidecar sonder die sessie-outoriteit), en kan dus nie 'n geredigeerde, benoemde of md/html-kopie skryf nie. Koppel aan die gateway wat die sessie besit of werk dit by, of gebruik gewone /save om rou JSON op die gateway-gasheer te skryf."
+      savedOnHost: 'gesprek as rou JSON op die gateway-gasheer gestoor: {0}'
+  ops:
+    pluginsUpdate:
+      current: = reeds op datum
+      failed: ✗ misluk
+      needsReview: '! moet nagegaan word'
+      none: Geen inprop-bywerkings om toe te pas nie.
+      review: Gaan hulle na met `hermes plugins update <name>` in 'n terminaal.
+      running: gaan geïnstalleerde inproppe vir bywerkings na…
+      skipped: '{0} oorgeslaan: {1}'
+      title: 'Inprop-bywerkings:'
+      updated: ✓ bygewerk
+userMessages:
+  rpc:
+    launchCredentialsChanged: Hierdie klets kan nie meer die API-sleutel gebruik waarmee dit begin is nie (dit is verander of verwyder), daarom is dit nie gedoen nie. 'n Klets skakel nooit self na 'n ander sleutel oor nie. Tik /new om 'n nuwe klets met jou huidige sleutel te begin.
+    methodUnavailable: Hierdie Hermes-agterkant bied nie {0} nie, dus is dit nie gedoen nie.
+    sessionHasChildren: Hierdie klets het kindersessies (soos subagent-lopies) wat ook verwyder sou word as dit uitgevee word, daarom is dit nie uitgevee nie.
+    sessionReadOnly: Hierdie klets is gestoorde geskiedenis wat Hermes kan wys maar nie kan voortsit nie, daarom is jou boodskap nie uitgevoer nie. Tik /new om 'n nuwe klets te begin.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Probeer /retry sodra dit aan die gang is, of wissel met /model.
+        hintNoRetry: Begin die plaaslike modelbediener (Hermes-rekenaartoep, of `hermes model` → Local models), of wissel met /model.
+        title: Die plaaslike modelbediener loop nie

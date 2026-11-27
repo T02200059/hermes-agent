@@ -763,7 +763,6 @@ pickers.session.title: "الجلسات"
 
 prompt.approval.always: "السماح دائمًا"
 prompt.approval.deny: "رفض"
-prompt.approval.moreLines: "… +{0} أسطر إضافية (النص الكامل أعلاه)"
 prompt.approval.once: "السماح مرة واحدة"
 prompt.approval.session: "السماح لهذه الجلسة"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "المتصفح متصل: {0}"
 slashCmd.ops.browser.connectedLive: "المتصفح متصل بمتصفح حيّ من عائلة Chromium عبر CDP"
 slashCmd.ops.browser.disconnected: "تم قطع اتصال المتصفح"
 slashCmd.ops.browser.endpoint: "نقطة النهاية: {0}"
-slashCmd.ops.browser.modeBrowserUse: "المتصفح: وضع Browser Use (browser_exec عبر Browser Use CLI 3.0)"
-slashCmd.ops.browser.newSessionsOnly: "يسري على الجلسات الجديدة — تحتفظ هذه الجلسة بأدواتها الحالية (/new لبدء جلسة)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "سيستخدم استدعاء أداة المتصفح التالي نقطة نهاية CDP هذه"
 slashCmd.ops.browser.notConnected: "المتصفح غير متصل (جرّب /browser connect <url> أو عيّن browser.cdp_url في config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(العنوان غير متاح)"
 slashCmd.ops.browser.usage: "الاستخدام: /browser [connect|disconnect|status|use] [url] · للتثبيت الدائم: عيّن browser.cdp_url في config.yaml"
-slashCmd.ops.browser.useDisabled: "تم تعطيل وضع Browser Use — أُعيدت أدوات المتصفح المضمّنة"
-slashCmd.ops.browser.useEnabled: "تم تفعيل وضع Browser Use — browser_exec عبر Browser Use CLI 3.0"
-slashCmd.ops.browser.useUsage: "الاستخدام: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: "أُعيد تحميل .env (تم تحديث {0} متغيّر)"
 slashCmd.ops.reloadEnv.reloadedOther: "أُعيد تحميل .env (تم تحديث {0} من المتغيّرات)"
 slashCmd.ops.reloadMcp.complete: "اكتملت إعادة التحميل"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "اختر نموذجًا آخر �
 userMessages.turn.layer.streaming.title: "انقطع الاتصال بمزوّد النموذج في منتصف الرد"
 userMessages.turn.notAnswered: "{0}. لم يُردّ على رسالتك."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: البوّابة لا تدعم سياسة جلسة {0}؛ حدّث البوّابة أو أعد تشغيلها
+    unsupportedSessionOptions: 'البوّابة لا تدعم خيارات الجلسة هذه: {0}'
+  queue:
+    imagesNotRestored: لم تُرفق {0} صورة/صور من الرسالة المعدّلة مجددًا (تغيّرت المسودة)
+    pasteNotApplied: 'تم تجاهل اللصق: المسودة التي لُصق فيها لم تعد موجودة'
+chatBits:
+  messageLine:
+    pasteSection: 'النص الملصق #{0}'
+    pasteSectionHideHint: '{0} سطر · انقر أو Ctrl+P للإخفاء'
+    pasteSectionShowHint: '{0} سطر · انقر أو Ctrl+P للعرض'
+composer:
+  pasteCollapseHint: تعديل النص الملصق · Ctrl+P للطي
+  pasteExpandHint: Ctrl+P لتوسيع النص الملصق للقراءة / التعديل
+hints:
+  pasteExpand: توسيع / طي شريحة نص ملصق (اللصقات المرسلة إن لم يكن في المحرر شيء)
+  rewindPicker: 'المحرر فارغ وخامل: Esc ثم Esc لتصفّح الطلبات السابقة وتحريرها (/rewind)'
+prompt:
+  approval:
+    pageEnd: الأسطر {0}–{1} من {2} (النهاية) · اضغط v للعودة إلى البداية
+    pageMore: الأسطر {0}–{1} من {2} · اضغط v لعرض الباقي قبل الاختيار
+    tell: لا، وأخبر Hermes بما يفعله بدلًا من ذلك
+    tellHint: اكتب ما يجب أن يفعله Hermes بدلًا من ذلك · Enter رفض وإرسال · Esc رجوع
+  rewind:
+    browse: تصفّح النص · ↑↓/jk تمرير · ←→/hl الطلبات · ↵ تحرير · f تفرّع · esc رجوع
+    pending: ↺ تحرير الطلب {0} — Enter يرجع إلى هنا ويرسل · Esc Esc إلغاء
+    prime: esc مرة أخرى لتحرير الرسالة السابقة
+session:
+  lifecycle:
+    backgroundFinished: أنهت الجلسة الخلفية "{0}" دورها · Ctrl+X للتبديل
+    backgroundWaiting: الجلسة الخلفية "{0}" بانتظار إجابتك · Ctrl+X للتبديل
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: بدأت جلسة جديدة · تستمر الجلسة السابقة في العمل في الخلفية (Ctrl+X للتبديل)
+    queue:
+      alreadyStarted: العنصر {0} في قائمة الانتظار بدأ بالفعل؛ سيُنفَّذ كما أُرسل.
+      clearedOne: تم مسح {0} طلب من قائمة الانتظار.
+      clearedOther: تم مسح {0} من الطلبات في قائمة الانتظار.
+      empty: قائمة الانتظار فارغة.
+      gatewayFifo: تنفّذ البوابة الطلبات المنتظرة بترتيب إرسالها؛ عدّل أحدها أو احذفه بدلًا من ذلك.
+      moveOutOfRange: 'النقل خارج نطاق قائمة الانتظار. الحجم الحالي: {0}'
+      moved: تم نقل العنصر {0} إلى {1}.
+      notFound: 'العنصر {0} غير موجود في قائمة الانتظار. الحجم الحالي: {1}'
+      pendingHeader: 'قائمة الانتظار ({0} معلّق):'
+      removed: 'تمت إزالة العنصر {0}: {1}'
+      updated: 'تم تحديث العنصر {0}: {1}'
+      usage: 'الاستخدام: /queue <الطلب> | /queue list | /queue edit N <الطلب> | /queue rm N | /queue move من إلى | /queue clear'
+      usageAdd: 'الاستخدام: /queue add <الطلب>'
+      usageEdit: 'الاستخدام: /queue edit <الرقم> <الطلب الجديد>'
+      usageMove: 'الاستخدام: /queue move <من> <إلى>'
+      usageRemove: 'الاستخدام: /queue rm <الرقم>'
+    rewind:
+      cancelled: ↺ أُلغي الرجوع؛ لم يُحذف شيء.
+      done: تم الرجوع إلى الطلب {0} (أُزيلت {1} رسائل)
+      editNotSent: '↺ لم يُرسل التعديل: تغيّرت الجلسة قبل الإرجاع، فلم يُحذف شيء (↑ يستعيد النص)'
+      editNotSentUnknown: '↺ لم يُرسل التعديل: تغيّرت الجلسة أثناء الترجيع، لذا ربما طُبّق؛ تحقّق من تلك الجلسة (↑ يستعيد النص)'
+      forked: تم التفرّع من قبل الموجّه {0} — حرّر الموجّه واضغط Enter للإرسال
+      imagesKeptAsNotes: 'تعذّر إرفاق {0} صورة/صور مجددًا: ملفات البوابة غير قابلة للقراءة على هذا الجهاز، لذا تبقى ملاحظات الصور في النص'
+      noPrevious: لا توجد رسالة سابقة لتحريرها.
+      nothing: لا يوجد ما يمكن الرجوع إليه
+      unsupported: يتطلب /rewind البوّابة المشتركة (hermes serve)
+    save:
+      legacyRefused: 'لم يُحفظ: هذه البوابة لا تقدّم تصدير /save (بوابة أقدم، أو خدمة جانبية بلا سلطة الجلسة)، لذا لا يمكنها كتابة نسخة منقّحة أو مسمّاة أو بصيغة md/html. اتصل بالبوابة التي تملك الجلسة أو حدّثها، أو شغّل /save دون خيارات لكتابة JSON خام على مضيف البوابة.'
+      savedOnHost: 'حُفظت المحادثة بصيغة JSON خام على مضيف البوابة: {0}'
+  ops:
+    pluginsUpdate:
+      current: = محدّثة بالفعل
+      failed: ✗ فشل
+      needsReview: '! تحتاج إلى مراجعة'
+      none: لا توجد تحديثات إضافات لتطبيقها.
+      review: راجعها باستخدام `hermes plugins update <name>` في الطرفية.
+      running: جارٍ التحقق من تحديثات الإضافات المثبتة…
+      skipped: 'تم تخطي {0}: {1}'
+      title: 'تحديثات الإضافات:'
+      updated: ✓ تم التحديث
+userMessages:
+  rpc:
+    launchCredentialsChanged: لم تعد هذه المحادثة قادرة على استخدام مفتاح API الذي بدأت به (تم تغييره أو حذفه)، لذلك لم يُنفَّذ ذلك. المحادثة لا تنتقل أبدًا إلى مفتاح مختلف من تلقاء نفسها. اكتب /new لبدء محادثة جديدة بمفتاحك الحالي.
+    methodUnavailable: لا توفّر واجهة Hermes الخلفية هذه {0}، لذلك لم يتم تنفيذ ذلك.
+    sessionHasChildren: لهذه المحادثة جلسات فرعية (مثل تشغيلات الوكلاء الفرعيين) سيزيلها حذفها أيضًا، لذلك لم تُحذف.
+    sessionReadOnly: هذه المحادثة سجلّ محفوظ يستطيع Hermes عرضه لكن لا يستطيع متابعته، لذلك لم تُنفَّذ رسالتك. اكتب /new لبدء محادثة جديدة.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: جرّب /retry بمجرد تشغيله، أو بدّل باستخدام /model.
+        hintNoRetry: شغّل خادم النماذج المحلي (تطبيق Hermes لسطح المكتب، أو `hermes model` → Local models)، أو بدّل باستخدام /model.
+        title: خادم النماذج المحلي لا يعمل

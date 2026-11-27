@@ -134,6 +134,9 @@ gateway:
         title: "Model seçimi uyarısı"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: '`/model reset` — bu oturumun geçersiz kılmasını temizle'
+    reset_done: Oturum model geçersiz kılması temizlendi — artık `{model}` kullanılıyor (kanal/genel varsayılan). Konuşma geçmişi korundu.
+    reset_none: Bu oturumda etkin bir model geçersiz kılması yok — zaten `{model}` kullanılıyor (kanal/genel varsayılan).
   agents:
     header: "🤖 **Aktif Ajanlar ve Görevler**"
     active_agents: "**Aktif ajanlar:** {count}"
@@ -224,6 +227,9 @@ gateway:
     share_hint: "Destek için bu bağlantıları Hermes ekibiyle paylaşın."
     report_label: "Rapor"
     local_refused: "`/debug local` raporu Hermes'in çalıştığı makinede tutar, bu yüzden sohbetten kullanılamaz. Özet raporu yüklemek için `/debug` gönderin."
+    upload_hint: Hiçbir şey yüklenmedi. Özet raporu yüklemek için `/debug upload` gönderin.
+    upload_hint_local: Hiçbir şey yüklenmedi. Özet raporu yüklemek için `/debug upload`, burada görüntülemek için `/debug local` gönderin.
+    nous_refused: "Hiçbir şey yüklenmedi. Özel Nous yüklemeleri buradan kullanılamaz: bir terminalde `hermes debug share --nous` çalıştırın veya masaüstü uygulamasındaki Send diagnostics seçeneğini kullanın. `/debug upload` bunun yerine özeti herkese açık bir paste'e yükler."
   deny:
     stale: "❌ Komut reddedildi (onay geçersizdi)."
     no_pending: "Reddedilecek bekleyen komut yok."
@@ -388,6 +394,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — oturum başlıksız başlatıldı."
     title_empty_untitled: "\n💡 Temizlik sonrası başlık boş — oturum başlıksız başlatıldı."
     tip: "\n✦ İpucu: {tip}"
+    paused_left: "\n⚠️ Önceki konuşma duraklatılmışken gönderdiğin {count} mesaj hâlâ önceki konuşmada kayıtlı ve yanıtlanmadı. Çalıştırmak için: /resume {session_id}, ardından {discard}."
   restart:
     in_progress: "⏳ Gateway yeniden başlatma zaten sürüyor..."
     restarting: "🔄 Gateway yeniden başlatılıyor. 60 saniye içinde bildirim almazsanız konsoldan `hermes gateway restart` ile yeniden başlatın."
@@ -489,6 +496,20 @@ gateway:
       provider_usage_plus_estimate: "sağlayıcı kullanımı + tahmini yeni mesajlar"
     source_line: "Kaynak: {source}; kategori sayıları yerel tahminlerdir."
     hint_all: "Skill ve araç seti başına maliyetler için /context all kullanın."
+    cache_warm: 'İstem önbelleği: {until} saatine kadar etkin ({remaining} kaldı; {ttl}, {confidence}).'
+    cache_expired: 'İstem önbelleği: {ago} önce sona erdi ({ttl}, {confidence}); sonraki mesaj tüm istemi yeniden işler.'
+    cache_maybe_warm: 'İstem önbelleği: {until} saatine kadar hâlâ sıcak olabilir (en fazla {remaining} daha; {ttl}, {confidence}).'
+    cache_unknown_moved: 'İstem önbelleği: bilinmiyor (son önbelleğe alınmış istekten beri rota, oturum veya bağlam değişti).'
+    cache_unknown_route: 'İstem önbelleği: bilinmiyor (bu sağlayıcı önbellek saklama süresini yayımlamıyor).'
+    cache_unknown_runtime: 'İstem önbelleği: bilinmiyor (bu çalışma ortamı kendi önbellek seçeneklerini belirliyor ve Hermes bunları göremiyor).'
+    cache_unknown_storage: 'İstem önbelleği: bilinmiyor (oturum deposu okunamadı).'
+    cache_warming_off: 'Canlı tutma: kapalı (iki kez kaçtı).'
+    cache_tier_pending: 'Seviye: 5 dakikalık önbellek ilk kez sona erene kadar 5m, sonra 1h.'
+    cache_learned: 'Öğrenildi: {rule}.'
+    cache_confidence:
+      proven: kanıtlandı
+      declared: beyan edildi
+      assumed: varsayıldı
   status:
     header: "📊 **Hermes Gateway Durumu**"
     matrix_scope_header: "**Matrix kapsamı:**"
@@ -593,6 +614,7 @@ gateway:
     last_lines: "{msg}\n\nSon satırlar:\n```\n{tail}\n```"
     managed_action: "Hermes Agent'ı güncelle"
     not_applicable: "✗ `hermes update` bu kuruluma uygulanamaz ({method}).\nŞununla güncelleyin: {command}"
+    already_running: ⏳ Zaten bir güncelleme çalışıyor; sorularını yalnızca onu başlatan kişi yanıtlayabilir. Bitmesini bekleyin, sonra /update komutunu yeniden deneyin.
   usage:
     rate_limits: "⏱️ **Hız Sınırları:** {state}"
     header_session: "📊 **Oturum Token Kullanımı**"
@@ -677,6 +699,7 @@ gateway:
     none_marker: "(yok)"
     none_value: "yok"
     unknown_value: "bilinmiyor"
+    fallback_model_suffix: ' — yedek, asıl model `{primary}`'
   exec_approval:
     header: "Hermes, onayınızı gerektiren bir komut çalıştırmak istiyor"
     reason_label: "İşaretlenme nedeni"
@@ -697,6 +720,11 @@ gateway:
     text_choice_joiner: ", "
     text_choice_last: ", veya {choice}.\n"
     text_body: "{heading}\n```\n{command}\n```\n{reason_label}: {reason}\n\n"
+    not_requester: Bu onayı yalnızca {requester} yanıtlayabilir.
+    not_requester_admins_only: Bu onayı yalnızca bir yönetici veya listelenmiş bir onaylayıcı yanıtlayabilir.
+    truncated_full_above: 'Önizleme kısaltıldı: komutun tamamı ({total} karakter) yukarıdaki mesajda.'
+    truncated_deny_only: Önizleme kısaltıldı ({total} karakter) ve komutun tamamı burada gösterilemedi, bu yüzden yalnızca Reddet sunuluyor. CLI'de veya masaüstü uygulamasında inceleyin.
+    text_prompt_deny_only: Tam onay istemi bu platform için çok uzun, bu yüzden yalnızca Reddet sunuluyor. CLI'de veya masaüstü uygulamasında inceleyin.
   notify:
     media_kind:
       audio: "ses"
@@ -765,6 +793,7 @@ gateway:
     no_credentials: "💡 Yapay zekâ model servisine bağlanamadım; bu nedenle mesaj işlenmedi. Yeniden giriş yapmak için /login, farklı bir model seçmek için /model kullanın. Sorun sürerse ana makinede `hermes doctor` çalıştırın."
     cron_session_read_only: "💡 Bu sohbet zamanlanmış bir göreve ait ve yalnızca o görevi çalıştırıyor, bu yüzden mesajın çalıştırılmadı. Göndermek için yeni bir sohbet başlat."
     workspace_unavailable: "💡 Bu sohbetin çalışma klasörü artık yok ({path}), bu yüzden mesajın çalıştırılmadı. Klasörü yeniden oluştur ya da sohbeti başka bir klasöre taşı (CLI'da `/worktree new`, masaüstü uygulamasında “Move to project”), sonra mesajını yeniden gönder."
+    launch_credentials_unavailable: ⚠️ Bu sohbet, başlatıldığı API anahtarını artık kullanamıyor{detail}, bu yüzden içinde hiçbir şey çalıştırılamaz. Açık bir sohbet asla kendiliğinden başka bir anahtara geçmez, bu nedenle /retry de aynı şekilde başarısız olur. Mevcut anahtarınla yeni bir sohbet başlatmak için /new kullan.
   skills:
     disabled: "**{name}** skill'i kurulu ancak devre dışı.\nEtkinleştirmek için: `hermes skills config`"
     not_installed: "**{name}** skill'i mevcut ancak kurulu değil.\nKurmak için: `hermes skills install {install_name}`"
@@ -816,6 +845,8 @@ gateway:
     unknown_mode: "Bilinmeyen mod `{arg}`. `/busy queue`, `/busy steer` veya `/busy interrupt` kullanın."
     save_failed: "Meşgul giriş modu yapılandırmaya kaydedilemedi. Mod değişmedi."
     set: "Meşgul giriş modu **`{mode}`** olarak ayarlandı (kaydedildi).\n_{behavior}_"
+    setup_timeout: ⏳ Tur hazırlığı ajan etkinliği olmadan takıldı ve iptal edildi. Lütfen mesajını yeniden gönder.
+    setup_waiting: ⏳ Bu tur hâlâ başlıyor ({minutes} dk, henüz ajan etkinliği yok). Mesajın sırada. Bunu ve sıradaki her şeyi iptal etmek için /stop kullan.
   pause:
     resumed: "▶️ Devam ediliyor — yeni işler yeniden kabul ediliyor."
     not_paused: "Hermes duraklatılmamıştı."
@@ -864,6 +895,7 @@ gateway:
     ack_generate: "AGENTS.md proje taramasından oluşturuluyor…"
   moa:
     prepare_failed: "MoA turu hazırlanamadı."
+    managed_session: '/moa bu oturumda kullanılamaz: güvenli mod, yapılandırmasız, kanban ve yönetilen worker oturumları her turu kendi modelinde çalıştırır. İstemi /moa olmadan gönderin.'
   quick_command:
     no_output: "Komut çıktı döndürmedi."
     timed_out: "Hızlı komut zaman aşımına uğradı (30 sn)."
@@ -1054,6 +1086,17 @@ platform:
       video_failed: "💡 Video eki iletilemedi."
       file_failed: "💡 Dosya eki iletilemedi ({name})."
       attachment_failed: "💡 Ek iletilemedi."
+    vault_code:
+      title: 🔐 {site} doğrulama kodu
+      body: '{site} tek kullanımlık bir kod istiyor (SMS veya e-posta). Düğmeye bas ve açılan forma yaz: kod doğrudan sayfaya girilir, buraya asla gönderilmez.'
+      button: Kodu gir
+      modal_title: '{site} kodu'
+      input_label: Tek kullanımlık kod
+      submitted: Kod gönderildi; sayfaya giriliyor.
+      ended: Bu kod isteği sona erdi; hiçbir şey girilmedi.
+      not_author: Kodu yalnızca bu isteği başlatan kişi girebilir.
+      submitted_footer: ✓ Kod gönderildi
+    response_as_file: '📎 Uzun yanıt: metnin tamamı ekte.'
   weixin:
     voice_as_attachment: "[ek olarak sesli mesaj]"
   signal:
@@ -1077,6 +1120,8 @@ platform:
       resolved_session: "Oturum için onaylandı"
       resolved_always: "Kalıcı olarak onaylandı"
       resolved_deny: "Reddedildi"
+      no_longer_pending: ⌛ Bu onay artık beklemede değil (süresi doldu veya başka bir yerde yanıtlandı)
+      click_failed: ⚠️ Seçimin kaydedilemedi. Tekrar tıkla veya /approve ya da /deny ile yanıtla.
     slash_confirm:
       already_resolved: "Bu istem zaten sonuçlandırıldı~"
       approve_once: "Bir Kez Onayla"
@@ -1319,6 +1364,11 @@ platform:
       update_answered: "Güncelleme istemi yanıtlandı: {answer}"
       affirm_word: "Evet"
       negate_word: "Hayır"
+      multi_hint: Bir veya daha fazla seçin, ardından Gönder'e dokunun.
+      send: ✅ Gönder
+      selected_count: 'Seçilen: {count}'
+      select_one: Önce en az bir seçenek seçin.
+      toggle_failed: Seçim güncellenemedi — tekrar dokunun.
     media:
       download_failed: "💡 {kind}{name} indirilemedi ({error}). Lütfen yeniden göndermeyi deneyin."
       named_suffix: " ({name})"
@@ -1348,6 +1398,9 @@ platform:
       appended_by: "— {label}, {user} tarafından"
     user_fallback: "Kullanıcı"
     install_hint: "Telegram desteğini kurmak için `hermes setup` komutunu çalıştırın."
+    vault_code:
+      body: Bu mesajı kodla yanıtla. Hermes yanıtını hemen siler ve kodu sayfaya girer; model kodu hiç görmez.
+      delete_failed: Yanıtın burada silinemedi. Lütfen kendin sil.
   slack:
     approval:
       fallback_text: "💡 Komut onayı gerekli: {command}"
@@ -1470,6 +1523,12 @@ platform:
     media:
       gif_downgraded: "[GIF dosyaya dönüştürüldü]"
       gif_downgraded_caption: "[GIF dosyaya dönüştürüldü]\n{caption}"
+    clarify:
+      title: Hermes girdinize ihtiyaç duyuyor
+      other: ✏️ Diğer (yanıt yazın)
+      awaiting_typed: '{user} kullanıcısının yazılı yanıtı bekleniyor…'
+    picker:
+      apply_error: 'Seçim uygulanırken hata: {error}'
   google_chat:
     clarify:
       other_button: "Diğer / yanıt yazın"
@@ -1778,6 +1837,8 @@ slash:
     description: "Hata ayıklama raporunu (sistem bilgisi + günlükler) yükle ve paylaşılabilir bağlantılar al"
   quit:
     description: "CLI'dan çık (oturum geçmişini de silmek için --delete kullanın)"
+  rewind:
+    description: Düzenleyip yeniden göndermek için önceki bir isteme geri sar veya oradan çatalla (Esc Esc)
 cli:
   modern:
     thought_for: "{seconds} sn düşündü"
@@ -2106,6 +2167,8 @@ cli:
     restored_from_session: "Model oturumdan geri yüklendi: {model}"
     could_not_load_config: "❌ yapılandırma yüklenemedi: {error}"
     tip_reset_new_session: "İpucu: `/reset` hemen yeni bir oturum başlatır."
+    reset_none: Zaten yapılandırılmış varsayılan ({model}) kullanılıyor — sıfırlanacak bir şey yok.
+    reset_no_default: config.yaml içinde model.default yok — dönülecek bir şey yok.
   single_query:
     query_label: "Sorgu:"
     kanban_run_reclaimed: "kanban: bu çalışanın çalıştırması başlamadan önce geri alındı; çıkılıyor"
@@ -2248,6 +2311,7 @@ cli:
     shutting_down: "Kapatılıyor… (oturum sonlandırılıyor)"
     session_deleted: "✓ {session_id} oturumu silindi"
     session_delete_missing: "✗ Silinecek {session_id} oturumu bulunamadı"
+    vscode_images_hint: 'VS Code burada görüntüleri tam çözünürlükte gösterebilir: ayarlarda terminal.integrated.enableImages seçeneğini açın.'
   voice:
     err_termux_app_missing: "Termux:API komut paketi algılandı ancak Android uygulaması eksik.\nTermux:API Android uygulamasını kurun/güncelleyin, ardından /voice on komutunu yeniden deneyin."
     err_mic_access: "Ses modu için mikrofon erişimi gerekir.\npkg install termux-api komutunu çalıştırıp Termux:API Android uygulamasını kurun, ardından /voice on komutunu yeniden deneyin."
@@ -2701,6 +2765,7 @@ cli:
     stash_header_other: "📌 Zula ({count} öğe)"
     stash_footer: "↑↓ Enter=geri al  D=sil  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' varsayılan'
   stream:
     busy_skills_search: "Skill'ler aranıyor..."
     busy_skills_browse: "Skill'ler yükleniyor..."
@@ -3452,6 +3517,24 @@ cli:
     sweep_archived_removed: "arşivlendi + kaldırıldı → {ref}"
     sweep_archived_kept: "arşivlendi, tutuldu ({reason}) → {ref}"
     discarded: "Worktree kaldırıldı ve değişiklikleri atıldı: {path}"
+  backtrack:
+    title: ↺ Döküm — düzenlemek için bir istem seç
+    keys_hint: Döküme göz atılıyor · ↑↓/jk kaydır · ←→/hl istemler · ↵ düzenle · f çatalla · esc geri
+    prime_hint: önceki mesajı düzenlemek için tekrar esc
+    no_previous: Düzenlenecek önceki mesaj yok.
+    editing_hint: ↺ İstem {number} düzenleniyor — Enter buraya geri sarar ve gönderir · Esc Esc iptal eder
+    edit_cancelled: ↺ Geri sarma iptal edildi; hiçbir şey kaldırılmadı.
+    rewound: ↺ İstem {number}'e geri sarıldı ({count} mesaj arşivlendi); düzenleme gönderiliyor.
+    forked: ⑂ İstem {number} öncesinden çatallandı; özgün oturum {parent} değişmedi. Aşağıdaki istemi düzenleyin ve göndermek için Enter'a basın.
+    nothing: (._.) Geri sarılacak önceki istem yok.
+    target_changed: (x_x) İstem {number}'i seçtiğinizden beri oturum değişti; hiçbir şey kaldırılmadı. Düzenlemeniz yazma alanına geri kondu.
+    invalid: (._.) İstem {value} yok — 1 ile {total} arasında seçin.
+    usage: 'Kullanım: /rewind [N | fork N]'
+    rewind_failed: '(x_x) Geri sarma başarısız; geçmiş değiştirilmedi: {error}'
+  gateway_restart:
+    waiting: Hermes bir güncellemeyi veya yeniden başlatmayı tamamlamak için yeniden başlıyor; geri gelmesi bekleniyor…
+    timed_out: Hermes yeniden başlatmadan zamanında dönmedi. `hermes gateway status` komutunu kontrol edip `hermes`'i yeniden başlatın.
+    stopped: Hermes'in yeniden başlaması beklenmekten vazgeçildi; hiçbir şey başlatılmadı.
 display:
   verb:
     web_search: "Web'de arıyor"
@@ -4047,3 +4130,7 @@ plan_usage:
   large_notice_limit: "Büyük model: {name} limitine ulaşıldı ({resets})."
   large_notice_limit_stops: "Büyük model: {name} limitine ulaşıldı ({resets}), o zamana kadar çalışmaz."
   large_notice_percent: "Büyük model: mesaj başına planından daha fazla kullanım harcar. Aylık büyük model limiti: {percent} kullanıldı."
+shared:
+  undo_rollback:
+    list: '↶ Geri alınan turlarda değişen dosyalar: {files}. Kontrol noktalarını listelemek ve birini geri yüklemek için /rollback çalıştırın.'
+    more: +{count} daha

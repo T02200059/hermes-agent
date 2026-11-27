@@ -763,7 +763,6 @@ pickers.session.title: "Sitzungen"
 
 prompt.approval.always: "Immer erlauben"
 prompt.approval.deny: "Ablehnen"
-prompt.approval.moreLines: "… +{0} weitere Zeile(n) (vollständiger Text oben)"
 prompt.approval.once: "Einmalig erlauben"
 prompt.approval.session: "Für diese Sitzung erlauben"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "Browser verbunden: {0}"
 slashCmd.ops.browser.connectedLive: "Browser per CDP mit laufendem Chromium-basierten Browser verbunden"
 slashCmd.ops.browser.disconnected: "Browser getrennt"
 slashCmd.ops.browser.endpoint: "Endpoint: {0}"
-slashCmd.ops.browser.modeBrowserUse: "Browser: Browser-Use-Modus (browser_exec über die Browser Use CLI 3.0)"
-slashCmd.ops.browser.newSessionsOnly: "gilt für neue Sitzungen — diese behält ihre aktuellen Tools (/new startet eine)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "der nächste Browser-Tool-Aufruf verwendet diesen CDP-Endpoint"
 slashCmd.ops.browser.notConnected: "Browser nicht verbunden (/browser connect <url> versuchen oder browser.cdp_url in config.yaml setzen)"
 slashCmd.ops.browser.urlUnavailable: "(URL nicht verfügbar)"
 slashCmd.ops.browser.usage: "Verwendung: /browser [connect|disconnect|status|use] [url] · dauerhaft: browser.cdp_url in config.yaml setzen"
-slashCmd.ops.browser.useDisabled: "Browser-Use-Modus deaktiviert — integrierte Browser-Tools wiederhergestellt"
-slashCmd.ops.browser.useEnabled: "Browser-Use-Modus aktiviert — browser_exec über die Browser Use CLI 3.0"
-slashCmd.ops.browser.useUsage: "Verwendung: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: ".env neu geladen ({0} Variable aktualisiert)"
 slashCmd.ops.reloadEnv.reloadedOther: ".env neu geladen ({0} Variablen aktualisiert)"
 slashCmd.ops.reloadMcp.complete: "Neuladen abgeschlossen"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Anderes Modell mit /model wähle
 userMessages.turn.layer.streaming.title: "Die Verbindung zum Modellanbieter ist mitten in der Antwort abgebrochen"
 userMessages.turn.notAnswered: "{0}. Ihre Nachricht wurde nicht beantwortet."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: Gateway unterstützt keine {0}-Sitzungsrichtlinie; Gateway aktualisieren/neu starten
+    unsupportedSessionOptions: 'Gateway unterstützt diese Sitzungsoptionen nicht: {0}'
+  queue:
+    imagesNotRestored: '{0} Bild(er) der bearbeiteten Eingabe nicht wieder angehängt (der Entwurf hat sich geändert)'
+    pasteNotApplied: 'Einfügen verworfen: der Entwurf, in den eingefügt wurde, ist weg'
+chatBits:
+  messageLine:
+    pasteSection: 'Eingefügter Text #{0}'
+    pasteSectionHideHint: '{0} Zeilen · Klick oder Ctrl+P zum Ausblenden'
+    pasteSectionShowHint: '{0} Zeilen · Klick oder Ctrl+P zum Anzeigen'
+composer:
+  pasteCollapseHint: eingefügter Text wird bearbeitet · Ctrl+P zuklappen
+  pasteExpandHint: Ctrl+P Einfügung aufklappen zum Lesen / Bearbeiten
+hints:
+  pasteExpand: Chip mit eingefügtem Text auf-/zuklappen (gesendete Einfügungen, wenn die Eingabe keinen hat)
+  rewindPicker: 'leerer Editor, im Leerlauf: Esc, dann Esc durchsucht frühere Prompts zum Bearbeiten (/rewind)'
+prompt:
+  approval:
+    pageEnd: Zeilen {0}–{1} von {2} (Ende) · v drücken, um zum Anfang zurückzukehren
+    pageMore: Zeilen {0}–{1} von {2} · v drücken, um vor der Auswahl den Rest zu sehen
+    tell: Nein, und Hermes sagen, was stattdessen zu tun ist
+    tellHint: eingeben, was Hermes stattdessen tun soll · Enter ablehnen und senden · Esc zurück
+  rewind:
+    browse: Verlauf durchsuchen · ↑↓/jk scrollen · ←→/hl Prompts · ↵ bearbeiten · f abzweigen · esc zurück
+    pending: ↺ Prompt {0} wird bearbeitet — Enter spult hierher zurück und sendet · Esc Esc bricht ab
+    prime: erneut esc, um die vorherige Nachricht zu bearbeiten
+session:
+  lifecycle:
+    backgroundFinished: Hintergrundsitzung "{0}" hat ihren Zug beendet · Strg+X zum Wechseln
+    backgroundWaiting: Hintergrundsitzung "{0}" wartet auf Ihre Antwort · Strg+X zum Wechseln
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: neue Sitzung gestartet · die vorherige läuft im Hintergrund weiter (Strg+X zum Wechseln)
+    queue:
+      alreadyStarted: Eintrag {0} der Warteschlange läuft bereits; er wird so ausgeführt, wie er gesendet wurde.
+      clearedOne: '{0} Prompt aus der Warteschlange entfernt.'
+      clearedOther: '{0} Prompts aus der Warteschlange entfernt.'
+      empty: Die Warteschlange ist leer.
+      gatewayFifo: Das Gateway führt Prompts in der Reihenfolge aus, in der sie gesendet wurden; bearbeite oder entferne stattdessen einen.
+      moveOutOfRange: 'Verschieben außerhalb des Bereichs. Aktuelle Größe: {0}'
+      moved: Eintrag {0} nach {1} verschoben.
+      notFound: 'Eintrag {0} nicht gefunden. Aktuelle Größe: {1}'
+      pendingHeader: 'Warteschlange ({0} ausstehend):'
+      removed: 'Eintrag {0} entfernt: {1}'
+      updated: 'Eintrag {0} aktualisiert: {1}'
+      usage: 'Verwendung: /queue <Prompt> | /queue list | /queue edit N <Prompt> | /queue rm N | /queue move VON NACH | /queue clear'
+      usageAdd: 'Verwendung: /queue add <Prompt>'
+      usageEdit: 'Verwendung: /queue edit <Nummer> <neuer Prompt>'
+      usageMove: 'Verwendung: /queue move <von> <nach>'
+      usageRemove: 'Verwendung: /queue rm <Nummer>'
+    rewind:
+      cancelled: ↺ Zurückspulen abgebrochen; nichts wurde entfernt.
+      done: zu Prompt {0} zurückgespult ({1} Nachrichten entfernt)
+      editNotSent: '↺ Bearbeitung nicht gesendet: die Sitzung hat vor dem Zurückspulen gewechselt, daher wurde nichts entfernt (↑ holt den Text zurück)'
+      editNotSentUnknown: '↺ Bearbeitung nicht gesendet: die Sitzung hat während des Zurückspulens gewechselt, es wurde also eventuell angewendet; prüfe diese Sitzung (↑ holt den Text zurück)'
+      forked: von vor Prompt {0} abgezweigt — Prompt bearbeiten und mit Enter senden
+      imagesKeptAsNotes: '{0} Bild(er) konnten nicht wieder angehängt werden: die Dateien des Gateways sind auf diesem Rechner nicht lesbar, daher bleiben die Bildhinweise im Text'
+      noPrevious: Keine vorherige Nachricht zum Bearbeiten.
+      nothing: nichts zum Zurückspulen
+      unsupported: /rewind benötigt das geteilte Gateway (hermes serve)
+    save:
+      legacyRefused: 'nicht gespeichert: dieses Gateway bietet keinen /save-Export an (ein älteres Gateway oder ein Sidecar ohne Sitzungsautorität) und kann daher keine geschwärzte, benannte oder md/html-Kopie schreiben. Verbinde dich mit dem Gateway, dem die Sitzung gehört, oder aktualisiere es, oder nutze einfaches /save, um rohes JSON auf dem Gateway-Host zu schreiben.'
+      savedOnHost: 'Konversation als rohes JSON auf dem Gateway-Host gespeichert: {0}'
+  ops:
+    pluginsUpdate:
+      current: = bereits aktuell
+      failed: ✗ fehlgeschlagen
+      needsReview: '! Prüfung nötig'
+      none: Keine Plugin-Updates anzuwenden.
+      review: Prüfe diese mit `hermes plugins update <name>` in einem Terminal.
+      running: prüfe installierte Plugins auf Updates…
+      skipped: '{0} übersprungen: {1}'
+      title: 'Plugin-Updates:'
+      updated: ✓ aktualisiert
+userMessages:
+  rpc:
+    launchCredentialsChanged: Dieser Chat kann den API-Schlüssel, mit dem er gestartet wurde, nicht mehr verwenden (er wurde geändert oder entfernt), daher wurde das nicht ausgeführt. Ein Chat wechselt nie von selbst zu einem anderen Schlüssel. Geben Sie /new ein, um einen neuen Chat mit Ihrem aktuellen Schlüssel zu starten.
+    methodUnavailable: Dieses Hermes-Backend stellt {0} nicht bereit, daher wurde das nicht ausgeführt.
+    sessionHasChildren: Dieser Chat hat untergeordnete Sitzungen (etwa Subagent-Läufe), die beim Löschen ebenfalls entfernt würden, daher wurde er nicht gelöscht.
+    sessionReadOnly: Dieser Chat ist gespeicherter Verlauf, den Hermes anzeigen, aber nicht fortsetzen kann, daher wurde Ihre Nachricht nicht ausgeführt. Geben Sie /new ein, um einen neuen Chat zu starten.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: /retry versuchen, sobald er läuft, oder mit /model wechseln.
+        hintNoRetry: Lokalen Modellserver starten (Hermes-Desktop-App oder `hermes model` → Local models) oder mit /model wechseln.
+        title: Der lokale Modellserver läuft nicht

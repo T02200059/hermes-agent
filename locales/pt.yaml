@@ -134,6 +134,9 @@ gateway:
         title: "Aviso de seleção de modelo"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: '`/model reset` — limpar o override desta sessão'
+    reset_done: Override de modelo da sessão removido — agora usando `{model}` (o padrão do canal/global). Histórico da conversa mantido.
+    reset_none: Nenhum override de modelo ativo nesta sessão — já está usando `{model}` (o padrão do canal/global).
   agents:
     header: "🤖 **Agentes e tarefas ativos**"
     active_agents: "**Agentes ativos:** {count}"
@@ -224,6 +227,9 @@ gateway:
     share_hint: "Partilha estes links com a equipa do Hermes para obter suporte."
     report_label: "Relatório"
     local_refused: "`/debug local` mantém o relatório na máquina que executa o Hermes, por isso não está disponível num chat. Envie `/debug` para enviar o relatório resumido."
+    upload_hint: Nada foi enviado. Envie `/debug upload` para enviar o relatório resumido.
+    upload_hint_local: Nada foi enviado. Envie `/debug upload` para enviar o relatório resumido, ou `/debug local` para vê-lo aqui.
+    nous_refused: 'Nada foi enviado. Os envios privados para a Nous não estão disponíveis aqui: execute `hermes debug share --nous` num terminal ou use Send diagnostics na aplicação de desktop. `/debug upload` envia o resumo para um paste público em vez disso.'
   deny:
     stale: "❌ Comando negado (a aprovação tinha expirado)."
     no_pending: "Não há nenhum comando pendente para negar."
@@ -388,6 +394,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — sessão iniciada sem título."
     title_empty_untitled: "\n💡 O título fica vazio após a limpeza — sessão iniciada sem título."
     tip: "\n✦ Dica: {tip}"
+    paused_left: "\n⚠️ {count} mensagem(ns) enviada(s) enquanto a conversa anterior estava pausada continuam salvas na conversa anterior, sem resposta. Para executá-las: /resume {session_id} e depois {discard}."
   restart:
     in_progress: "⏳ O reinício do gateway já está em curso..."
     restarting: "🔄 A reiniciar o gateway. Se não fores notificado em 60 segundos, reinicia a partir da consola com `hermes gateway restart`."
@@ -489,6 +496,20 @@ gateway:
       provider_usage_plus_estimate: "uso do fornecedor + estimativa das novas mensagens"
     source_line: "Fonte: {source}; as contagens por categoria são estimativas locais."
     hint_all: "Use /context all para ver os custos por skill e por conjunto de ferramentas."
+    cache_warm: 'Cache do prompt: ativo até {until} (faltam {remaining}; {ttl}, {confidence}).'
+    cache_expired: 'Cache do prompt: expirou há {ago} ({ttl}, {confidence}); a próxima mensagem reprocessa o prompt inteiro.'
+    cache_maybe_warm: 'Cache do prompt: pode ainda estar ativo até {until} (no máximo mais {remaining}; {ttl}, {confidence}).'
+    cache_unknown_moved: 'Cache do prompt: desconhecido (a rota, a sessão ou o contexto mudou desde a última requisição em cache).'
+    cache_unknown_route: 'Cache do prompt: desconhecido (este provedor não publica a retenção do cache).'
+    cache_unknown_runtime: 'Cache do prompt: desconhecido (este runtime define as próprias opções de cache, que o Hermes não consegue observar).'
+    cache_unknown_storage: 'Cache do prompt: desconhecido (não foi possível ler o armazenamento da sessão).'
+    cache_warming_off: 'Keep-alives: desligados (falharam duas vezes).'
+    cache_tier_pending: 'Nível: 5m até o cache de 5 minutos expirar pela primeira vez, depois 1h.'
+    cache_learned: 'Aprendido: {rule}.'
+    cache_confidence:
+      proven: comprovado
+      declared: declarado
+      assumed: presumido
   status:
     header: "📊 **Estado do Hermes Gateway**"
     matrix_scope_header: "**Âmbito do Matrix:**"
@@ -593,6 +614,7 @@ gateway:
     last_lines: "{msg}\n\nÚltimas linhas:\n```\n{tail}\n```"
     managed_action: "atualizar o Hermes Agent"
     not_applicable: "✗ `hermes update` não se aplica a esta instalação ({method}).\nAtualize com: {command}"
+    already_running: ⏳ Já há uma atualização em andamento; só quem a iniciou pode responder às perguntas dela. Aguarde terminar e tente /update novamente.
   usage:
     rate_limits: "⏱️ **Limites de taxa:** {state}"
     header_session: "📊 **Utilização de tokens da sessão**"
@@ -677,6 +699,7 @@ gateway:
     none_marker: "(nenhum)"
     none_value: "nenhum"
     unknown_value: "desconhecido"
+    fallback_model_suffix: ' — alternativa para `{primary}`'
   exec_approval:
     header: "O Hermes quer executar um comando que precisa da sua aprovação"
     reason_label: "Motivo da sinalização"
@@ -697,6 +720,11 @@ gateway:
     text_choice_joiner: ", "
     text_choice_last: ", ou {choice}.\n"
     text_body: "{heading}\n```\n{command}\n```\n{reason_label}: {reason}\n\n"
+    not_requester: Apenas {requester} pode responder a esta aprovação.
+    not_requester_admins_only: Apenas um administrador ou um aprovador listado pode responder a esta aprovação.
+    truncated_full_above: 'Pré-visualização encurtada: o comando completo ({total} caracteres) está na mensagem acima.'
+    truncated_deny_only: Pré-visualização encurtada ({total} caracteres) e não foi possível mostrar o comando completo aqui, por isso só é oferecido Negar. Revê-o na CLI ou na app Desktop.
+    text_prompt_deny_only: O pedido de aprovação completo é demasiado longo para esta plataforma, por isso só é oferecido Negar. Revê-o na CLI ou na app Desktop.
   notify:
     media_kind:
       audio: "áudio"
@@ -765,6 +793,7 @@ gateway:
     no_credentials: "💡 Não consegui me conectar ao serviço do modelo de IA, então esta mensagem não foi processada. Use /login para entrar novamente ou /model para escolher outro modelo. Se continuar falhando, execute `hermes doctor` no host."
     cron_session_read_only: "💡 Este chat pertence a uma tarefa agendada e só executa essa tarefa, por isso a sua mensagem não foi executada. Inicie um novo chat para enviá-la."
     workspace_unavailable: "💡 A pasta de trabalho deste chat já não existe ({path}), por isso a sua mensagem não foi executada. Recrie a pasta ou mova o chat para outra (`/worktree new` na CLI, «Move to project» na aplicação de ambiente de trabalho) e envie a mensagem novamente."
+    launch_credentials_unavailable: ⚠️ Este chat não pode mais usar a chave de API com que foi iniciado{detail}, então nada pode ser executado nele. Um chat aberto nunca muda sozinho para outra chave, então /retry falha da mesma forma. Use /new para começar um novo chat com sua chave atual.
   skills:
     disabled: "A skill **{name}** está instalada, mas desativada.\nAtive-a com: `hermes skills config`"
     not_installed: "A skill **{name}** está disponível, mas não instalada.\nInstale-a com: `hermes skills install {install_name}`"
@@ -816,6 +845,8 @@ gateway:
     unknown_mode: "Modo desconhecido `{arg}`. Use `/busy queue`, `/busy steer` ou `/busy interrupt`."
     save_failed: "Não foi possível salvar o modo de entrada quando ocupado na configuração. Modo inalterado."
     set: "Modo de entrada quando ocupado definido como **`{mode}`** (salvo).\n_{behavior}_"
+    setup_timeout: ⏳ A preparação do turno travou sem atividade do agente e foi cancelada. Envie sua mensagem novamente.
+    setup_waiting: ⏳ Este turno ainda está iniciando ({minutes} min, sem atividade do agente ainda). Sua mensagem está na fila. Use /stop para cancelá-lo junto com tudo o que está na fila.
   pause:
     resumed: "▶️ Retomado — novo trabalho é aceito novamente."
     not_paused: "O Hermes não estava pausado."
@@ -864,6 +895,7 @@ gateway:
     ack_generate: "Gerando AGENTS.md a partir de uma varredura do projeto…"
   moa:
     prepare_failed: "Falha ao preparar o turno MoA."
+    managed_session: '/moa não está disponível nesta sessão: sessões em modo seguro, sem configuração, de kanban e de worker gerenciado executam cada turno no próprio modelo. Envie o prompt sem /moa.'
   quick_command:
     no_output: "O comando não retornou saída."
     timed_out: "O comando rápido excedeu o tempo limite (30s)."
@@ -1054,6 +1086,17 @@ platform:
       video_failed: "💡 Não foi possível entregar o vídeo anexado."
       file_failed: "💡 Não foi possível entregar o arquivo anexado ({name})."
       attachment_failed: "💡 Não foi possível entregar o anexo."
+    vault_code:
+      title: 🔐 Código de verificação para {site}
+      body: '{site} está pedindo um código de uso único (SMS ou e-mail). Toque no botão e digite-o no formulário que abrir: ele vai direto para a página e nunca é publicado aqui.'
+      button: Inserir código
+      modal_title: Código para {site}
+      input_label: Código de uso único
+      submitted: Código enviado; inserindo na página.
+      ended: Este pedido de código terminou; nada foi inserido.
+      not_author: Só quem iniciou este pedido pode inserir o código.
+      submitted_footer: ✓ Código enviado
+    response_as_file: '📎 Resposta longa: o texto completo está em anexo.'
   weixin:
     voice_as_attachment: "[mensagem de voz como anexo]"
   signal:
@@ -1077,6 +1120,8 @@ platform:
       resolved_session: "Aprovado para a sessão"
       resolved_always: "Aprovado permanentemente"
       resolved_deny: "Negado"
+      no_longer_pending: ⌛ Esta aprovação já não está pendente (expirou ou foi respondida noutro lugar)
+      click_failed: ⚠️ Não foi possível registrar sua escolha. Clique novamente ou responda com /approve ou /deny.
     slash_confirm:
       already_resolved: "Este prompt já foi resolvido~"
       approve_once: "Aprovar uma vez"
@@ -1319,6 +1364,11 @@ platform:
       update_answered: "Prompt de atualização respondido: {answer}"
       affirm_word: "Sim"
       negate_word: "Não"
+      multi_hint: Selecione uma ou mais opções e toque em Enviar.
+      send: ✅ Enviar
+      selected_count: 'Selecionadas: {count}'
+      select_one: Selecione pelo menos uma opção primeiro.
+      toggle_failed: Não foi possível atualizar a seleção — toque novamente.
     media:
       download_failed: "💡 Não foi possível baixar seu {kind}{name} ({error}). Tente enviar novamente."
       named_suffix: " ({name})"
@@ -1348,6 +1398,9 @@ platform:
       appended_by: "— {label} por {user}"
     user_fallback: "Usuário"
     install_hint: "Execute `hermes setup` para instalar o suporte ao Telegram."
+    vault_code:
+      body: Responda a esta mensagem com o código. O Hermes apaga sua resposta na hora e insere o código na página; o modelo nunca o vê.
+      delete_failed: Não foi possível apagar sua resposta aqui. Apague-a você mesmo.
   slack:
     approval:
       fallback_text: "💡 Aprovação de comando necessária: {command}"
@@ -1470,6 +1523,12 @@ platform:
     media:
       gif_downgraded: "[GIF convertido em arquivo]"
       gif_downgraded_caption: "[GIF convertido em arquivo]\n{caption}"
+    clarify:
+      title: O Hermes precisa da sua resposta
+      other: ✏️ Outro (digitar resposta)
+      awaiting_typed: Aguardando resposta digitada de {user}…
+    picker:
+      apply_error: 'Erro ao aplicar a seleção: {error}'
   google_chat:
     clarify:
       other_button: "Outra / digitar resposta"
@@ -1778,6 +1837,8 @@ slash:
     description: "Enviar relatório de depuração (informações do sistema + logs) e obter links compartilháveis"
   quit:
     description: "Sair da CLI (use --delete para também remover o histórico da sessão)"
+  rewind:
+    description: Retroceder a um prompt anterior para editá-lo e reenviá-lo, ou bifurcar a partir dali (Esc Esc)
 cli:
   modern:
     thought_for: "Pensou por {seconds}s"
@@ -2106,6 +2167,8 @@ cli:
     restored_from_session: "Modelo restaurado da sessão: {model}"
     could_not_load_config: "❌ não foi possível carregar a configuração: {error}"
     tip_reset_new_session: "Dica: `/reset` inicia uma nova sessão imediatamente."
+    reset_none: Já está no padrão configurado ({model}) — nada para redefinir.
+    reset_no_default: Nenhum model.default no config.yaml — nada para onde voltar.
   single_query:
     query_label: "Consulta:"
     kanban_run_reclaimed: "kanban: a execução deste worker foi recuperada antes de começar; saindo"
@@ -2248,6 +2311,7 @@ cli:
     shutting_down: "Encerrando… (finalizando a sessão)"
     session_deleted: "✓ Sessão {session_id} excluída"
     session_delete_missing: "✗ Sessão {session_id} não encontrada para exclusão"
+    vscode_images_hint: 'O VS Code pode mostrar imagens em resolução total aqui: ative terminal.integrated.enableImages nas configurações.'
   voice:
     err_termux_app_missing: "Pacote de comandos Termux:API detectado, mas o aplicativo Android está ausente.\nInstale/atualize o aplicativo Android Termux:API e tente /voice on novamente."
     err_mic_access: "O modo de voz precisa de acesso ao microfone.\nExecute pkg install termux-api e instale o aplicativo Android Termux:API; depois tente /voice on novamente."
@@ -2701,6 +2765,7 @@ cli:
     stash_header_other: "📌 Guardados ({count} itens)"
     stash_footer: "↑↓ Enter=restaurar  D=excluir  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' padrão'
   stream:
     busy_skills_search: "Pesquisando skills..."
     busy_skills_browse: "Carregando skills..."
@@ -3452,6 +3517,24 @@ cli:
     sweep_archived_removed: "arquivada + removida → {ref}"
     sweep_archived_kept: "arquivada, mantida ({reason}) → {ref}"
     discarded: "Worktree removida e alterações descartadas: {path}"
+  backtrack:
+    title: ↺ Transcrição — escolha um prompt para editar
+    keys_hint: Navegando na transcrição · ↑↓/jk rolar · ←→/hl prompts · ↵ editar · f bifurcar · esc voltar
+    prime_hint: esc de novo para editar a mensagem anterior
+    no_previous: Nenhuma mensagem anterior para editar.
+    editing_hint: ↺ Editando o prompt {number} — Enter retrocede até aqui e envia · Esc Esc cancela
+    edit_cancelled: ↺ Retrocesso cancelado; nada foi removido.
+    rewound: ↺ Retrocedido ao prompt {number} ({count} mensagem(ns) arquivada(s)); enviando a edição.
+    forked: ⑂ Bifurcado antes do prompt {number}; a sessão original {parent} não foi alterada. Edite o prompt abaixo e pressione Enter para enviar.
+    nothing: (._.) Não há prompts anteriores para retroceder.
+    target_changed: (x_x) A sessão mudou desde que você escolheu o prompt {number}; nada foi removido. Sua edição voltou para o editor.
+    invalid: (._.) Não existe o prompt {value} — escolha de 1 a {total}.
+    usage: 'Uso: /rewind [N | fork N]'
+    rewind_failed: '(x_x) Falha ao retroceder; o histórico não foi alterado: {error}'
+  gateway_restart:
+    waiting: O Hermes está reiniciando para concluir uma atualização ou reinício; aguardando o retorno…
+    timed_out: O Hermes não voltou do reinício a tempo. Verifique `hermes gateway status` e inicie `hermes` novamente.
+    stopped: Espera pelo reinício do Hermes interrompida; nada foi iniciado.
 display:
   verb:
     web_search: "Pesquisando na web"
@@ -4047,3 +4130,7 @@ plan_usage:
   large_notice_limit: "Modelo grande: o seu limite {name} foi atingido ({resets})."
   large_notice_limit_stops: "Modelo grande: o seu limite {name} foi atingido ({resets}), por isso não funcionará até lá."
   large_notice_percent: "Modelo grande: usa mais do uso do seu plano por mensagem. Limite mensal de modelos grandes: {percent} usado."
+shared:
+  undo_rollback:
+    list: '↶ Arquivos alterados nos turnos desfeitos: {files}. Execute /rollback para listar os checkpoints e restaurar um.'
+    more: +{count} mais

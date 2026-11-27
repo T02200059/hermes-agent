@@ -134,6 +134,9 @@ gateway:
         title: "Modellválasztási figyelmeztetés"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: '`/model reset` — a munkamenet felülbírálásának törlése'
+    reset_done: A munkamenet modell-felülbírálása törölve — mostantól a `{model}` (csatorna/globális alapértelmezés) van használatban. A beszélgetés előzményei megmaradnak.
+    reset_none: Nincs aktív modell-felülbírálás ebben a munkamenetben — már a `{model}` (csatorna/globális alapértelmezés) van használatban.
   agents:
     header: "🤖 **Aktív ügynökök és feladatok**"
     active_agents: "**Aktív ügynökök:** {count}"
@@ -227,6 +230,9 @@ gateway:
     share_hint: "Oszd meg ezeket a hivatkozásokat a Hermes csapattal támogatásért."
     report_label: "Jelentés"
     local_refused: "A `/debug local` azon a gépen tartja a jelentést, amelyen a Hermes fut, ezért csevegésből nem érhető el. Küldd el a `/debug` parancsot az összefoglaló jelentés feltöltéséhez."
+    upload_hint: Semmi sem lett feltöltve. Küldd el a `/debug upload` parancsot az összefoglaló jelentés feltöltéséhez.
+    upload_hint_local: Semmi sem lett feltöltve. Küldd el a `/debug upload` parancsot az összefoglaló jelentés feltöltéséhez, vagy a `/debug local` parancsot a megtekintéséhez itt.
+    nous_refused: 'Semmi sem lett feltöltve. A privát Nous-feltöltés innen nem érhető el: futtasd a `hermes debug share --nous` parancsot egy terminálban, vagy használd a Send diagnostics funkciót az asztali alkalmazásban. A `/debug upload` ehelyett nyilvános paste-be tölti fel az összefoglalót.'
   deny:
     stale: "❌ Parancs elutasítva (a jóváhagyás elavult)."
     no_pending: "Nincs elutasítható függőben lévő parancs."
@@ -391,6 +397,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — a munkamenet cím nélkül indult."
     title_empty_untitled: "\n💡 Tisztítás után a cím üres — a munkamenet cím nélkül indult."
     tip: "\n✦ Tipp: {tip}"
+    paused_left: "\n⚠️ {count} üzenet, amelyet az előző beszélgetés szüneteltetése alatt küldtél, még az előző beszélgetésben van mentve, megválaszolatlanul. A futtatásukhoz: /resume {session_id}, majd {discard}."
   restart:
     in_progress: "⏳ Az átjáró újraindítása már folyamatban van..."
     restarting: "🔄 Átjáró újraindítása. Ha 60 másodpercen belül nem kapsz értesítést, indítsd újra a konzolból a `hermes gateway restart` paranccsal."
@@ -492,6 +499,20 @@ gateway:
       provider_usage_plus_estimate: "szolgáltatói használat + becsült új üzenetek"
     source_line: "Forrás: {source}; a kategóriánkénti számok helyi becslések."
     hint_all: "A /context all parancs skillenkénti és eszközkészletenkénti költségeket is mutat."
+    cache_warm: 'Prompt-gyorsítótár: aktív {until}-ig (még {remaining}; {ttl}, {confidence}).'
+    cache_expired: 'Prompt-gyorsítótár: {ago} óta lejárt ({ttl}, {confidence}); a következő üzenet újra feldolgozza a teljes promptot.'
+    cache_maybe_warm: 'Prompt-gyorsítótár: {until}-ig még meleg lehet (legfeljebb még {remaining}; {ttl}, {confidence}).'
+    cache_unknown_moved: 'Prompt-gyorsítótár: ismeretlen (az útvonal, a munkamenet vagy a kontextus megváltozott az utolsó gyorsítótárazott kérés óta).'
+    cache_unknown_route: 'Prompt-gyorsítótár: ismeretlen (ez a szolgáltató nem teszi közzé a gyorsítótár megőrzési idejét).'
+    cache_unknown_runtime: 'Prompt-gyorsítótár: ismeretlen (ez a futtatókörnyezet saját gyorsítótár-beállításokat használ, amelyeket a Hermes nem lát).'
+    cache_unknown_storage: 'Prompt-gyorsítótár: ismeretlen (a munkamenet-tároló nem olvasható).'
+    cache_warming_off: 'Életben tartás: ki (kétszer elmaradt).'
+    cache_tier_pending: 'Szint: 5m, amíg az 5 perces gyorsítótár először le nem jár, utána 1h.'
+    cache_learned: 'Tanult: {rule}.'
+    cache_confidence:
+      proven: igazolt
+      declared: kért
+      assumed: feltételezett
   status:
     header: "📊 **Hermes Gateway állapot**"
     matrix_scope_header: "**Matrix-hatókör:**"
@@ -596,6 +617,7 @@ gateway:
     last_lines: "{msg}\n\nUtolsó sorok:\n```\n{tail}\n```"
     managed_action: "a Hermes Agent frissítése"
     not_applicable: "✗ A `hermes update` nem alkalmazható erre a telepítésre ({method}).\nFrissítés így: {command}"
+    already_running: ⏳ Már fut egy frissítés; a kérdéseire csak az válaszolhat, aki elindította. Várd meg, amíg befejeződik, majd próbáld újra a /update parancsot.
   usage:
     rate_limits: "⏱️ **Sebességkorlátok:** {state}"
     header_session: "📊 **Munkamenet tokenhasználat**"
@@ -680,6 +702,7 @@ gateway:
     none_marker: "(nincs)"
     none_value: "nincs"
     unknown_value: "ismeretlen"
+    fallback_model_suffix: ' — tartalék ehhez: `{primary}`'
   exec_approval:
     header: "A Hermes olyan parancsot futtatna, amihez a jóváhagyásod kell"
     reason_label: "Miért lett megjelölve"
@@ -707,6 +730,11 @@ gateway:
       ```
       {reason_label}: {reason}
 
+    not_requester: Csak {requester} válaszolhat erre a jóváhagyásra.
+    not_requester_admins_only: Erre a jóváhagyásra csak adminisztrátor vagy listázott jóváhagyó válaszolhat.
+    truncated_full_above: 'Rövidített előnézet: a teljes parancs ({total} karakter) a fenti üzenetben van.'
+    truncated_deny_only: Rövidített előnézet ({total} karakter), és a teljes parancsot nem lehetett itt megjeleníteni, ezért csak az Elutasítás érhető el. Nézd át a CLI-ben vagy az asztali alkalmazásban.
+    text_prompt_deny_only: A teljes jóváhagyási kérés túl hosszú ehhez a platformhoz, ezért csak az Elutasítás érhető el. Nézd át a CLI-ben vagy az asztali alkalmazásban.
   notify:
     media_kind:
       audio: "hang"
@@ -775,6 +803,7 @@ gateway:
     no_credentials: "💡 Nem tudtam kapcsolódni az AI-modellszolgáltatáshoz, ezért ez az üzenet nem lett feldolgozva. Jelentkezz be újra a /login paranccsal, vagy válassz másik modellt a /model paranccsal. Ha továbbra is hibázik, futtasd a `hermes doctor` parancsot a gépen."
     cron_session_read_only: "💡 Ez a csevegés egy ütemezett feladathoz tartozik, és csak azt futtatja, ezért az üzeneted nem futott le. Indíts új csevegést az elküldéséhez."
     workspace_unavailable: "💡 Ennek a csevegésnek a munkamappája már nem létezik ({path}), ezért az üzeneted nem futott le. Hozd létre újra a mappát, vagy helyezd át a csevegést egy másikba (`/worktree new` a CLI-ben, „Move to project” az asztali alkalmazásban), majd küldd el újra az üzenetet."
+    launch_credentials_unavailable: ⚠️ Ez a csevegés már nem tudja használni azt az API-kulcsot, amellyel elindult{detail}, ezért semmi sem futhat benne. Egy nyitott csevegés soha nem vált magától másik kulcsra, így a /retry ugyanígy hibázik. A /new paranccsal indíts új csevegést a jelenlegi kulcsoddal.
   skills:
     disabled: "A(z) **{name}** skill telepítve van, de ki van kapcsolva.\nBekapcsolás: `hermes skills config`"
     not_installed: "A(z) **{name}** skill elérhető, de nincs telepítve.\nTelepítés: `hermes skills install {install_name}`"
@@ -826,6 +855,8 @@ gateway:
     unknown_mode: "Ismeretlen mód: `{arg}`. Használd a `/busy queue`, `/busy steer` vagy `/busy interrupt` parancsot."
     save_failed: "A foglalt beviteli módot nem sikerült a konfigurációba menteni. A mód nem változott."
     set: "Foglalt beviteli mód beállítva: **`{mode}`** (mentve).\n_{behavior}_"
+    setup_timeout: ⏳ A kör előkészítése ügynöki tevékenység nélkül elakadt, ezért megszakítottuk. Kérlek, küldd el újra az üzeneted.
+    setup_waiting: ⏳ Ez a kör még indul ({minutes} perc, még nincs ügynöki tevékenység). Az üzeneted sorban áll. A /stop paranccsal megszakíthatod, a sorban álló üzenetekkel együtt.
   pause:
     resumed: "▶️ Folytatás — újra fogadjuk az új munkát."
     not_paused: "A Hermes nem volt szüneteltetve."
@@ -874,6 +905,7 @@ gateway:
     ack_generate: "AGENTS.md létrehozása a projekt átvizsgálása alapján…"
   moa:
     prepare_failed: "Nem sikerült előkészíteni a MoA kört."
+    managed_session: 'A /moa nem érhető el ebben a munkamenetben: a csökkentett módú, konfiguráció nélküli, kanban és felügyelt workeres munkamenetek minden kört a saját modelljükön futtatnak. Küldd el a promptot /moa nélkül.'
   quick_command:
     no_output: "A parancs nem adott kimenetet."
     timed_out: "A gyorsparancs időtúllépés miatt leállt (30 s)."
@@ -1068,6 +1100,17 @@ platform:
       video_failed: "💡 A videómellékletet nem sikerült kézbesíteni."
       file_failed: "💡 A fájlmellékletet nem sikerült kézbesíteni ({name})."
       attachment_failed: "💡 A mellékletet nem sikerült kézbesíteni."
+    vault_code:
+      title: '🔐 Ellenőrző kód: {site}'
+      body: 'A(z) {site} egyszer használatos kódot kér (SMS vagy e-mail). Nyomd meg a gombot, és írd be a megnyíló űrlapba: a kód közvetlenül az oldalra kerül, és soha nem jelenik meg itt.'
+      button: Kód megadása
+      modal_title: 'Kód: {site}'
+      input_label: Egyszer használatos kód
+      submitted: Kód elküldve; beírás az oldalra folyamatban.
+      ended: Ez a kódkérés lezárult; semmi nem lett beírva.
+      not_author: Csak az adhatja meg a kódot, aki ezt a kérést elindította.
+      submitted_footer: ✓ Kód elküldve
+    response_as_file: '📎 Hosszú válasz: a teljes szöveg csatolva.'
   weixin:
     voice_as_attachment: "[hangüzenet mellékletként]"
   signal:
@@ -1094,6 +1137,8 @@ platform:
       resolved_session: "Jóváhagyva a munkamenetre"
       resolved_always: "Véglegesen jóváhagyva"
       resolved_deny: "Elutasítva"
+      no_longer_pending: ⌛ Ez a jóváhagyás már nincs függőben (lejárt, vagy máshol válaszoltak rá)
+      click_failed: ⚠️ Nem sikerült rögzíteni a választásodat. Kattints újra, vagy válaszolj a /approve vagy /deny paranccsal.
     slash_confirm:
       already_resolved: "Ez a kérdés már eldőlt~"
       approve_once: "Egyszer jóváhagy"
@@ -1336,6 +1381,11 @@ platform:
       update_answered: "Frissítési kérdés megválaszolva: {answer}"
       affirm_word: "Igen"
       negate_word: "Nem"
+      multi_hint: Válassz egyet vagy többet, majd koppints a Küldésre.
+      send: ✅ Küldés
+      selected_count: 'Kiválasztva: {count}'
+      select_one: Előbb válassz legalább egy lehetőséget.
+      toggle_failed: Nem sikerült frissíteni a kijelölést — koppints újra.
     media:
       download_failed: "💡 Nem sikerült letölteni a következőt: {kind}{name} ({error}). Próbáld meg újra elküldeni."
       named_suffix: " ({name})"
@@ -1365,6 +1415,9 @@ platform:
       appended_by: "— {label}: {user}"
     user_fallback: "Felhasználó"
     install_hint: "A Telegram-támogatás telepítéséhez futtasd a `hermes setup` parancsot."
+    vault_code:
+      body: Válaszolj erre az üzenetre a kóddal. A Hermes azonnal törli a válaszodat, és beírja a kódot az oldalba; a modell soha nem látja.
+      delete_failed: Nem sikerült törölni a válaszodat. Kérlek, töröld te.
   slack:
     approval:
       fallback_text: "💡 A parancs jóváhagyást igényel: {command}"
@@ -1487,6 +1540,12 @@ platform:
     media:
       gif_downgraded: "[GIF fájlként elküldve]"
       gif_downgraded_caption: "[GIF fájlként elküldve]\n{caption}"
+    clarify:
+      title: A Hermes a válaszodra vár
+      other: ✏️ Egyéb (írd be a választ)
+      awaiting_typed: Várakozás {user} beírt válaszára…
+    picker:
+      apply_error: 'Hiba a választás alkalmazásakor: {error}'
   google_chat:
     clarify:
       other_button: "Egyéb / írd be a választ"
@@ -1795,6 +1854,8 @@ slash:
     description: "Hibakeresési jelentés (rendszerinfó + naplók) feltöltése és megosztható linkek kérése"
   quit:
     description: "Kilépés a CLI-ből (a --delete a munkamenet előzményeit is törli)"
+  rewind:
+    description: Visszatekerés egy korábbi prompthoz a szerkesztéshez és újraküldéshez, vagy elágazás onnan (Esc Esc)
 cli:
   modern:
     thought_for: "{seconds} mp-ig gondolkodott"
@@ -2123,6 +2184,8 @@ cli:
     restored_from_session: "Modell visszaállítva a munkamenetből: {model}"
     could_not_load_config: "❌ nem sikerült betölteni a konfigurációt: {error}"
     tip_reset_new_session: "Tipp: a `/reset` azonnal új munkamenetet indít."
+    reset_none: Már a beállított alapértelmezés ({model}) van használatban — nincs mit visszaállítani.
+    reset_no_default: Nincs model.default a config.yaml-ban — nincs mire visszaállni.
   single_query:
     query_label: "Lekérdezés:"
     kanban_run_reclaimed: "kanban: ennek a workernek a futását indulás előtt visszavették; kilépés"
@@ -2265,6 +2328,7 @@ cli:
     shutting_down: "Leállítás… (munkamenet lezárása)"
     session_deleted: "✓ A(z) {session_id} munkamenet törölve"
     session_delete_missing: "✗ A(z) {session_id} munkamenet nem található, nem törölhető"
+    vscode_images_hint: 'A VS Code itt teljes felbontású képeket is meg tud jeleníteni: kapcsold be a(z) terminal.integrated.enableImages beállítást.'
   voice:
     err_termux_app_missing: "A Termux:API parancscsomag megvan, de az Android-alkalmazás hiányzik.\nTelepítsd/frissítsd a Termux:API Android-alkalmazást, majd próbáld újra: /voice on."
     err_mic_access: "A hangmódhoz mikrofon-hozzáférés kell.\nFuttasd: pkg install termux-api, telepítsd a Termux:API Android-alkalmazást, majd próbáld újra: /voice on."
@@ -2718,6 +2782,7 @@ cli:
     stash_header_other: "📌 Félretéve ({count} elem)"
     stash_footer: "↑↓ Enter=visszaállít  D=töröl  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' alapértelmezett'
   stream:
     busy_skills_search: "Skillek keresése..."
     busy_skills_browse: "Skillek betöltése..."
@@ -3469,6 +3534,24 @@ cli:
     sweep_archived_removed: "archiválva + eltávolítva → {ref}"
     sweep_archived_kept: "archiválva, megtartva ({reason}) → {ref}"
     discarded: "Worktree eltávolítva, változásai elvetve: {path}"
+  backtrack:
+    title: ↺ Átirat — válassz egy szerkesztendő promptot
+    keys_hint: Átirat böngészése · ↑↓/jk görgetés · ←→/hl promptok · ↵ szerkesztés · f elágazás · esc vissza
+    prime_hint: nyomd meg újra az esc-et az előző üzenet szerkesztéséhez
+    no_previous: Nincs szerkeszthető előző üzenet.
+    editing_hint: ↺ A(z) {number}. prompt szerkesztése — az Enter idáig teker vissza és elküldi · Esc Esc megszakítja
+    edit_cancelled: ↺ Visszatekerés megszakítva; semmi sem lett eltávolítva.
+    rewound: ↺ Visszatekerve a(z) {number}. promptig ({count} üzenet archiválva); a szerkesztés elküldése.
+    forked: ⑂ Elágazás a(z) {number}. prompt előtt; az eredeti {parent} munkamenet változatlan. Szerkeszd az alábbi promptot, és nyomj Entert a küldéshez.
+    nothing: (._.) Nincs korábbi prompt, amelyhez vissza lehetne tekerni.
+    target_changed: (x_x) A munkamenet megváltozott, mióta a(z) {number}. promptot választottad; semmi sem lett eltávolítva. A szerkesztésed visszakerült a szövegmezőbe.
+    invalid: (._.) Nincs {value}. prompt — válassz 1 és {total} között.
+    usage: 'Használat: /rewind [N | fork N]'
+    rewind_failed: '(x_x) A visszatekerés sikertelen; az előzmények nem változtak: {error}'
+  gateway_restart:
+    waiting: A Hermes újraindul egy frissítés vagy újraindítás befejezéséhez; várakozás a visszatérésére…
+    timed_out: 'A Hermes nem tért vissza időben az újraindulásból. Nézd meg: `hermes gateway status`, majd indítsd újra a `hermes` parancsot.'
+    stopped: A Hermes újraindulására való várakozás leállítva; semmi sem indult el.
 display:
   verb:
     web_search: "Keresés a weben"
@@ -4064,3 +4147,7 @@ plan_usage:
   large_notice_limit: "Nagy modell: elérted a(z) {name} korlátot ({resets})."
   large_notice_limit_stops: "Nagy modell: elérted a(z) {name} korlátot ({resets}), így addig nem fut."
   large_notice_percent: "Nagy modell: üzenetenként többet használ a csomagodból. Nagy modellekre vonatkozó havi korlát: {percent} felhasználva."
+shared:
+  undo_rollback:
+    list: '↶ A visszavont körökben módosított fájlok: {files}. Futtasd a /rollback parancsot az ellenőrzőpontok listázásához és egy visszaállításához.'
+    more: +{count} további

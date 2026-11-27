@@ -135,6 +135,9 @@ gateway:
         title: "Model Selection Warning"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: "`/model reset` — clear this session's override"
+    reset_done: Session model override cleared — now using `{model}` (the channel/global default). Conversation history kept.
+    reset_none: No session model override is active — already using `{model}` (the channel/global default).
   agents:
     header: "🤖 **Active Agents & Tasks**"
     active_agents: "**Active agents:** {count}"
@@ -225,6 +228,9 @@ gateway:
     share_hint: "Share these links with the Hermes team for support."
     report_label: "Report"
     local_refused: "`/debug local` keeps the report on the machine running Hermes, so it isn't available from a chat. Send `/debug` to upload the summary report."
+    upload_hint: Nothing was uploaded. Send `/debug upload` to upload the summary report.
+    upload_hint_local: Nothing was uploaded. Send `/debug upload` to upload the summary report, or `/debug local` to view it here.
+    nous_refused: "Nothing was uploaded. Private Nous uploads aren't available from here: run `hermes debug share --nous` in a terminal, or use Send diagnostics in the desktop app. `/debug upload` uploads the summary to a public paste instead."
   deny:
     stale: "❌ Command denied (approval was stale)."
     no_pending: "No pending command to deny."
@@ -390,6 +396,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — session started untitled."
     title_empty_untitled: "\n💡 Title is empty after cleanup — session started untitled."
     tip: "\n✦ Tip: {tip}"
+    paused_left: "\n⚠️ {count} message(s) you sent while the previous conversation was paused are still saved on the previous conversation, not answered. To run them: /resume {session_id}, then {discard}."
   restart:
     in_progress: "⏳ Gateway restart already in progress..."
     restarting: "🔄 Restarting gateway. If you aren't notified within 60 seconds, restart from the console with `hermes gateway restart`."
@@ -490,6 +497,20 @@ gateway:
       provider_usage_plus_estimate: "provider usage + estimated new messages"
     source_line: "Source: {source}; category counts are local estimates."
     hint_all: "Use /context all for per-skill and per-toolset costs."
+    cache_warm: 'Prompt cache: warm until {until} ({remaining} left; {ttl}, {confidence}).'
+    cache_expired: 'Prompt cache: expired {ago} ago ({ttl}, {confidence}); the next message re-processes the full prompt.'
+    cache_maybe_warm: 'Prompt cache: may still be warm until {until} (at most {remaining} more; {ttl}, {confidence}).'
+    cache_unknown_moved: 'Prompt cache: unknown (the route, session or context changed since the last cached request).'
+    cache_unknown_route: 'Prompt cache: unknown (this provider does not publish its cache retention).'
+    cache_unknown_runtime: 'Prompt cache: unknown (this runtime sets its own cache options, which Hermes cannot observe).'
+    cache_unknown_storage: 'Prompt cache: unknown (the session store could not be read).'
+    cache_warming_off: 'Keep-alives: off (missed twice).'
+    cache_tier_pending: 'Tier: 5m until the 5-minute cache first expires, then 1h.'
+    cache_learned: 'Learned: {rule}.'
+    cache_confidence:
+      proven: proven
+      declared: declared
+      assumed: assumed
   status:
     header: "📊 **Hermes Gateway Status**"
     matrix_scope_header: "**Matrix scope:**"
@@ -594,6 +615,7 @@ gateway:
     last_lines: "{msg}\n\nLast lines:\n```\n{tail}\n```"
     managed_action: "update Hermes Agent"
     not_applicable: "✗ `hermes update` does not apply to this install ({method}).\nUpdate with: {command}"
+    already_running: ⏳ An update is already running; its prompts answer only to whoever started it. Wait for it to finish, then try /update again.
   usage:
     rate_limits: "⏱️ **Rate Limits:** {state}"
     header_session: "📊 **Session Token Usage**"
@@ -678,6 +700,7 @@ gateway:
     none_marker: "(none)"
     none_value: "none"
     unknown_value: "unknown"
+    fallback_model_suffix: ' — fallback for `{primary}`'
   exec_approval:
     header: "Hermes wants to run a command that needs your OK"
     reason_label: "Why it was flagged"
@@ -698,6 +721,11 @@ gateway:
     text_choice_joiner: ", "
     text_choice_last: ", or {choice}.\n"
     text_body: "{heading}\n```\n{command}\n```\n{reason_label}: {reason}\n\n"
+    not_requester: Only {requester} can answer this approval.
+    not_requester_admins_only: Only an admin or a listed approver can answer this approval.
+    truncated_full_above: 'Preview shortened: the full command ({total} characters) is in the message above.'
+    truncated_deny_only: Preview shortened ({total} characters) and the full command could not be shown here, so only Deny is offered. Review it in the CLI or Desktop app.
+    text_prompt_deny_only: The full approval prompt is too long for this platform, so only Deny is offered. Review it in the CLI or Desktop app.
   notify:
     media_kind:
       audio: "audio"
@@ -772,6 +800,7 @@ gateway:
     cron_session_read_only: "💡 This chat belongs to a scheduled job and only runs that job, so your message was not run. Start a new chat to send it."
     workspace_unavailable: "💡 This chat's working folder no longer exists ({path}), so your message was not run. Recreate the folder, or move the chat to another one (`/worktree new` in the CLI, Move to project in the desktop app), then send your message again."
 
+    launch_credentials_unavailable: ⚠️ This chat can't use the API key it was started with any more{detail}, so nothing can run in it. An open chat never switches to a different key on its own, so /retry fails the same way. Use /new to start a new chat on your current key.
   skills:
     disabled: "The **{name}** skill is installed but disabled.\nEnable it with: `hermes skills config`"
     not_installed: "The **{name}** skill is available but not installed.\nInstall it with: `hermes skills install {install_name}`"
@@ -823,6 +852,8 @@ gateway:
     unknown_mode: "Unknown mode `{arg}`. Use `/busy queue`, `/busy steer`, or `/busy interrupt`."
     save_failed: "Busy input mode could not be saved to config. Mode unchanged."
     set: "Busy input mode set to **`{mode}`** (saved).\n_{behavior}_"
+    setup_timeout: ⏳ Turn setup stalled with no agent activity and was cancelled. Please resend your message.
+    setup_waiting: ⏳ Still starting this turn ({minutes} min, no agent activity yet). Your message is queued. Use /stop to cancel it and everything queued.
   pause:
     resumed: "▶️ Resumed — new work is accepted again."
     not_paused: "Hermes wasn't paused."
@@ -883,6 +914,7 @@ gateway:
   moa:
     prepare_failed: "Failed to prepare MoA turn."
 
+    managed_session: "/moa isn't available in this session: safe-mode, config-free, kanban and managed-worker sessions run every turn on their own model. Send the prompt without /moa."
   chained_commands_executed: "Commands executed."
   quick_command:
     no_output: "Command returned no output."
@@ -1098,6 +1130,17 @@ platform:
       file_failed: "💡 Couldn't deliver the file attachment ({name})."
       attachment_failed: "💡 Couldn't deliver the attachment."
 
+    vault_code:
+      title: 🔐 Verification code for {site}
+      body: '{site} is asking for a one-time code (text message or email). Press the button and type it in the form that opens: it goes straight into the page and is never posted here.'
+      button: Enter code
+      modal_title: Code for {site}
+      input_label: One-time code
+      submitted: Code submitted; entering it into the page.
+      ended: This code request has ended; nothing was entered.
+      not_author: Only the person who started this request can enter the code.
+      submitted_footer: ✓ Code submitted
+    response_as_file: '📎 Long reply: the full text is attached.'
   weixin:
     voice_as_attachment: "[voice message as attachment]"
   signal:
@@ -1122,6 +1165,8 @@ platform:
       resolved_session: "Approved for session"
       resolved_always: "Approved permanently"
       resolved_deny: "Denied"
+      no_longer_pending: ⌛ This approval is no longer pending (it timed out or was answered elsewhere)
+      click_failed: ⚠️ Couldn't record your choice. Click again, or answer with /approve or /deny.
     slash_confirm:
       already_resolved: "This prompt has already been resolved~"
       approve_once: "Approve Once"
@@ -1373,6 +1418,11 @@ platform:
       update_answered: "Update prompt answered: {answer}"
       affirm_word: "Yes"
       negate_word: "No"
+      multi_hint: Select one or more, then tap Send.
+      send: ✅ Send
+      selected_count: 'Selected: {count}'
+      select_one: Select at least one option first.
+      toggle_failed: Couldn't update the selection — tap again.
     media:
       download_failed: "💡 Couldn't download your {kind}{name} ({error}). Please try sending it again."
       named_suffix: " ({name})"
@@ -1405,6 +1455,9 @@ platform:
 
 # Slash-command DESCRIPTIONS (names are identifiers and never translated). Owned by lane W1a; the
 # keys below are the ones the Discord native command table shares verbatim with the CLI registry.
+    vault_code:
+      body: Reply to this message with the code. Hermes deletes your reply right away and enters the code into the page; the model never sees it.
+      delete_failed: Couldn't delete your reply here. Please delete it yourself.
   slack:
     approval:
       fallback_text: "💡 Command approval required: {command}"
@@ -1530,6 +1583,12 @@ platform:
       gif_downgraded: "[GIF downgraded to file]"
       gif_downgraded_caption: "[GIF downgraded to file]\n{caption}"
 
+    clarify:
+      title: Hermes needs your input
+      other: ✏️ Other (type answer)
+      awaiting_typed: Awaiting typed response from {user}…
+    picker:
+      apply_error: 'Error applying selection: {error}'
   google_chat:
     clarify:
       other_button: "Other / type answer"
@@ -1847,6 +1906,8 @@ slash:
     description: "Upload debug report (system info + logs) and get shareable links"
   quit:
     description: "Exit the CLI (use --delete to also remove session history)"
+  rewind:
+    description: Rewind to an earlier prompt to edit & resend it, or fork from there (Esc Esc)
 cli:
   modern:
     thought_for: "Thought for {seconds}s"
@@ -2200,6 +2261,8 @@ cli:
     could_not_load_config: "❌ could not load config: {error}"
     tip_reset_new_session: "Tip: `/reset` starts a new session immediately."
 
+    reset_none: Already on the configured default ({model}) — nothing to reset.
+    reset_no_default: No model.default in config.yaml — nothing to reset to.
   single_query:
     query_label: "Query:"
     kanban_run_reclaimed: "kanban: this worker's run was reclaimed before it started; exiting"
@@ -2213,9 +2276,9 @@ cli:
     label_disabled: "disabled"
     label_yes: "yes"
     label_no: "no"
-    label_on:                 "on"
-    label_off:                "off"
-    label_on_upper:          "ON"
+    label_on: "on"
+    label_off: "off"
+    label_on_upper: "ON"
     label_off_upper: "OFF"
     label_value: "{label}: {value}"
     just_now: "just now"
@@ -2343,6 +2406,7 @@ cli:
     session_deleted: "✓ Session {session_id} deleted"
     session_delete_missing: "✗ Session {session_id} not found for deletion"
 
+    vscode_images_hint: 'VS Code can show full-resolution images here: turn on terminal.integrated.enableImages in settings.'
   voice:
     err_termux_app_missing: "Termux:API command package detected, but the Android app is missing.\nInstall/update the Termux:API Android app, then retry /voice on."
     err_mic_access: "Voice mode needs microphone access.\nRun pkg install termux-api and install the Termux:API Android app, then retry /voice on."
@@ -2799,6 +2863,7 @@ cli:
     stash_header_other: "📌 Stash ({count} items)"
     stash_footer: "↑↓ Enter=restore  D=delete  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' fallback'
   stream:
     busy_skills_search: "Searching skills..."
     busy_skills_browse: "Loading skills..."
@@ -3552,6 +3617,24 @@ cli:
     sweep_archived_kept: "archived, kept ({reason}) → {ref}"
     discarded: "Worktree removed and its changes discarded: {path}"
 
+  backtrack:
+    title: ↺ Transcript — pick a prompt to edit
+    keys_hint: Browsing transcript · ↑↓/jk scroll · ←→/hl prompts · ↵ edit · f fork · esc back
+    prime_hint: esc again to edit previous message
+    no_previous: No previous message to edit.
+    editing_hint: ↺ Editing prompt {number} — Enter rewinds here and sends · Esc Esc cancels
+    edit_cancelled: ↺ Rewind cancelled; nothing was removed.
+    rewound: ↺ Rewound to prompt {number} ({count} message(s) archived); sending the edit.
+    forked: ⑂ Forked before prompt {number}; the original session {parent} is unchanged. Edit the prompt below and press Enter to send.
+    nothing: (._.) No earlier prompts to rewind to.
+    target_changed: (x_x) The session changed since you picked prompt {number}; nothing was removed. Your edit is back in the composer.
+    invalid: (._.) No prompt {value} — pick 1 to {total}.
+    usage: 'Usage: /rewind [N | fork N]'
+    rewind_failed: '(x_x) Rewind failed; history was not changed: {error}'
+  gateway_restart:
+    waiting: Hermes is restarting to finish an update or restart; waiting for it to come back…
+    timed_out: Hermes did not come back from its restart in time. Check `hermes gateway status`, then start `hermes` again.
+    stopped: Stopped waiting for Hermes to restart; nothing was started.
 display:
   # Tool verbs, spinner/progress text, completion rows and failure suffixes (agent/display.py).
   # ``verb.<tool>`` is resolved at call time by get_tool_verb(); the connector joins verb + preview.
@@ -4160,3 +4243,7 @@ plan_usage:
   large_notice_limit: "Large model: your {name} limit is reached ({resets})."
   large_notice_limit_stops: "Large model: your {name} limit is reached ({resets}), so it won't run until then."
   large_notice_percent: "Large model: uses more of your plan's usage per message. Monthly large-model limit: {percent} used."
+shared:
+  undo_rollback:
+    list: '↶ Files changed in the undone turns: {files}. Run /rollback to see checkpoints and restore them.'
+    more: +{count} more

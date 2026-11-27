@@ -133,6 +133,9 @@ gateway:
         title: "تحذير اختيار النموذج"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    usage_reset: '`/model reset` — مسح تجاوز هذه الجلسة'
+    reset_done: تم مسح تجاوز نموذج الجلسة — يُستخدم الآن `{model}` (الافتراضي للقناة/العام). تم الاحتفاظ بسجل المحادثة.
+    reset_none: لا يوجد تجاوز نموذج نشط لهذه الجلسة — يُستخدم بالفعل `{model}` (الافتراضي للقناة/العام).
   agents:
     header: "🤖 **الوكلاء والمهام النشطة**"
     active_agents: "**الوكلاء النشطون:** {count}"
@@ -223,6 +226,9 @@ gateway:
     share_hint: "شارك هذه الروابط مع فريق Hermes للحصول على الدعم."
     report_label: "تقرير"
     local_refused: "يُبقي `/debug local` التقرير على الجهاز الذي يشغّل Hermes، لذا فهو غير متاح من المحادثة. أرسل `/debug` لرفع التقرير الموجز."
+    upload_hint: لم يُرفع أي شيء. أرسل `/debug upload` لرفع التقرير الموجز.
+    upload_hint_local: لم يُرفع أي شيء. أرسل `/debug upload` لرفع التقرير الموجز، أو `/debug local` لعرضه هنا.
+    nous_refused: 'لم يُرفع أي شيء. الرفع الخاص إلى Nous غير متاح من هنا: شغّل `hermes debug share --nous` في الطرفية، أو استخدم Send diagnostics في تطبيق سطح المكتب. يرفع `/debug upload` الملخص إلى موقع لصق عام بدلًا من ذلك.'
   deny:
     stale: "❌ رُفض الأمر (الموافقة كانت قديمة)."
     no_pending: "لا يوجد أمر معلّق لرفضه."
@@ -387,6 +393,7 @@ gateway:
     title_error_untitled: "\n💡 {error} — بدأت الجلسة دون عنوان."
     title_empty_untitled: "\n💡 العنوان فارغ بعد التنظيف — بدأت الجلسة دون عنوان."
     tip: "\n✦ نصيحة: {tip}"
+    paused_left: "\n⚠️ {count} رسالة أرسلتها أثناء إيقاف المحادثة السابقة مؤقتًا ما زالت محفوظة في المحادثة السابقة ولم يُرد عليها. لتشغيلها: /resume {session_id} ثم {discard}."
   restart:
     in_progress: "⏳ إعادة تشغيل البوابة قيد التنفيذ بالفعل..."
     restarting: "🔄 جارٍ إعادة تشغيل البوابة. إن لم تُخطَر خلال 60 ثانية، أعِد التشغيل من وحدة التحكّم باستخدام `hermes gateway restart`."
@@ -488,6 +495,20 @@ gateway:
       provider_usage_plus_estimate: "استخدام المزوّد + تقدير الرسائل الجديدة"
     source_line: "المصدر: {source}؛ أعداد الفئات تقديرات محلية."
     hint_all: "استخدم /context all لتكاليف كل مهارة وكل مجموعة أدوات."
+    cache_warm: 'ذاكرة التخزين المؤقت للموجه: نشطة حتى {until} (يتبقى {remaining}؛ {ttl}، {confidence}).'
+    cache_expired: 'ذاكرة التخزين المؤقت للموجه: انتهت منذ {ago} ({ttl}، {confidence})؛ الرسالة التالية ستعيد معالجة الموجه كاملاً.'
+    cache_maybe_warm: 'ذاكرة الموجه المؤقتة: قد تبقى نشطة حتى {until} (بحد أقصى {remaining} إضافية؛ {ttl}، {confidence}).'
+    cache_unknown_moved: 'ذاكرة التخزين المؤقت للموجه: غير معروفة (تغيّر المسار أو الجلسة أو السياق منذ آخر طلب مخزّن).'
+    cache_unknown_route: 'ذاكرة التخزين المؤقت للموجه: غير معروفة (هذا المزوّد لا ينشر مدة الاحتفاظ).'
+    cache_unknown_runtime: 'ذاكرة الموجه المؤقتة: غير معروفة (بيئة التشغيل هذه تضبط خيارات التخزين المؤقت بنفسها ولا يستطيع Hermes رصدها).'
+    cache_unknown_storage: 'ذاكرة التخزين المؤقت للموجه: غير معروفة (تعذّرت قراءة مخزن الجلسة).'
+    cache_warming_off: 'إبقاء النشاط: متوقف (فشل مرتين).'
+    cache_tier_pending: 'المستوى: 5m حتى تنتهي ذاكرة التخزين المؤقت لمدة 5 دقائق أول مرة، ثم 1h.'
+    cache_learned: 'مُتعلَّم: {rule}.'
+    cache_confidence:
+      proven: مُثبَت
+      declared: مُعلَن
+      assumed: مُفترَض
   status:
     header: "📊 **حالة بوابة Hermes**"
     matrix_scope_header: "**نطاق Matrix:**"
@@ -592,6 +613,7 @@ gateway:
     last_lines: "{msg}\n\nآخر الأسطر:\n```\n{tail}\n```"
     managed_action: "تحديث Hermes Agent"
     not_applicable: "✗ لا ينطبق `hermes update` على هذا التثبيت ({method}).\nحدّث باستخدام: {command}"
+    already_running: ⏳ يوجد تحديث قيد التشغيل بالفعل؛ لا يجيب على أسئلته إلا من بدأه. انتظر حتى ينتهي، ثم جرّب /update مرة أخرى.
   usage:
     rate_limits: "⏱️ **حدود المعدّل:** {state}"
     header_session: "📊 **استخدام رموز الجلسة**"
@@ -676,6 +698,7 @@ gateway:
     none_marker: "(لا شيء)"
     none_value: "لا شيء"
     unknown_value: "غير معروف"
+    fallback_model_suffix: ' — بديل عن `{primary}`'
   exec_approval:
     header: "يريد Hermes تشغيل أمر يحتاج إلى موافقتك"
     reason_label: "سبب التنبيه"
@@ -696,6 +719,11 @@ gateway:
     text_choice_joiner: "، "
     text_choice_last: "، أو {choice}.\n"
     text_body: "{heading}\n```\n{command}\n```\n{reason_label}: {reason}\n\n"
+    not_requester: فقط {requester} يمكنه الرد على طلب الموافقة هذا.
+    not_requester_admins_only: لا يمكن الرد على طلب الموافقة هذا إلا لمسؤول أو لموافق مدرج.
+    truncated_full_above: 'المعاينة مختصرة: الأمر الكامل ({total} حرفًا) موجود في الرسالة أعلاه.'
+    truncated_deny_only: المعاينة مختصرة ({total} حرفًا) وتعذّر عرض الأمر الكامل هنا، لذا يتوفر الرفض فقط. راجعه في سطر الأوامر أو تطبيق سطح المكتب.
+    text_prompt_deny_only: رسالة الموافقة الكاملة طويلة جدًا لهذه المنصة، لذا يتوفر الرفض فقط. راجعه في سطر الأوامر أو تطبيق سطح المكتب.
   notify:
     media_kind:
       audio: "صوت"
@@ -764,6 +792,7 @@ gateway:
     no_credentials: "💡 تعذّر الاتصال بخدمة نموذج الذكاء الاصطناعي، لذا لم تُعالج هذه الرسالة. استخدم /login لتسجيل الدخول مجددًا، أو /model لاختيار نموذج آخر. إن استمرّ الفشل، شغّل `hermes doctor` على المضيف."
     cron_session_read_only: "💡 هذه المحادثة تابعة لمهمة مجدولة ولا تشغّل سوى تلك المهمة، لذا لم تُنفَّذ رسالتك. ابدأ محادثة جديدة لإرسالها."
     workspace_unavailable: "💡 لم يعد مجلد عمل هذه المحادثة موجوداً ({path})، لذا لم تُنفَّذ رسالتك. أعد إنشاء المجلد، أو انقل المحادثة إلى مجلد آخر (`/worktree new` في واجهة سطر الأوامر، أو «Move to project» في تطبيق سطح المكتب)، ثم أرسل رسالتك مجدداً."
+    launch_credentials_unavailable: ⚠️ لم تعد هذه المحادثة قادرة على استخدام مفتاح API الذي بدأت به{detail}، لذلك لا يمكن تشغيل أي شيء فيها. المحادثة المفتوحة لا تنتقل أبدًا إلى مفتاح مختلف من تلقاء نفسها، لذا سيفشل /retry بالطريقة نفسها. استخدم /new لبدء محادثة جديدة بمفتاحك الحالي.
   skills:
     disabled: "مهارة **{name}** مثبّتة لكنها معطّلة.\nفعّلها بـ: `hermes skills config`"
     not_installed: "مهارة **{name}** متاحة لكنها غير مثبّتة.\nثبّتها بـ: `hermes skills install {install_name}`"
@@ -815,6 +844,8 @@ gateway:
     unknown_mode: "وضع غير معروف `{arg}`. استخدم `/busy queue` أو `/busy steer` أو `/busy interrupt`."
     save_failed: "تعذّر حفظ وضع الإدخال أثناء الانشغال في الإعدادات. لم يتغيّر الوضع."
     set: "تم تعيين وضع الإدخال أثناء الانشغال إلى **`{mode}`** (تم الحفظ).\n_{behavior}_"
+    setup_timeout: ⏳ توقف إعداد الدور دون أي نشاط من الوكيل وتم إلغاؤه. يُرجى إعادة إرسال رسالتك.
+    setup_waiting: ⏳ لا يزال بدء هذا الدور جاريًا ({minutes} دقيقة، لا نشاط للوكيل بعد). رسالتك في قائمة الانتظار. استخدم /stop لإلغائه مع كل ما في قائمة الانتظار.
   pause:
     resumed: "▶️ تم الاستئناف — يُقبل العمل الجديد مجددًا."
     not_paused: "لم يكن Hermes متوقفًا مؤقتًا."
@@ -863,6 +894,7 @@ gateway:
     ack_generate: "جارٍ إنشاء AGENTS.md من فحص المشروع…"
   moa:
     prepare_failed: "فشل تجهيز دور MoA."
+    managed_session: 'الأمر /moa غير متاح في هذه الجلسة: جلسات الوضع الآمن والجلسات بلا إعدادات وجلسات kanban والعامل المُدار تُشغّل كل دور على نموذجها الخاص. أرسل الطلب بدون /moa.'
   quick_command:
     no_output: "لم يُرجع الأمر أي مخرجات."
     timed_out: "انتهت مهلة الأمر السريع (30 ثانية)."
@@ -1053,6 +1085,17 @@ platform:
       video_failed: "💡 تعذّر إيصال مرفق الفيديو."
       file_failed: "💡 تعذّر إيصال مرفق الملف ({name})."
       attachment_failed: "💡 تعذّر إيصال المرفق."
+    vault_code:
+      title: 🔐 رمز التحقق لـ {site}
+      body: 'يطلب {site} رمزًا لمرة واحدة (رسالة نصية أو بريد إلكتروني). اضغط الزر واكتبه في النموذج الذي يظهر: يُدخل مباشرة في الصفحة ولا يُنشر هنا أبدًا.'
+      button: إدخال الرمز
+      modal_title: رمز {site}
+      input_label: رمز لمرة واحدة
+      submitted: تم إرسال الرمز؛ جارٍ إدخاله في الصفحة.
+      ended: انتهى طلب الرمز هذا؛ لم يُدخل أي شيء.
+      not_author: يمكن فقط لمن بدأ هذا الطلب إدخال الرمز.
+      submitted_footer: ✓ تم إرسال الرمز
+    response_as_file: '📎 ردّ طويل: النص الكامل مرفق.'
   weixin:
     voice_as_attachment: "[رسالة صوتية كمرفق]"
   signal:
@@ -1076,6 +1119,8 @@ platform:
       resolved_session: "تمت الموافقة للجلسة"
       resolved_always: "تمت الموافقة بشكل دائم"
       resolved_deny: "مرفوض"
+      no_longer_pending: ⌛ لم تعد هذه الموافقة معلّقة (انتهت مهلتها أو تمت الإجابة عنها في مكان آخر)
+      click_failed: ⚠️ تعذّر تسجيل اختيارك. انقر مرة أخرى، أو أجب باستخدام /approve أو /deny.
     slash_confirm:
       already_resolved: "تم البتّ في هذه المطالبة مسبقًا~"
       approve_once: "موافقة مرة واحدة"
@@ -1318,6 +1363,11 @@ platform:
       update_answered: "تمت الإجابة على مطالبة التحديث: {answer}"
       affirm_word: "نعم"
       negate_word: "لا"
+      multi_hint: اختر خيارًا واحدًا أو أكثر، ثم اضغط إرسال.
+      send: ✅ إرسال
+      selected_count: 'المحدد: {count}'
+      select_one: اختر خيارًا واحدًا على الأقل أولًا.
+      toggle_failed: تعذّر تحديث الاختيار — اضغط مرة أخرى.
     media:
       download_failed: "💡 تعذّر تنزيل {kind}{name} ({error}). حاول إرساله مرة أخرى."
       named_suffix: " ({name})"
@@ -1347,6 +1397,9 @@ platform:
       appended_by: "— {label} بواسطة {user}"
     user_fallback: "مستخدم"
     install_hint: "شغّل `hermes setup` لتثبيت دعم Telegram."
+    vault_code:
+      body: رُدّ على هذه الرسالة بالرمز. يحذف Hermes ردّك فورًا ويُدخل الرمز في الصفحة؛ لا يرى النموذج الرمز أبدًا.
+      delete_failed: تعذّر حذف ردّك هنا. يُرجى حذفه بنفسك.
   slack:
     approval:
       fallback_text: "💡 الأمر يتطلب موافقة: {command}"
@@ -1469,6 +1522,12 @@ platform:
     media:
       gif_downgraded: "[تم تحويل GIF إلى ملف]"
       gif_downgraded_caption: "[تم تحويل GIF إلى ملف]\n{caption}"
+    clarify:
+      title: Hermes يحتاج إلى ردّك
+      other: ✏️ غير ذلك (اكتب الإجابة)
+      awaiting_typed: بانتظار رد مكتوب من {user}…
+    picker:
+      apply_error: 'خطأ في تطبيق الاختيار: {error}'
   google_chat:
     clarify:
       other_button: "غير ذلك / اكتب إجابة"
@@ -1777,6 +1836,8 @@ slash:
     description: "رفع تقرير تصحيح الأخطاء (معلومات النظام والسجلات) والحصول على روابط قابلة للمشاركة"
   quit:
     description: "الخروج من واجهة سطر الأوامر (استخدم --delete لحذف سجل الجلسة أيضًا)"
+  rewind:
+    description: الإرجاع إلى موجّه سابق لتعديله وإعادة إرساله، أو التفريع من هناك (Esc Esc)
 cli:
   modern:
     thought_for: "فكّر لمدة {seconds} ث"
@@ -2105,6 +2166,8 @@ cli:
     restored_from_session: "استُعيد النموذج من الجلسة: {model}"
     could_not_load_config: "❌ تعذّر تحميل الإعدادات: {error}"
     tip_reset_new_session: "نصيحة: `/reset` يبدأ جلسة جديدة فورًا."
+    reset_none: يُستخدم بالفعل النموذج الافتراضي المُعدّ ({model}) — لا شيء لإعادة تعيينه.
+    reset_no_default: لا يوجد model.default في config.yaml — لا شيء لإعادة التعيين إليه.
   single_query:
     query_label: "الاستعلام:"
     kanban_run_reclaimed: "كانبان: استُرجع تشغيل هذا العامل قبل أن يبدأ؛ جارٍ الخروج"
@@ -2247,6 +2310,7 @@ cli:
     shutting_down: "جارٍ إيقاف التشغيل… (إتمام الجلسة)"
     session_deleted: "✓ حُذفت الجلسة {session_id}"
     session_delete_missing: "✗ لم يُعثر على الجلسة {session_id} لحذفها"
+    vscode_images_hint: 'يمكن لـ VS Code عرض الصور بدقة كاملة هنا: فعّل terminal.integrated.enableImages في الإعدادات.'
   voice:
     err_termux_app_missing: "تم اكتشاف حزمة أوامر Termux:API، لكن تطبيق Android غير موجود.\nثبّت/حدّث تطبيق Termux:API لنظام Android، ثم أعِد المحاولة بـ /voice on."
     err_mic_access: "يحتاج وضع الصوت إلى الوصول إلى الميكروفون.\nشغّل pkg install termux-api وثبّت تطبيق Termux:API لنظام Android، ثم أعِد المحاولة بـ /voice on."
@@ -2700,6 +2764,7 @@ cli:
     stash_header_other: "📌 المخبأ ({count} عناصر)"
     stash_footer: "↑↓ Enter=استعادة  D=حذف  Esc"
     stash_footer_compact: "↑↓ ⏎ D Esc"
+    ctx_fallback: ' احتياطي'
   stream:
     busy_skills_search: "جارٍ البحث في المهارات..."
     busy_skills_browse: "جارٍ تحميل المهارات..."
@@ -3451,6 +3516,24 @@ cli:
     sweep_archived_removed: "أُرشف + أُزيل → {ref}"
     sweep_archived_kept: "أُرشف، واحتُفظ به ({reason}) → {ref}"
     discarded: "تمت إزالة الـ worktree وتجاهل تغييراته: {path}"
+  backtrack:
+    title: ↺ السجل — اختر موجّهًا لتعديله
+    keys_hint: تصفّح السجل · ↑↓/jk تمرير · ←→/hl الموجّهات · ↵ تعديل · f تفريع · esc رجوع
+    prime_hint: اضغط esc مرة أخرى لتعديل الرسالة السابقة
+    no_previous: لا توجد رسالة سابقة لتعديلها.
+    editing_hint: ↺ تعديل الموجّه {number} — Enter يُرجع إلى هنا ويرسل · Esc Esc للإلغاء
+    edit_cancelled: ↺ أُلغي الإرجاع؛ لم يُحذف أي شيء.
+    rewound: ↺ تم الإرجاع إلى الموجّه {number} (أُرشفت {count} رسالة)؛ جارٍ إرسال التعديل.
+    forked: ⑂ تم التفريع قبل الموجّه {number}؛ الجلسة الأصلية {parent} لم تتغير. عدّل الموجّه أدناه واضغط Enter للإرسال.
+    nothing: (._.) لا توجد موجّهات سابقة للإرجاع إليها.
+    target_changed: (x_x) تغيّرت الجلسة منذ أن اخترت الموجّه {number}؛ لم يُحذف أي شيء. تعديلك عاد إلى محرر الرسائل.
+    invalid: (._.) لا يوجد موجّه {value} — اختر من 1 إلى {total}.
+    usage: 'الاستخدام: /rewind [N | fork N]'
+    rewind_failed: '(x_x) فشل الإرجاع؛ لم يتغير السجل: {error}'
+  gateway_restart:
+    waiting: يُعاد تشغيل Hermes لإكمال تحديث أو إعادة تشغيل؛ بانتظار عودته…
+    timed_out: لم يعد Hermes من إعادة التشغيل في الوقت المحدد. تحقّق من `hermes gateway status` ثم شغّل `hermes` مجددًا.
+    stopped: توقّف الانتظار لإعادة تشغيل Hermes؛ لم يبدأ أي شيء.
 display:
   verb:
     web_search: "يبحث في الويب"
@@ -4046,3 +4129,7 @@ plan_usage:
   large_notice_limit: "نموذج كبير: تم بلوغ حدك {name} ({resets})."
   large_notice_limit_stops: "نموذج كبير: تم بلوغ حدك {name} ({resets})، لذا لن يعمل حتى ذلك الحين."
   large_notice_percent: "نموذج كبير: يستهلك المزيد من استخدام خطتك لكل رسالة. الحد الشهري للنماذج الكبيرة: {percent} مستخدم."
+shared:
+  undo_rollback:
+    list: '↶ الملفات التي تغيّرت في الأدوار التي تم التراجع عنها: {files}. شغّل /rollback لعرض نقاط الحفظ واستعادة إحداها.'
+    more: +{count} أخرى

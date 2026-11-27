@@ -763,7 +763,6 @@ pickers.session.title: "Сеансы"
 
 prompt.approval.always: "Разрешать всегда"
 prompt.approval.deny: "Отклонить"
-prompt.approval.moreLines: "… ещё строк: {0} (полный текст выше)"
 prompt.approval.once: "Разрешить один раз"
 prompt.approval.session: "Разрешить на этот сеанс"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "браузер подключён: {0}"
 slashCmd.ops.browser.connectedLive: "Браузер подключён к работающему браузеру на базе Chromium через CDP"
 slashCmd.ops.browser.disconnected: "браузер отключён"
 slashCmd.ops.browser.endpoint: "Эндпоинт: {0}"
-slashCmd.ops.browser.modeBrowserUse: "Браузер: режим Browser Use (browser_exec через Browser Use CLI 3.0)"
-slashCmd.ops.browser.newSessionsOnly: "применяется к новым сеансам — этот сохраняет текущие инструменты (/new — начать новый)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "следующий вызов инструмента браузера будет использовать этот эндпоинт CDP"
 slashCmd.ops.browser.notConnected: "браузер не подключён (попробуйте /browser connect <url> или задайте browser.cdp_url в config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(url недоступен)"
 slashCmd.ops.browser.usage: "использование: /browser [connect|disconnect|status|use] [url] · постоянно: задайте browser.cdp_url в config.yaml"
-slashCmd.ops.browser.useDisabled: "Режим Browser Use выключен — встроенные инструменты браузера восстановлены"
-slashCmd.ops.browser.useEnabled: "Режим Browser Use включён — browser_exec через Browser Use CLI 3.0"
-slashCmd.ops.browser.useUsage: "Использование: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: ".env перезагружен (обновлена {0} переменная)"
 slashCmd.ops.reloadEnv.reloadedOther: ".env перезагружен (обновлено переменных: {0})"
 slashCmd.ops.reloadMcp.complete: "перезагрузка завершена"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Выберите другую м
 userMessages.turn.layer.streaming.title: "Соединение с провайдером модели прервалось посреди ответа"
 userMessages.turn.notAnswered: "{0}. На ваше сообщение не был получен ответ."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: шлюз не поддерживает политику сеанса {0}; обновите/перезапустите шлюз
+    unsupportedSessionOptions: 'шлюз не поддерживает эти параметры сеанса: {0}'
+  queue:
+    imagesNotRestored: 'Изображений из изменённого сообщения не прикреплено повторно: {0} (черновик изменился)'
+    pasteNotApplied: 'вставка отброшена: черновика, в который она вставлялась, больше нет'
+chatBits:
+  messageLine:
+    pasteSection: 'Вставленный текст #{0}'
+    pasteSectionHideHint: '{0} строк · клик или Ctrl+P, чтобы скрыть'
+    pasteSectionShowHint: '{0} строк · клик или Ctrl+P, чтобы показать'
+composer:
+  pasteCollapseHint: правка вставленного текста · Ctrl+P свернуть
+  pasteExpandHint: Ctrl+P развернуть вставку для чтения / правки
+hints:
+  pasteExpand: развернуть / свернуть чип вставленного текста (отправленные вставки, если в поле ввода их нет)
+  rewindPicker: 'пустое поле ввода, простой: Esc, затем Esc — выбор прежнего запроса для правки (/rewind)'
+prompt:
+  approval:
+    pageEnd: строки {0}–{1} из {2} (конец) · нажмите v, чтобы вернуться к началу
+    pageMore: строки {0}–{1} из {2} · нажмите v, чтобы увидеть остальное перед выбором
+    tell: Нет, и сказать Hermes, что сделать вместо этого
+    tellHint: напишите, что Hermes сделать вместо этого · Enter — отклонить и отправить · Esc — назад
+  rewind:
+    browse: Просмотр истории · ↑↓/jk прокрутка · ←→/hl запросы · ↵ правка · f ответвить · esc назад
+    pending: ↺ Правка запроса {0} — Enter откатывает сюда и отправляет · Esc Esc отмена
+    prime: ещё раз esc, чтобы изменить предыдущее сообщение
+session:
+  lifecycle:
+    backgroundFinished: фоновая сессия «{0}» завершила ход · Ctrl+X для переключения
+    backgroundWaiting: фоновая сессия «{0}» ждёт вашего ответа · Ctrl+X для переключения
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: новая сессия начата · предыдущая продолжает работать в фоне (Ctrl+X для переключения)
+    queue:
+      alreadyStarted: Элемент очереди {0} уже запущен; он выполнится в отправленном виде.
+      clearedOne: 'Очищено промптов в очереди: {0}.'
+      clearedOther: 'Очищено промптов в очереди: {0}.'
+      empty: Очередь пуста.
+      gatewayFifo: Gateway выполняет промпты в порядке отправки; вместо этого отредактируйте или удалите один из них.
+      moveOutOfRange: 'Перемещение вне диапазона. Текущий размер: {0}'
+      moved: Элемент очереди {0} перемещён на {1}.
+      notFound: 'Элемент очереди {0} не найден. Текущий размер: {1}'
+      pendingHeader: 'Очередь (ожидает: {0}):'
+      removed: 'Элемент очереди {0} удалён: {1}'
+      updated: 'Элемент очереди {0} обновлён: {1}'
+      usage: 'Использование: /queue <текст> | /queue list | /queue edit N <текст> | /queue rm N | /queue move ОТКУДА КУДА | /queue clear'
+      usageAdd: 'Использование: /queue add <текст>'
+      usageEdit: 'Использование: /queue edit <номер> <новый текст>'
+      usageMove: 'Использование: /queue move <откуда> <куда>'
+      usageRemove: 'Использование: /queue rm <номер>'
+    rewind:
+      cancelled: ↺ Откат отменён; ничего не удалено.
+      done: 'откат к запросу {0} (удалено сообщений: {1})'
+      editNotSent: '↺ правка не отправлена: сессия сменилась до отката, поэтому ничего не удалено (↑ вернёт текст)'
+      editNotSentUnknown: '↺ правка не отправлена: сессия сменилась во время отката, поэтому он мог быть применён; проверьте ту сессию (↑ вернёт текст)'
+      forked: ответвлено перед промптом {0} — отредактируйте промпт и нажмите Enter, чтобы отправить
+      imagesKeptAsNotes: 'Не удалось повторно прикрепить изображений: {0}. Файлы шлюза недоступны для чтения на этой машине, поэтому заметки об изображениях остаются в тексте'
+      noPrevious: Нет предыдущего сообщения для правки.
+      nothing: откатываться некуда
+      unsupported: для /rewind нужен общий шлюз (hermes serve)
+    save:
+      legacyRefused: 'не сохранено: этот шлюз не поддерживает экспорт /save (более старый шлюз или sidecar без полномочий сеанса), поэтому не может записать скрытую, именованную или md/html-копию. Подключитесь к шлюзу, которому принадлежит сеанс, или обновите его, либо выполните /save без параметров, чтобы записать сырой JSON на хосте шлюза.'
+      savedOnHost: 'разговор сохранён как сырой JSON на хосте шлюза: {0}'
+  ops:
+    pluginsUpdate:
+      current: = уже актуален
+      failed: ✗ ошибка
+      needsReview: '! требует проверки'
+      none: Нет обновлений плагинов для применения.
+      review: Проверьте их командой `hermes plugins update <name>` в терминале.
+      running: проверка обновлений установленных плагинов…
+      skipped: 'пропущен {0}: {1}'
+      title: 'Обновления плагинов:'
+      updated: ✓ обновлён
+userMessages:
+  rpc:
+    launchCredentialsChanged: Этот чат больше не может использовать ключ API, с которым он был начат (ключ изменили или удалили), поэтому действие не выполнено. Чат никогда сам не переключается на другой ключ. Введите /new, чтобы начать новый чат с текущим ключом.
+    methodUnavailable: Этот бэкенд Hermes не предоставляет {0}, поэтому действие не выполнено.
+    sessionHasChildren: У этого чата есть дочерние сессии (например, запуски субагентов), которые удаление тоже удалило бы, поэтому он не удалён.
+    sessionReadOnly: Этот чат — сохранённая история, которую Hermes может показать, но не может продолжить, поэтому ваше сообщение не выполнено. Введите /new, чтобы начать новый чат.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Попробуйте /retry, когда он заработает, или переключитесь через /model.
+        hintNoRetry: Запустите локальный сервер моделей (настольное приложение Hermes или `hermes model` → Local models) или переключитесь через /model.
+        title: Локальный сервер моделей не запущен

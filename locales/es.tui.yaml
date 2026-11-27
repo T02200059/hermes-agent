@@ -763,7 +763,6 @@ pickers.session.title: "Sesiones"
 
 prompt.approval.always: "Permitir siempre"
 prompt.approval.deny: "Denegar"
-prompt.approval.moreLines: "… +{0} línea(s) más (texto completo arriba)"
 prompt.approval.once: "Permitir una vez"
 prompt.approval.session: "Permitir en esta sesión"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "navegador conectado: {0}"
 slashCmd.ops.browser.connectedLive: "Navegador conectado a un navegador Chromium en uso vía CDP"
 slashCmd.ops.browser.disconnected: "navegador desconectado"
 slashCmd.ops.browser.endpoint: "Endpoint: {0}"
-slashCmd.ops.browser.modeBrowserUse: "Navegador: modo Browser Use (browser_exec vía la CLI 3.0 de Browser Use)"
-slashCmd.ops.browser.newSessionsOnly: "se aplica a las sesiones nuevas — esta conserva sus herramientas actuales (/new para empezar una)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "la siguiente llamada a la herramienta de navegador usará este endpoint CDP"
 slashCmd.ops.browser.notConnected: "navegador no conectado (prueba /browser connect <url> o define browser.cdp_url en config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(url no disponible)"
 slashCmd.ops.browser.usage: "uso: /browser [connect|disconnect|status|use] [url] · permanente: define browser.cdp_url en config.yaml"
-slashCmd.ops.browser.useDisabled: "Modo Browser Use desactivado — herramientas de navegador integradas restauradas"
-slashCmd.ops.browser.useEnabled: "Modo Browser Use activado — browser_exec vía la CLI 3.0 de Browser Use"
-slashCmd.ops.browser.useUsage: "Uso: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: ".env recargado ({0} variable actualizada)"
 slashCmd.ops.reloadEnv.reloadedOther: ".env recargado ({0} variables actualizadas)"
 slashCmd.ops.reloadMcp.complete: "recarga completada"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Elige otro modelo con /model."
 userMessages.turn.layer.streaming.title: "La conexión con el proveedor del modelo se cortó a mitad de la respuesta"
 userMessages.turn.notAnswered: "{0}. Tu mensaje no obtuvo respuesta."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: el gateway no admite la política de sesión {0}; actualiza/reinicia el gateway
+    unsupportedSessionOptions: 'el gateway no admite estas opciones de sesión: {0}'
+  queue:
+    imagesNotRestored: '{0} imagen(es) del mensaje editado no se volvieron a adjuntar (el borrador cambió)'
+    pasteNotApplied: 'pegado descartado: el borrador en el que se pegó ya no existe'
+chatBits:
+  messageLine:
+    pasteSection: 'Texto pegado #{0}'
+    pasteSectionHideHint: '{0} líneas · clic o Ctrl+P para ocultar'
+    pasteSectionShowHint: '{0} líneas · clic o Ctrl+P para mostrar'
+composer:
+  pasteCollapseHint: editando texto pegado · Ctrl+P contrae
+  pasteExpandHint: Ctrl+P expande lo pegado para leer / editar
+hints:
+  pasteExpand: expandir / contraer un chip de texto pegado (los enviados si el editor no tiene ninguno)
+  rewindPicker: 'editor vacío, en reposo: Esc y luego Esc explora prompts anteriores para editar (/rewind)'
+prompt:
+  approval:
+    pageEnd: líneas {0}–{1} de {2} (fin) · pulsa v para volver al principio
+    pageMore: líneas {0}–{1} de {2} · pulsa v para ver el resto antes de elegir
+    tell: No, y decirle a Hermes qué hacer en su lugar
+    tellHint: escribe qué debe hacer Hermes en su lugar · Enter denegar y enviar · Esc volver
+  rewind:
+    browse: Explorando transcripción · ↑↓/jk desplazar · ←→/hl prompts · ↵ editar · f bifurcar · esc volver
+    pending: ↺ Editando el prompt {0} — Enter rebobina aquí y envía · Esc Esc cancela
+    prime: esc otra vez para editar el mensaje anterior
+session:
+  lifecycle:
+    backgroundFinished: la sesión en segundo plano "{0}" terminó su turno · Ctrl+X para cambiar
+    backgroundWaiting: la sesión en segundo plano "{0}" espera tu respuesta · Ctrl+X para cambiar
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: nueva sesión iniciada · la anterior sigue ejecutándose en segundo plano (Ctrl+X para cambiar)
+    queue:
+      alreadyStarted: El elemento {0} de la cola ya empezó; se ejecuta tal como se envió.
+      clearedOne: Se eliminó {0} prompt de la cola.
+      clearedOther: Se eliminaron {0} prompts de la cola.
+      empty: La cola está vacía.
+      gatewayFifo: El gateway ejecuta los prompts en el orden en que se enviaron; edita o elimina uno en su lugar.
+      moveOutOfRange: 'Movimiento fuera de rango. Tamaño actual: {0}'
+      moved: Elemento {0} movido a {1}.
+      notFound: 'No se encontró el elemento {0}. Tamaño actual: {1}'
+      pendingHeader: 'Cola ({0} pendientes):'
+      removed: 'Elemento {0} eliminado: {1}'
+      updated: 'Elemento {0} actualizado: {1}'
+      usage: 'Uso: /queue <prompt> | /queue list | /queue edit N <prompt> | /queue rm N | /queue move DESDE HASTA | /queue clear'
+      usageAdd: 'Uso: /queue add <prompt>'
+      usageEdit: 'Uso: /queue edit <número> <nuevo prompt>'
+      usageMove: 'Uso: /queue move <desde> <hasta>'
+      usageRemove: 'Uso: /queue rm <número>'
+    rewind:
+      cancelled: ↺ Rebobinado cancelado; no se eliminó nada.
+      done: rebobinado al prompt {0} ({1} mensajes eliminados)
+      editNotSent: '↺ edición no enviada: la sesión cambió antes de retroceder, así que no se eliminó nada (↑ recupera el texto)'
+      editNotSentUnknown: '↺ edición no enviada: la sesión cambió mientras se rebobinaba, así que puede haberse aplicado; revisa esa sesión (↑ recupera el texto)'
+      forked: bifurcado desde antes del prompt {0} — edita el prompt y pulsa Enter para enviarlo
+      imagesKeptAsNotes: 'No se pudieron volver a adjuntar {0} imagen(es): los archivos del gateway no se pueden leer en esta máquina, así que las notas de imagen se quedan en el texto'
+      noPrevious: No hay ningún mensaje anterior que editar.
+      nothing: no hay nada a lo que rebobinar
+      unsupported: /rewind necesita el gateway compartido (hermes serve)
+    save:
+      legacyRefused: 'no se guardó: este gateway no ofrece la exportación de /save (un gateway antiguo o un sidecar sin la autoridad de sesión), así que no puede escribir una copia redactada, con nombre o en md/html. Conéctate al gateway que posee la sesión o actualízalo, o usa /save sin opciones para escribir JSON sin procesar en el host del gateway.'
+      savedOnHost: 'conversación guardada como JSON sin procesar en el host del gateway: {0}'
+  ops:
+    pluginsUpdate:
+      current: = ya al día
+      failed: ✗ falló
+      needsReview: '! requiere revisión'
+      none: No hay actualizaciones de plugins para aplicar.
+      review: Revísalos con `hermes plugins update <name>` en una terminal.
+      running: buscando actualizaciones de los plugins instalados…
+      skipped: 'omitido {0}: {1}'
+      title: 'Actualizaciones de plugins:'
+      updated: ✓ actualizado
+userMessages:
+  rpc:
+    launchCredentialsChanged: Este chat ya no puede usar la clave de API con la que se inició (cambió o se eliminó), así que no se hizo. Un chat nunca cambia por sí solo a otra clave. Escribe /new para empezar un chat nuevo con tu clave actual.
+    methodUnavailable: Este backend de Hermes no ofrece {0}, así que no se hizo.
+    sessionHasChildren: Este chat tiene sesiones hijas (como ejecuciones de subagentes) que también se eliminarían al borrarlo, así que no se borró.
+    sessionReadOnly: Este chat es historial guardado que Hermes puede mostrar pero no continuar, así que tu mensaje no se ejecutó. Escribe /new para empezar un chat nuevo.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Prueba /retry cuando esté activo, o cambia con /model.
+        hintNoRetry: Inicia el servidor de modelos local (app de escritorio de Hermes, o `hermes model` → Local models), o cambia con /model.
+        title: El servidor de modelos local no está en ejecución

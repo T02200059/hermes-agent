@@ -763,7 +763,6 @@ pickers.session.title: "세션"
 
 prompt.approval.always: "항상 허용"
 prompt.approval.deny: "거부"
-prompt.approval.moreLines: "… 외 {0}줄 더 있음 (전체 내용은 위 참조)"
 prompt.approval.once: "한 번 허용"
 prompt.approval.session: "이 세션에서 허용"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "브라우저 연결됨: {0}"
 slashCmd.ops.browser.connectedLive: "CDP로 실행 중인 Chromium 계열 브라우저에 연결했어요"
 slashCmd.ops.browser.disconnected: "브라우저 연결을 끊었어요"
 slashCmd.ops.browser.endpoint: "엔드포인트: {0}"
-slashCmd.ops.browser.modeBrowserUse: "브라우저: Browser Use 모드 (Browser Use CLI 3.0을 통한 browser_exec)"
-slashCmd.ops.browser.newSessionsOnly: "새 세션부터 적용돼요 — 이 세션은 현재 도구를 유지해요 (/new로 새로 시작)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "다음 브라우저 도구 호출부터 이 CDP 엔드포인트를 사용해요"
 slashCmd.ops.browser.notConnected: "브라우저가 연결되지 않았어요 (/browser connect <url>을 실행하거나 config.yaml에 browser.cdp_url을 설정하세요)"
 slashCmd.ops.browser.urlUnavailable: "(URL 없음)"
 slashCmd.ops.browser.usage: "사용법: /browser [connect|disconnect|status|use] [url] · 영구 설정: config.yaml에 browser.cdp_url 지정"
-slashCmd.ops.browser.useDisabled: "Browser Use 모드 비활성화됨 — 내장 브라우저 도구로 복원됨"
-slashCmd.ops.browser.useEnabled: "Browser Use 모드 활성화됨 — Browser Use CLI 3.0을 통한 browser_exec"
-slashCmd.ops.browser.useUsage: "사용법: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: ".env를 다시 불러왔어요 (변수 {0}개 갱신)"
 slashCmd.ops.reloadEnv.reloadedOther: ".env를 다시 불러왔어요 (변수 {0}개 갱신)"
 slashCmd.ops.reloadMcp.complete: "다시 불러오기 완료"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "/model 로 다른 모델을 선�
 userMessages.turn.layer.streaming.title: "응답 중에 모델 제공자와의 연결이 끊어졌어요"
 userMessages.turn.notAnswered: "{0}. 메시지에 답변이 오지 않았어요."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: 게이트웨이가 {0} 세션 정책을 지원하지 않아요. 게이트웨이를 업데이트/재시작하세요
+    unsupportedSessionOptions: '게이트웨이가 이 세션 옵션을 지원하지 않아요: {0}'
+  queue:
+    imagesNotRestored: 편집한 메시지의 이미지 {0}개를 다시 첨부하지 못했습니다(초안이 변경됨)
+    pasteNotApplied: '붙여넣기 취소됨: 붙여넣은 초안이 더 이상 없습니다'
+chatBits:
+  messageLine:
+    pasteSection: '붙여넣은 텍스트 #{0}'
+    pasteSectionHideHint: '{0}줄 · 클릭 또는 Ctrl+P로 숨기기'
+    pasteSectionShowHint: '{0}줄 · 클릭 또는 Ctrl+P로 표시'
+composer:
+  pasteCollapseHint: 붙여넣은 텍스트 편집 중 · Ctrl+P 접기
+  pasteExpandHint: Ctrl+P 붙여넣기를 펼쳐 읽기 / 편집
+hints:
+  pasteExpand: 붙여넣은 텍스트 칩 펼치기 / 접기 (입력창에 없으면 보낸 붙여넣기)
+  rewindPicker: '입력창이 비어 있고 대기 중일 때: Esc 두 번으로 이전 프롬프트를 골라 편집 (/rewind)'
+prompt:
+  approval:
+    pageEnd: 전체 {2}줄 중 {0}–{1}줄 (끝) · v를 눌러 처음으로 돌아가기
+    pageMore: 전체 {2}줄 중 {0}–{1}줄 · 선택하기 전에 v를 눌러 나머지 보기
+    tell: 아니요, 대신 할 일을 Hermes에게 알려 주기
+    tellHint: Hermes가 대신 할 일을 입력 · Enter 거부하고 보내기 · Esc 뒤로
+  rewind:
+    browse: 대화 기록 탐색 중 · ↑↓/jk 스크롤 · ←→/hl 프롬프트 · ↵ 편집 · f 분기 · esc 뒤로
+    pending: ↺ 프롬프트 {0} 편집 중 — Enter 여기로 되감고 보내기 · Esc Esc 취소
+    prime: esc를 한 번 더 눌러 이전 메시지 편집
+session:
+  lifecycle:
+    backgroundFinished: 백그라운드 세션 "{0}"의 턴이 끝났습니다 · Ctrl+X로 전환
+    backgroundWaiting: 백그라운드 세션 "{0}"이(가) 답변을 기다리고 있습니다 · Ctrl+X로 전환
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: 새 세션 시작 · 이전 세션은 백그라운드에서 계속 실행됩니다 (Ctrl+X로 전환)
+    queue:
+      alreadyStarted: 대기열 항목 {0}은(는) 이미 시작되었습니다. 보낸 그대로 실행됩니다.
+      clearedOne: 대기 중인 프롬프트 {0}개를 지웠습니다.
+      clearedOther: 대기 중인 프롬프트 {0}개를 지웠습니다.
+      empty: 대기열이 비어 있습니다.
+      gatewayFifo: 게이트웨이는 대기 중인 프롬프트를 보낸 순서대로 실행합니다. 대신 하나를 편집하거나 제거하세요.
+      moveOutOfRange: '이동 범위를 벗어났습니다. 현재 크기: {0}'
+      moved: 대기열 항목 {0}을(를) {1}(으)로 옮겼습니다.
+      notFound: '대기열 항목 {0}을(를) 찾을 수 없습니다. 현재 크기: {1}'
+      pendingHeader: '대기열 ({0}개 대기 중):'
+      removed: '대기열 항목 {0} 제거: {1}'
+      updated: '대기열 항목 {0} 업데이트: {1}'
+      usage: '사용법: /queue <프롬프트> | /queue list | /queue edit N <프롬프트> | /queue rm N | /queue move FROM TO | /queue clear'
+      usageAdd: '사용법: /queue add <프롬프트>'
+      usageEdit: '사용법: /queue edit <번호> <새 프롬프트>'
+      usageMove: '사용법: /queue move <from> <to>'
+      usageRemove: '사용법: /queue rm <번호>'
+    rewind:
+      cancelled: ↺ 되감기를 취소했어요. 아무것도 제거되지 않았어요.
+      done: 프롬프트 {0}(으)로 되감았어요 (메시지 {1}개 제거됨)
+      editNotSent: '↺ 편집이 전송되지 않음: 되감기 전에 세션이 바뀌어 아무것도 제거되지 않았습니다 (↑로 텍스트 불러오기)'
+      editNotSentUnknown: '↺ 편집이 전송되지 않음: 되감기 중에 세션이 바뀌어 이미 적용되었을 수 있습니다. 해당 세션을 확인하세요 (↑로 텍스트 불러오기)'
+      forked: 프롬프트 {0} 직전에서 분기했습니다 — 프롬프트를 편집하고 Enter로 보내세요
+      imagesKeptAsNotes: '이미지 {0}개를 다시 첨부할 수 없습니다: 이 컴퓨터에서 게이트웨이 파일을 읽을 수 없으므로 이미지 메모가 텍스트에 남습니다'
+      noPrevious: 편집할 이전 메시지가 없어요.
+      nothing: 되감을 내용이 없어요
+      unsupported: /rewind에는 공유 게이트웨이(hermes serve)가 필요해요
+    save:
+      legacyRefused: '저장하지 않음: 이 게이트웨이는 /save 내보내기를 제공하지 않아(이전 버전 게이트웨이이거나 세션 권한이 없는 사이드카) 마스킹된 사본, 이름 지정 사본, md/html 사본을 쓸 수 없습니다. 세션을 소유한 게이트웨이에 연결하거나 업데이트하거나, 옵션 없이 /save를 실행해 게이트웨이 호스트에 원본 JSON을 저장하세요.'
+      savedOnHost: '대화를 원본 JSON으로 게이트웨이 호스트에 저장함: {0}'
+  ops:
+    pluginsUpdate:
+      current: = 이미 최신
+      failed: ✗ 실패
+      needsReview: '! 검토 필요'
+      none: 적용할 플러그인 업데이트가 없습니다.
+      review: 터미널에서 `hermes plugins update <name>`으로 검토하세요.
+      running: 설치된 플러그인 업데이트 확인 중…
+      skipped: '{0} 건너뜀: {1}'
+      title: '플러그인 업데이트:'
+      updated: ✓ 업데이트됨
+userMessages:
+  rpc:
+    launchCredentialsChanged: 이 채팅은 시작할 때 사용한 API 키를 더 이상 사용할 수 없어서(변경되었거나 삭제됨) 실행되지 않았습니다. 채팅은 스스로 다른 키로 바뀌지 않습니다. /new를 입력해 현재 키로 새 채팅을 시작하세요.
+    methodUnavailable: 이 Hermes 백엔드는 {0}을(를) 제공하지 않으므로 실행되지 않았습니다.
+    sessionHasChildren: 이 채팅에는 삭제하면 함께 제거될 하위 세션(서브에이전트 실행 등)이 있어서 삭제되지 않았습니다.
+    sessionReadOnly: 이 채팅은 Hermes가 보여줄 수는 있지만 이어갈 수는 없는 저장된 기록이라서 메시지가 실행되지 않았습니다. /new를 입력해 새 채팅을 시작하세요.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: 실행되면 /retry를 시도하거나 /model로 전환하세요.
+        hintNoRetry: 로컬 모델 서버를 시작하거나(Hermes 데스크톱 앱 또는 `hermes model` → Local models) /model로 전환하세요.
+        title: 로컬 모델 서버가 실행 중이 아닙니다

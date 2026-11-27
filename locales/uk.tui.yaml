@@ -763,7 +763,6 @@ pickers.session.title: "Сеанси"
 
 prompt.approval.always: "Дозволяти завжди"
 prompt.approval.deny: "Відхилити"
-prompt.approval.moreLines: "… ще {0} рядк. (повний текст вище)"
 prompt.approval.once: "Дозволити один раз"
 prompt.approval.session: "Дозволити на цей сеанс"
 # [owner] 图标偏好:警告 ⚠ 改 💡
@@ -978,15 +977,10 @@ slashCmd.ops.browser.connected: "браузер підключено: {0}"
 slashCmd.ops.browser.connectedLive: "Браузер підключено до живого браузера на базі Chromium через CDP"
 slashCmd.ops.browser.disconnected: "браузер відключено"
 slashCmd.ops.browser.endpoint: "Кінцева точка: {0}"
-slashCmd.ops.browser.modeBrowserUse: "Браузер: режим Browser Use (browser_exec через Browser Use CLI 3.0)"
-slashCmd.ops.browser.newSessionsOnly: "діє для нових сеансів — цей зберігає поточні інструменти (/new — почати новий)"
 slashCmd.ops.browser.nextCallUsesEndpoint: "наступний виклик браузерного інструмента використає цю кінцеву точку CDP"
 slashCmd.ops.browser.notConnected: "браузер не підключено (спробуйте /browser connect <url> або задайте browser.cdp_url у config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(url недоступний)"
 slashCmd.ops.browser.usage: "використання: /browser [connect|disconnect|status|use] [url] · постійно: задайте browser.cdp_url у config.yaml"
-slashCmd.ops.browser.useDisabled: "Режим Browser Use вимкнено — вбудовані інструменти браузера відновлено"
-slashCmd.ops.browser.useEnabled: "Режим Browser Use увімкнено — browser_exec через Browser Use CLI 3.0"
-slashCmd.ops.browser.useUsage: "Використання: /browser use [off]"
 slashCmd.ops.reloadEnv.reloadedOne: "перезавантажено .env (оновлено {0} змінну)"
 slashCmd.ops.reloadEnv.reloadedOther: "перезавантажено .env (оновлено змінних: {0})"
 slashCmd.ops.reloadMcp.complete: "перезавантаження завершено"
@@ -1413,3 +1407,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Виберіть іншу мод
 userMessages.turn.layer.streaming.title: "З'єднання з провайдером моделі обірвалося посеред відповіді"
 userMessages.turn.notAnswered: "{0}. На ваше повідомлення не відповіли."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: шлюз не підтримує політику сеансу {0}; оновіть/перезапустіть шлюз
+    unsupportedSessionOptions: 'шлюз не підтримує ці параметри сеансу: {0}'
+  queue:
+    imagesNotRestored: 'Зображень із редагованого повідомлення не прикріплено повторно: {0} (чернетка змінилася)'
+    pasteNotApplied: 'вставку відкинуто: чернетки, у яку її вставляли, більше немає'
+chatBits:
+  messageLine:
+    pasteSection: 'Вставлений текст #{0}'
+    pasteSectionHideHint: '{0} рядків · клік або Ctrl+P, щоб сховати'
+    pasteSectionShowHint: '{0} рядків · клік або Ctrl+P, щоб показати'
+composer:
+  pasteCollapseHint: редагування вставленого тексту · Ctrl+P згорнути
+  pasteExpandHint: Ctrl+P розгорнути вставку для читання / редагування
+hints:
+  pasteExpand: розгорнути / згорнути чип вставленого тексту (надіслані вставки, якщо в полі вводу їх немає)
+  rewindPicker: 'порожнє поле введення, простій: Esc, потім Esc — перегляд попередніх запитів для редагування (/rewind)'
+prompt:
+  approval:
+    pageEnd: рядки {0}–{1} з {2} (кінець) · натисніть v, щоб повернутися на початок
+    pageMore: рядки {0}–{1} з {2} · натисніть v, щоб побачити решту перед вибором
+    tell: Ні, і сказати Hermes, що зробити натомість
+    tellHint: напишіть, що Hermes має зробити натомість · Enter відхилити й надіслати · Esc назад
+  rewind:
+    browse: Перегляд історії · ↑↓/jk прокрутка · ←→/hl запити · ↵ редагувати · f відгалузити · esc назад
+    pending: ↺ Редагування запиту {0} — Enter повертає сюди й надсилає · Esc Esc скасовує
+    prime: ще раз esc, щоб редагувати попереднє повідомлення
+session:
+  lifecycle:
+    backgroundFinished: фонова сесія «{0}» завершила хід · Ctrl+X для перемикання
+    backgroundWaiting: фонова сесія «{0}» чекає на вашу відповідь · Ctrl+X для перемикання
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: нову сесію розпочато · попередня продовжує працювати у фоні (Ctrl+X для перемикання)
+    queue:
+      alreadyStarted: Елемент черги {0} уже запущено; він виконається так, як був надісланий.
+      clearedOne: 'Очищено запитів у черзі: {0}.'
+      clearedOther: 'Очищено запитів у черзі: {0}.'
+      empty: Черга порожня.
+      gatewayFifo: Gateway виконує запити в порядку надсилання; натомість відредагуйте або видаліть один із них.
+      moveOutOfRange: 'Переміщення поза межами. Поточний розмір: {0}'
+      moved: Елемент черги {0} переміщено на {1}.
+      notFound: 'Елемент черги {0} не знайдено. Поточний розмір: {1}'
+      pendingHeader: 'Черга (очікує: {0}):'
+      removed: 'Елемент черги {0} видалено: {1}'
+      updated: 'Елемент черги {0} оновлено: {1}'
+      usage: 'Використання: /queue <запит> | /queue list | /queue edit N <запит> | /queue rm N | /queue move ЗВІДКИ КУДИ | /queue clear'
+      usageAdd: 'Використання: /queue add <запит>'
+      usageEdit: 'Використання: /queue edit <номер> <новий запит>'
+      usageMove: 'Використання: /queue move <звідки> <куди>'
+      usageRemove: 'Використання: /queue rm <номер>'
+    rewind:
+      cancelled: ↺ Повернення скасовано; нічого не видалено.
+      done: 'повернуто до запиту {0} (видалено повідомлень: {1})'
+      editNotSent: '↺ правку не надіслано: сесія змінилася до відкату, тож нічого не видалено (↑ поверне текст)'
+      editNotSentUnknown: '↺ правку не надіслано: сесія змінилася під час відкату, тож його могло бути застосовано; перевірте ту сесію (↑ поверне текст)'
+      forked: відгалужено перед промптом {0} — відредагуйте промпт і натисніть Enter, щоб надіслати
+      imagesKeptAsNotes: 'Не вдалося повторно прикріпити зображень: {0}. Файли шлюзу недоступні для читання на цій машині, тож нотатки про зображення лишаються в тексті'
+      noPrevious: Немає попереднього повідомлення для редагування.
+      nothing: немає до чого повертатися
+      unsupported: для /rewind потрібен спільний шлюз (hermes serve)
+    save:
+      legacyRefused: "не збережено: цей шлюз не підтримує експорт /save (старіший шлюз або sidecar без повноважень сеансу), тож не може записати приховану, іменовану чи md/html-копію. Під'єднайтеся до шлюзу, якому належить сеанс, або оновіть його, чи виконайте /save без параметрів, щоб записати сирий JSON на хості шлюзу."
+      savedOnHost: 'розмову збережено як сирий JSON на хості шлюзу: {0}'
+  ops:
+    pluginsUpdate:
+      current: = уже актуальний
+      failed: ✗ помилка
+      needsReview: '! потребує перевірки'
+      none: Немає оновлень плагінів для застосування.
+      review: Перевірте їх командою `hermes plugins update <name>` у терміналі.
+      running: перевірка оновлень встановлених плагінів…
+      skipped: 'пропущено {0}: {1}'
+      title: 'Оновлення плагінів:'
+      updated: ✓ оновлено
+userMessages:
+  rpc:
+    launchCredentialsChanged: Цей чат більше не може використовувати ключ API, з яким його було розпочато (ключ змінили або видалили), тому дію не виконано. Чат ніколи сам не перемикається на інший ключ. Введіть /new, щоб почати новий чат із поточним ключем.
+    methodUnavailable: Цей бекенд Hermes не надає {0}, тому дію не виконано.
+    sessionHasChildren: Цей чат має дочірні сесії (наприклад, запуски субагентів), які видалення теж прибрало б, тому його не видалено.
+    sessionReadOnly: Цей чат — збережена історія, яку Hermes може показати, але не може продовжити, тому ваше повідомлення не виконано. Введіть /new, щоб почати новий чат.
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Спробуйте /retry, коли він запрацює, або перемкніться через /model.
+        hintNoRetry: Запустіть локальний сервер моделей (настільний застосунок Hermes або `hermes model` → Local models) або перемкніться через /model.
+        title: Локальний сервер моделей не запущено
