@@ -129,6 +129,13 @@ def render_exec_approval(adapter: Any, command: str, description: str, smart_den
     """``(card text, truncated)`` for ``adapter``'s markup. A preview that cannot hold the whole command
     says so in the card: where the full command was sent just before it (``full_command_shown``), or
     that only Deny is offered because it could not be (#62359)."""
+    # [owner] approval reason display i18n: this is the single render entry both the card path and
+    # send_exec_approval use, so the translation has to happen here (not only in _format_exec_approval).
+    try:
+        from owner.i18n.approval_reasons import translate_reason
+        description = translate_reason(description) or description
+    except Exception:
+        pass
     if adapter._EA_REASON_BUDGET:
         description = adapter._ea_fit(str(description or ""), adapter._EA_REASON_BUDGET)
     key = "truncated_full_above" if full_command_shown else "truncated_deny_only"

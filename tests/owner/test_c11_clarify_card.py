@@ -107,7 +107,8 @@ def test_handle_clarify_choice_resolves():
     adapter._clarify_state = {
         "cid": {"question": "Q", "choices": ["甲", "乙"], "message_id": "m"},
     }
-    with patch("tools.clarify_gateway.resolve_gateway_clarify") as resolve:
+    with patch("tools.clarify_gateway.resolve_gateway_clarify") as resolve, \
+            patch("tools.clarify_gateway.get_pending", return_value=SimpleNamespace(choices=["甲", "乙"])):
         resp = cc.handle_clarify_card_action(
             adapter,
             event=SimpleNamespace(),
@@ -125,7 +126,8 @@ def test_handle_clarify_other_returns_input_card():
     adapter._clarify_state = {
         "cid": {"question": "Q", "choices": ["甲"], "message_id": "m"},
     }
-    with patch("tools.clarify_gateway.resolve_gateway_clarify") as resolve:
+    with patch("tools.clarify_gateway.resolve_gateway_clarify") as resolve, \
+            patch("tools.clarify_gateway.get_pending", return_value=SimpleNamespace(choices=["甲"])):
         resp = cc.handle_clarify_card_action(
             adapter,
             event=SimpleNamespace(),
