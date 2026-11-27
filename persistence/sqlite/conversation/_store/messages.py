@@ -216,7 +216,9 @@ def _message_row_params(holder: StoreHolder, session_id: str, role: str, msg: di
         _str_or_none(msg.get("api_content")), _str_or_none(msg.get("display_kind")),
         display_metadata, _display_identity(_display_dedupe_key(holder, identity_row)),
         message_uid_or_none(msg), _absorbed_uids_json(msg),
-        _tool_call_uids_json(msg), _tool_call_uid_or_none(msg))
+        _tool_call_uids_json(msg), _tool_call_uid_or_none(msg),
+        # [owner] C02: 归因只落在 assistant 行
+        msg.get("owner_provider_name") if role == "assistant" else None)
 
 
 def _stamp_tool_call_uids(msg: dict[str, Any], tool_calls: Any, batch_index: dict[str, str]) -> None:
@@ -322,7 +324,7 @@ def append_message(
     api_content: Optional[str] = None, display_kind: Optional[str] = None,
     display_metadata: Optional[dict[str, Any]] = None, compression_lock_holder: Optional[str] = None,
     turn_lease_holder: Optional[str] = None, turn_lease_ttl_seconds: float = 300.0,
-    message_uid: Optional[str] = None) -> int:
+    message_uid: Optional[str] = None, owner_provider_name: Optional[str] = None) -> int:  # [owner] C02
     """Append one message; returns the row id and bumps the session counters. ``platform_message_id``:
     the platform's own id. ``api_content``: byte-fidelity sidecar, the exact string sent to the API when
     it differed from ``content``, stored as sent except lone surrogates. ``message_uid``: the id a caller

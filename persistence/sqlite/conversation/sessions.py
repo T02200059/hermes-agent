@@ -352,6 +352,7 @@ class SQLiteSessionRepository:
                     git_repo_root=spec.git_repo_root,
                     origin_json=json.dumps(dict(spec.origin)) if spec.origin else None,
                     display_name=spec.display_name, transport_profile=spec.transport_profile,
+                    owner_provider_name=spec.owner_provider_name,  # [owner] C02
                 )
             except AuthorityRefusal as exc:
                 if exc.reason != "not_found":

@@ -156,6 +156,7 @@ class NewMessage:
     api_content: Optional[str] = None
     display_metadata: Optional[dict[str, JsonValue]] = None
     platform_message_id: Optional[str] = None
+    owner_provider_name: Optional[str] = None  # [owner] C02: 归因（只落 assistant 行）
     observed: bool = False
     effect_disposition: Optional[str] = None
     finish_reason: Optional[str] = None
@@ -201,6 +202,7 @@ class NewMessage:
             tool_name=get("tool_name"), tool_call_id=get("tool_call_id"), display_kind=get("display_kind"),
             compressed_summary=bool(get("_compressed_summary")), api_content=get("api_content"),
             display_metadata=get("display_metadata"), platform_message_id=get("platform_message_id") or get("message_id") or None,
+            owner_provider_name=get("owner_provider_name") or None,  # [owner] C02
             observed=bool(get("observed")), effect_disposition=get("effect_disposition"), finish_reason=get("finish_reason"),
             reasoning=get("reasoning"), reasoning_content=get("reasoning_content"), reasoning_details=get("reasoning_details"),
             codex_reasoning_items=get("codex_reasoning_items"), codex_message_items=get("codex_message_items"),

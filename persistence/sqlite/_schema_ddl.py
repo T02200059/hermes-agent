@@ -169,6 +169,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     last_activity_at REAL,
     last_activity_description TEXT,
     last_activity_provenance TEXT,
+    -- [owner] C02: 命名自定义供应商归因（会话级）
+    owner_provider_name TEXT,
     api_call_count INTEGER DEFAULT 0,
     handoff_state TEXT,
     handoff_platform TEXT,
@@ -224,7 +226,9 @@ CREATE TABLE IF NOT EXISTS messages (
     message_uid TEXT,
     absorbed_message_uids TEXT,
     tool_call_uids TEXT,
-    tool_call_uid TEXT
+    tool_call_uid TEXT,
+    -- [owner] C02: 命名自定义供应商归因（assistant 行）
+    owner_provider_name TEXT
 );
 
 CREATE TABLE IF NOT EXISTS session_model_usage (

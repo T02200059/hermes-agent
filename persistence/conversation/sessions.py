@@ -373,6 +373,7 @@ class NewSession:
     origin: Optional[Mapping[str, JsonValue]] = None
     transport_profile: Optional[str] = None
     profile_name: Optional[str] = None
+    owner_provider_name: Optional[str] = None  # [owner] C02: 命名自定义供应商归因
 
     def __post_init__(self) -> None:
         if not self.session_id:
