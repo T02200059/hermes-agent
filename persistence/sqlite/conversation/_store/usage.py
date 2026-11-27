@@ -48,6 +48,29 @@ _TOKEN_UPDATE_DELTA_SQL = _token_update_sql(delta=True)
 _ARCHIVED_ROWS_SQL = "SELECT COUNT(*) FROM messages WHERE session_id = ? AND active = 0 AND compacted = 1"
 
 
+# [owner] C02: 存量库（未跑 schema reconcile）没有 owner_provider_name 列时的回退语句
+_MODEL_USAGE_UPSERT_SQL_LEGACY = """INSERT INTO session_model_usage (
+                   session_id, model, billing_provider, billing_base_url, billing_mode,
+                   task, api_call_count, input_tokens, output_tokens,
+                   cache_read_tokens, cache_write_tokens, reasoning_tokens,
+                   estimated_cost_usd, actual_cost_usd, cost_status, cost_source,
+                   first_seen, last_seen
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(session_id, model, billing_provider, billing_base_url, billing_mode, task)
+               DO UPDATE SET
+                   api_call_count = api_call_count + excluded.api_call_count,
+                   input_tokens = input_tokens + excluded.input_tokens,
+                   output_tokens = output_tokens + excluded.output_tokens,
+                   cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,
+                   cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens,
+                   reasoning_tokens = reasoning_tokens + excluded.reasoning_tokens,
+                   estimated_cost_usd = estimated_cost_usd + excluded.estimated_cost_usd,
+                   actual_cost_usd = actual_cost_usd + excluded.actual_cost_usd,
+                   cost_status = COALESCE(excluded.cost_status, cost_status),
+                   cost_source = COALESCE(excluded.cost_source, cost_source),
+                   last_seen = excluded.last_seen"""
+
+
 _MODEL_USAGE_UPSERT_SQL = """INSERT INTO session_model_usage (
                    session_id, model, billing_provider, billing_base_url, billing_mode,
                    task, api_call_count, input_tokens, output_tokens,
@@ -207,6 +230,22 @@ def prompt_cache_generation(holder: StoreHolder, session_id: str) -> int:
     return int(row[0]) if row else 0
 
 
+def _model_usage_has_owner_column(holder: StoreHolder, conn) -> bool:
+    """[owner] C02: ``session_model_usage`` 是否有归因列（按 holder 缓存一次）。"""
+    cached = getattr(holder, "_model_usage_owner_column", None)
+    if cached is None:
+        try:
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(session_model_usage)")}
+            cached = "owner_provider_name" in cols
+        except Exception:
+            cached = False
+        try:
+            holder._model_usage_owner_column = cached
+        except Exception:
+            pass
+    return bool(cached)
+
+
 def _record_model_usage(
     holder: StoreHolder, conn, session_id: str, *, model: Optional[str]=None, billing_provider: Optional[str]=None,
     billing_base_url: Optional[str]=None, billing_mode: Optional[str]=None, input_tokens: int=0,
@@ -231,13 +270,17 @@ def _record_model_usage(
     sess = dict(row) if (row is not None and not task) else {}
     counts = [v or 0 for v in (input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens)]
     now = time.time()
-    conn.execute(_MODEL_USAGE_UPSERT_SQL, (
+    base = (
         session_id, model or sess.get("model") or "unknown",
         billing_provider or sess.get("billing_provider") or "",
         billing_base_url or sess.get("billing_base_url") or "",
         billing_mode or sess.get("billing_mode") or "", task or "", api_call_count or 0, *counts,
-        float(estimated_cost_usd or 0.0), float(actual_cost_usd or 0.0), cost_status, cost_source, now, now,
-        owner_provider_name))
+        float(estimated_cost_usd or 0.0), float(actual_cost_usd or 0.0), cost_status, cost_source, now, now)
+    # [owner] C02: 手工建的存量库可能还没跑到 schema reconcile，缺列时退回旧语句
+    if _model_usage_has_owner_column(holder, conn):
+        conn.execute(_MODEL_USAGE_UPSERT_SQL, (*base, owner_provider_name))
+    else:
+        conn.execute(_MODEL_USAGE_UPSERT_SQL_LEGACY, base)
 
 
 def record_auxiliary_usage(
