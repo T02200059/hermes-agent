@@ -53,8 +53,8 @@ _MODEL_USAGE_UPSERT_SQL = """INSERT INTO session_model_usage (
                    task, api_call_count, input_tokens, output_tokens,
                    cache_read_tokens, cache_write_tokens, reasoning_tokens,
                    estimated_cost_usd, actual_cost_usd, cost_status, cost_source,
-                   first_seen, last_seen
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   first_seen, last_seen, owner_provider_name
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(session_id, model, billing_provider, billing_base_url, billing_mode, task)
                DO UPDATE SET
                    api_call_count = api_call_count + excluded.api_call_count,
@@ -67,13 +67,15 @@ _MODEL_USAGE_UPSERT_SQL = """INSERT INTO session_model_usage (
                    actual_cost_usd = actual_cost_usd + excluded.actual_cost_usd,
                    cost_status = COALESCE(excluded.cost_status, cost_status),
                    cost_source = COALESCE(excluded.cost_source, cost_source),
-                   last_seen = excluded.last_seen"""
+                   last_seen = excluded.last_seen,
+                   -- [owner] C02: 归因由首个带值的调用写入，后续调用不覆盖
+                   owner_provider_name = COALESCE(owner_provider_name, excluded.owner_provider_name)"""
 
 
 _MODEL_USAGE_FIELDS = frozenset((
     "model", "billing_provider", "billing_base_url", "billing_mode", "input_tokens", "output_tokens",
     "cache_read_tokens", "cache_write_tokens", "reasoning_tokens", "estimated_cost_usd",
-    "actual_cost_usd", "cost_status", "cost_source", "api_call_count"))
+    "actual_cost_usd", "cost_status", "cost_source", "api_call_count", "owner_provider_name"))
 
 
 def update_session_billing_route(
@@ -105,6 +107,7 @@ def update_token_counts(
     pricing_version: Optional[str]=None, billing_provider: Optional[str]=None, billing_base_url: Optional[str]=None,
     billing_mode: Optional[str]=None, api_call_count: int=0, absolute: bool=False,
     source: Optional[str]=None, task: str = "", prompt_cache_clock: Optional[str]=None,
+    owner_provider_name: Optional[str]=None,  # [owner] C02
 ) -> None:
     """Update totals and route attribution, ensuring the legacy missing-row backfill.
     *absolute*=False increments (per-API-call deltas, CLI path); *absolute*=True sets directly
@@ -132,7 +135,7 @@ def _update_token_counts_in_transaction(
     actual_cost_usd: Optional[float]=None, cost_status: Optional[str]=None, cost_source: Optional[str]=None,
     pricing_version: Optional[str]=None, billing_provider: Optional[str]=None, billing_base_url: Optional[str]=None,
     billing_mode: Optional[str]=None, api_call_count: int=0, absolute: bool=False, task: str="",
-    prompt_cache_clock: Optional[str]=None,
+    prompt_cache_clock: Optional[str]=None, owner_provider_name: Optional[str]=None,  # [owner] C02
 ) -> None:
     usage = {k: v for k, v in locals().items() if k in _MODEL_USAGE_FIELDS}
     sql = _TOKEN_UPDATE_ABSOLUTE_SQL if absolute else _TOKEN_UPDATE_DELTA_SQL
@@ -210,6 +213,7 @@ def _record_model_usage(
     output_tokens: int=0, cache_read_tokens: int=0, cache_write_tokens: int=0, reasoning_tokens: int=0,
     estimated_cost_usd: Optional[float]=None, actual_cost_usd: Optional[float]=None,
     cost_status: Optional[str]=None, cost_source: Optional[str]=None, api_call_count: int=0, task: str="",
+    owner_provider_name: Optional[str]=None,  # [owner] C02
 ) -> None:
     """Accumulate a per-API-call usage delta into session_model_usage, inside the caller's
     write txn after the ``sessions`` UPDATE. A missing model/provider falls back to
@@ -232,7 +236,8 @@ def _record_model_usage(
         billing_provider or sess.get("billing_provider") or "",
         billing_base_url or sess.get("billing_base_url") or "",
         billing_mode or sess.get("billing_mode") or "", task or "", api_call_count or 0, *counts,
-        float(estimated_cost_usd or 0.0), float(actual_cost_usd or 0.0), cost_status, cost_source, now, now))
+        float(estimated_cost_usd or 0.0), float(actual_cost_usd or 0.0), cost_status, cost_source, now, now,
+        owner_provider_name))
 
 
 def record_auxiliary_usage(

@@ -88,7 +88,8 @@ async def finalize_final_obligation(adapter: Any, obligation_id: str, result: An
         from gateway.dead_targets import classify_dead_error
         from gateway.delivery_ledger import is_reconnect_only, mark_delivered, mark_failed
         if getattr(result, "success", False):
-            await asyncio.to_thread(mark_delivered, obligation_id)
+            # [owner] O6: 平台侧消息 id 随投递落账
+            await asyncio.to_thread(mark_delivered, obligation_id, getattr(result, "message_id", None))
             return
         error = str(getattr(result, "error", "") or "")
         await asyncio.to_thread(mark_failed, obligation_id, error)

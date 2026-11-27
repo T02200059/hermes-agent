@@ -263,9 +263,16 @@ def mark_attempting(obligation_id: str) -> None:
         store.coordination.mark_obligation_attempting(obligation_id=obligation_id)
 
 
-def mark_delivered(obligation_id: str) -> None:
+def mark_delivered(obligation_id: str, message_id: Optional[str] = None) -> None:
+    """[owner] O6: ``message_id`` 是平台侧的消息 id（/raise、edit、react 要靠它定位）。"""
     with _DB_LOCK, _store() as store:
-        store.coordination.mark_obligation_delivered(obligation_id=obligation_id)
+        store.coordination.mark_obligation_delivered(obligation_id=obligation_id, message_id=message_id)
+
+
+def platform_message_id_for(obligation_id: str) -> Optional[str]:
+    """[owner] O6: 已投递义务对应的平台消息 id（未知时 None）。"""
+    with _DB_LOCK, _store() as store:
+        return store.coordination.platform_message_id(obligation_id=obligation_id)
 
 
 def mark_failed(obligation_id: str, error: str = "") -> None:

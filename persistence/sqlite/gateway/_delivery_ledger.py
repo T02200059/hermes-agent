@@ -46,11 +46,15 @@ def _ensure_obligations_table(conn) -> None:
             owner_pid INTEGER,
             owner_started_at INTEGER,
             last_error TEXT,
-            adapter_profile TEXT
+            adapter_profile TEXT,
+            platform_message_id TEXT
         )"""
-    )
+    )  # [owner] O6: platform_message_id 记录最终回复在平台侧的消息 id
     if "adapter_profile" not in {row[1] for row in conn.execute("PRAGMA table_info(delivery_obligations)")}:
         add_column_if_missing(conn, "delivery_obligations", "adapter_profile", "adapter_profile TEXT")
+    # [owner] O6: 存量库补列（CREATE IF NOT EXISTS 对已存在的表是空操作）
+    if "platform_message_id" not in {row[1] for row in conn.execute("PRAGMA table_info(delivery_obligations)")}:
+        add_column_if_missing(conn, "delivery_obligations", "platform_message_id", "platform_message_id TEXT")
 
 
 # Drops settled rows past retention, then the oldest rows over the row cap, settled ones first.
@@ -159,8 +163,30 @@ class DeliveryObligationVerbs:
     def mark_obligation_attempting(self, *, obligation_id: str) -> None:
         self._update_state(obligation_id, "attempting")
 
-    def mark_obligation_delivered(self, *, obligation_id: str) -> None:
-        self._update_state(obligation_id, "delivered")
+    def mark_obligation_delivered(self, *, obligation_id: str, message_id: Optional[str] = None) -> None:
+        """State ``delivered``; *message_id* (the platform's own id) is recorded when given.
+
+        [owner] O6: 空值不覆盖已有 id —— 一次没带 id 的重投不该让消息重新变成不可寻址。
+        """
+        def _do(conn):
+            conn.execute(
+                """UPDATE delivery_obligations
+                   SET state='delivered', updated_at=?, last_error=NULL,
+                       platform_message_id = COALESCE(NULLIF(?, ''), platform_message_id)
+                   WHERE obligation_id=?""",
+                (time.time(), message_id, obligation_id))
+        with translated():
+            self._obligation_write(_do)
+
+    def platform_message_id(self, *, obligation_id: str) -> Optional[str]:
+        """[owner] O6: 该义务已投递消息在平台侧的 id（未知/未投递时 None）。"""
+        def _do(conn):
+            row = conn.execute(
+                "SELECT platform_message_id FROM delivery_obligations WHERE obligation_id=?",
+                (obligation_id,)).fetchone()
+            return row[0] if row else None
+        with translated():
+            return self._obligation_read(_do)
 
     def mark_obligation_failed(self, *, obligation_id: str, error: str = '') -> None:
         self._update_state(obligation_id, "failed", error=error)

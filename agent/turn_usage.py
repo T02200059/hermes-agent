@@ -331,8 +331,12 @@ def record_response_usage(
             # _ensure_db_session() may fail, and UPDATE on a missing row affects 0 rows.
             if not agent._session_db_created:
                 agent._ensure_db_session()
-            # [owner] C02: owner_provider_name 暂不在 usage 行落库——persistence 的
-            # UsageDelta/update_token_counts 尚无该字段（C4 迁移项，见 owner 清单）。
+            # [owner] C02 §10.1 — use get_current_attribution, not bare getattr
+            try:
+                from owner.attribution import get_current_attribution
+                _owner_provider_name = get_current_attribution(agent)
+            except Exception:
+                _owner_provider_name = getattr(agent, "owner_provider_name", None)
             queue_usage(
                 agent,
                 input_tokens=canonical_usage.input_tokens,
@@ -347,6 +351,7 @@ def record_response_usage(
                 billing_base_url=agent.base_url,
                 billing_mode="subscription_included"
                 if cost_result.status == "included" else None,
+                owner_provider_name=_owner_provider_name,  # [owner] C02
                 model=agent.model,
                 api_call_count=1,
                 task=getattr(agent, "_turn_route_task", "") or "",

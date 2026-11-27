@@ -48,6 +48,7 @@ def _delta_kwargs(delta: UsageDelta) -> dict[str, Any]:
         "billing_mode": route.billing_mode if route is not None else None,
         "model": route.model if route is not None else None,
         "api_call_count": delta.api_call_count,
+        "owner_provider_name": delta.owner_provider_name,  # [owner] C02
         "task": delta.task,
         "prompt_cache_clock": delta.prompt_cache_clock,
     }

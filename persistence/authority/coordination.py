@@ -597,8 +597,13 @@ class CoordinationRepository(SubagentLedger, Protocol):
         """State ``attempting``, ``updated_at`` now, error cleared."""
         ...
 
-    def mark_obligation_delivered(self, *, obligation_id: str) -> None:
-        """State ``delivered``, ``updated_at`` now, error cleared."""
+    def mark_obligation_delivered(self, *, obligation_id: str, message_id: Optional[str] = None) -> None:
+        """State ``delivered``, ``updated_at`` now, error cleared; ``message_id`` records the platform's own
+        id for the message sent (``None`` keeps any id an earlier attempt recorded). [owner] O6"""
+        ...
+
+    def platform_message_id(self, *, obligation_id: str) -> Optional[str]:
+        """[owner] O6: the platform-side id recorded for a delivered obligation, else ``None``."""
         ...
 
     def mark_obligation_failed(self, *, obligation_id: str, error: str = '') -> None:
