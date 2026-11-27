@@ -510,9 +510,7 @@ class GatewayStartupMixin:
                 result = None
             with _log_suppressed(logging.DEBUG, "delivery ledger update failed", exc_info=True):
                 if result is not None and getattr(result, "success", False):
-                    # [owner] O3-O8: pass platform message_id into delivery ledger
-                    await asyncio.to_thread(
-                        mark_delivered, row["obligation_id"], getattr(result, "message_id", None))
+                    await asyncio.to_thread(mark_delivered, row["obligation_id"])
                     redelivered += 1
                     logger.info(
                         "Redelivered recovered final response to %s:%s (obligation %s, attempt %d)",
