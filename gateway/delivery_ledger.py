@@ -263,10 +263,14 @@ def mark_attempting(obligation_id: str) -> None:
         store.coordination.mark_obligation_attempting(obligation_id=obligation_id)
 
 
-def mark_delivered(obligation_id: str, message_id: Optional[str] = None) -> None:
-    """[owner] O6: ``message_id`` 是平台侧的消息 id（/raise、edit、react 要靠它定位）。"""
+def mark_delivered(obligation_id: str, message_id: Any = None) -> None:
+    """[owner] O6: ``message_id`` 是平台侧的消息 id（/raise、edit、react 要靠它定位）。
+
+    非字符串（测试替身 / 空值）一律当成"这次没带回 id"，交给存储层保留旧值。
+    """
+    mid = message_id.strip() if isinstance(message_id, str) and message_id.strip() else None
     with _DB_LOCK, _store() as store:
-        store.coordination.mark_obligation_delivered(obligation_id=obligation_id, message_id=message_id)
+        store.coordination.mark_obligation_delivered(obligation_id=obligation_id, message_id=mid)
 
 
 def platform_message_id_for(obligation_id: str) -> Optional[str]:
