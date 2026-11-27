@@ -1170,6 +1170,7 @@ class MessageRepository(Protocol):
         """The stored ``tool_calls`` JSON of assistant rows since ``since_ts`` whose payload holds ``terminal`` in any ASCII case, streamed in batches inside one read that ends when the iterator is exhausted or closed; the caller picks the ``terminal`` calls out of each payload."""
         ...
 
+    # [owner] B11: 本地化拒绝文案的锚点由调用方传入（默认英文 BLOCKED/approval）
     def blocked_tool_result_payloads(self, *, since_ts: float,
                                      markers: Optional[Sequence[str]] = None) -> Iterator[tuple[str, Optional[str]]]:
         """``(tool_call_id, content)`` of the tool rows with a call id since ``since_ts`` whose stored text content holds ``BLOCKED`` or ``approval`` in any ASCII case, in no defined order, streamed in batches inside one read that ends when the iterator is exhausted or closed."""
