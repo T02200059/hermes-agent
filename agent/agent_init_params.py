@@ -12,7 +12,7 @@ _PASSTHROUGH_PARAMS = (
     "enabled_toolsets", "disabled_toolsets",
     # Model response configuration (None = provider/model default)
     "max_tokens", "reasoning_config", "service_tier",
-    "side_agent",
+    "side_agent", "memory_agent_context",
     # [owner] C01 attribution skeleton
     "owner_provider_name",
 )

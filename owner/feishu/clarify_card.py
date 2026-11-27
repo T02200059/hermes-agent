@@ -89,7 +89,9 @@ def build_clarify_card(
 
     return {
         "schema": "2.0",
-        "config": {"wide_screen_mode": True},
+        # update_multi: 发送卡与结算卡都要声明，PATCH 才会同步到群里的每个接收者
+        # （上游 adapter_choice_cards 的同款约束；缺它时退役卡只更新点击者那一份）。
+        "config": {"wide_screen_mode": True, "update_multi": True},
         "header": {
             "title": {"content": f"❓ {question}", "tag": "plain_text"},
             "template": "purple",
@@ -137,7 +139,9 @@ def build_frozen_clarify_card(
 
     return {
         "schema": "2.0",
-        "config": {"wide_screen_mode": True},
+        # update_multi: 发送卡与结算卡都要声明，PATCH 才会同步到群里的每个接收者
+        # （上游 adapter_choice_cards 的同款约束；缺它时退役卡只更新点击者那一份）。
+        "config": {"wide_screen_mode": True, "update_multi": True},
         "header": {
             "title": {"content": header_title, "tag": "plain_text"},
             "template": "green",
@@ -192,7 +196,9 @@ def build_input_clarify_card(
 
     return {
         "schema": "2.0",
-        "config": {"wide_screen_mode": True},
+        # update_multi: 发送卡与结算卡都要声明，PATCH 才会同步到群里的每个接收者
+        # （上游 adapter_choice_cards 的同款约束；缺它时退役卡只更新点击者那一份）。
+        "config": {"wide_screen_mode": True, "update_multi": True},
         "header": {
             "title": {"content": _TEXT['btn.other_short'], "tag": "plain_text"},
             "template": "purple",
@@ -280,7 +286,9 @@ def build_expired_clarify_card(
 
     return {
         "schema": "2.0",
-        "config": {"wide_screen_mode": True},
+        # update_multi: 发送卡与结算卡都要声明，PATCH 才会同步到群里的每个接收者
+        # （上游 adapter_choice_cards 的同款约束；缺它时退役卡只更新点击者那一份）。
+        "config": {"wide_screen_mode": True, "update_multi": True},
         "header": {
             "title": {"content": _TEXT["card.expired_title"], "tag": "plain_text"},
             "template": "grey",
@@ -329,7 +337,9 @@ def build_retired_clarify_card(
 
     return {
         "schema": "2.0",
-        "config": {"wide_screen_mode": True},
+        # update_multi: 发送卡与结算卡都要声明，PATCH 才会同步到群里的每个接收者
+        # （上游 adapter_choice_cards 的同款约束；缺它时退役卡只更新点击者那一份）。
+        "config": {"wide_screen_mode": True, "update_multi": True},
         "header": {
             "title": {"content": _TEXT["card.expired_title"], "tag": "plain_text"},
             "template": "grey",
@@ -438,6 +448,7 @@ async def send_clarify(
         "choices": choices,
         "question": question,
         "message_id": result.message_id,
+        "chat_id": chat_id,
     }
     if getattr(result, "success", False):
         logger.info(
@@ -549,6 +560,31 @@ def handle_clarify_card_action(
     # Read cached data BEFORE popping — needed to build the frozen card.
     cached = adapter._clarify_state.get(clarify_id, {})
     stored_choices: list = cached.get("choices") or []
+
+    # [owner] C11-authz: 点击者必须是允许作答的人，且回调要落在发卡的会话里。
+    # 与审批卡共用 adapter._validate_card_action（allowlist/网关鉴权 + chat 校验 + 显示名）。
+    # 未授权点击只回一个空响应，卡片保持原样。
+    checked = adapter._validate_card_action(
+        event=event, state=cached, label="clarify", ident=clarify_id)
+    if checked is None:
+        return P2CardActionTriggerResponse()
+
+    # 等待已结束（超时、/new、被后续文本取代）时不再 resolve，直接给出灰色已超时卡。
+    try:
+        from tools.clarify_gateway import get_pending
+        _still_pending = get_pending(clarify_id) is not None
+    except Exception:
+        _still_pending = True
+    if not _still_pending:
+        adapter._clarify_state.pop(clarify_id, None)
+        response = P2CardActionTriggerResponse()
+        if CallBackCard is not None:
+            card = CallBackCard()
+            card.type = "raw"
+            card.data = build_retired_clarify_card(
+                cached.get("question", ""), stored_choices, _TEXT["card.expired_title"])
+            response.card = card
+        return response
 
     # Handle "返回" from the "其他" input form — restore the original button choices card.
     # Do not pop state or resolve; user can pick again.
