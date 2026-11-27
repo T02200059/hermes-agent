@@ -218,7 +218,7 @@ def _message_row_params(holder: StoreHolder, session_id: str, role: str, msg: di
         message_uid_or_none(msg), _absorbed_uids_json(msg),
         _tool_call_uids_json(msg), _tool_call_uid_or_none(msg),
         # [owner] C02: 归因只落在 assistant 行
-        msg.get("owner_provider_name") if role == "assistant" else None)
+        msg.get("owner_provider_name") if role in ("assistant", "notice") else None)
 
 
 def _stamp_tool_call_uids(msg: dict[str, Any], tool_calls: Any, batch_index: dict[str, str]) -> None:
@@ -1677,7 +1677,8 @@ def get_resume_conversations(holder: StoreHolder, session_id: str) -> tuple[list
     # never LLM input: a resuming surface that fed it to the agent would count it in the history
     # and send a prefix the previous process never sent.
     model_history = _rows_to_conversation(holder,
-        [r for r in rows if r["session_id"] == session_id and r["active"] and r["role"] != "session_meta"],
+        # [owner] C13: explainer 的 notice 审计行同样不进模型历史（否则会被当作对话内容回放）
+        [r for r in rows if r["session_id"] == session_id and r["active"] and r["role"] not in ("session_meta", "notice")],
         session_id=session_id,
         include_ancestors=False, repair_alternation=True, include_row_ids=True, include_summary_markers=True)
     display_history = _rows_to_conversation(holder,

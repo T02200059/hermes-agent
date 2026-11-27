@@ -74,7 +74,8 @@ def test_message_row_params_stamps_assistant_only():
     from persistence.sqlite.conversation._store import messages as _m
 
     src = inspect.getsource(_m._message_row_params)
-    assert 'msg.get("owner_provider_name") if role == "assistant" else None' in src
+    # assistant 与 notice 行带归因；其余角色留空（notice 是 C13 的 explainer 审计行）
+    assert 'msg.get("owner_provider_name") if role in ("assistant", "notice") else None' in src
 
 
 def test_schema_sql_declares_sessions_owner_col():

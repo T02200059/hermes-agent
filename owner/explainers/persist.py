@@ -119,9 +119,32 @@ def persist_notice(
 
         owns_db = db is None
         if owns_db:
-            from hermes_state import SessionDB
+            # [owner] C13: hermes_state.SessionDB 已降级为兼容壳（只有插件指南列出的方法），
+            # 这里直接走 persistence 存储接口；session 行由调用方（gateway 轮次）保证存在。
+            from persistence_assembly import open_persistence, profile_scope
+            from hermes_constants import get_hermes_home
+            from persistence.conversation.messages import NewMessage
 
-            db = SessionDB()
+            store = open_persistence(profile_scope(home=str(get_hermes_home())))
+            try:
+                row_id = store.messages.append(
+                    sid,
+                    NewMessage(
+                        role=NOTICE_ROLE,
+                        content=content,
+                        display_kind=kind_l,
+                        display_metadata=meta,
+                        platform_message_id=(
+                            str(platform_message_id).strip() or None
+                        ) if platform_message_id else None,
+                        owner_provider_name=provider_slug,
+                        timestamp=time.time(),
+                    ),
+                )
+            except Exception:
+                logger.debug("persist_notice append failed sid=%s", sid, exc_info=True)
+                return None
+            return int(row_id) if row_id is not None else None
         try:
             # Ensure session row exists so FK / counters stay coherent.
             ensure = getattr(db, "ensure_session", None)
