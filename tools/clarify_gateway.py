@@ -254,6 +254,25 @@ def attempt_text_response(clarify_id: str, response: str) -> str:
     return _attempt_text_response(get_pending(clarify_id), response)
 
 
+# [owner] C11: 会话级包装（上游改为按 clarify_id 的 attempt_text_response；飞书文本回复按会话定位）
+def attempt_text_response_for_session(session_key: str, response: str) -> str:
+    """Try to resolve the oldest pending clarify of *session_key* from typed text; returns a TEXT_* outcome."""
+    entry = get_pending_for_session(session_key, include_choice_prompts=True)
+    if entry is None:
+        return TEXT_NO_PENDING
+    coerced, reason = _coerce_text_response_detailed(entry, response)
+    if coerced is None:
+        return TEXT_REJECTED_SELECTION if reason == "invalid_selection" else TEXT_REJECTED_PROSE
+    if resolve_gateway_clarify(entry.clarify_id, coerced):
+        return TEXT_RESOLVED
+    return TEXT_NO_PENDING  # lost a race with a button/callback resolution — no work left
+
+
+def resolve_text_response_for_session(session_key: str, response: str) -> bool:
+    """True only when the typed reply was accepted and the waiter unblocked."""
+    return attempt_text_response_for_session(session_key, response) == TEXT_RESOLVED
+
+
 def _attempt_text_response(entry: Optional[_ClarifyEntry], response: str) -> str:
     if entry is None:
         return TEXT_NO_PENDING

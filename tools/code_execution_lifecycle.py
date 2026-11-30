@@ -142,7 +142,12 @@ def lifecycle_guard_rejection(code: str) -> Optional[str]:
     # host cannot SIGTERM this process, so blank those call spans before the text scan (mirrors
     # tools/terminal_tool_guards.py). A local lifecycle call in the same cell still trips it.
     from tools.terminal_tool_guards import code_without_remote_ssh_calls
-    code = code_without_remote_ssh_calls(code)
+    try:
+        code = code_without_remote_ssh_calls(code)
+    except Exception:
+        # 解析器耗尽/深度递归的构造会在这里抛（上游有专门的 parser-exhaustion 用例）：
+        # 豁免只是"少报"，不能因为豁免自身失败而改变原有判定路径。
+        pass
     if not contains_gateway_lifecycle_command(code) or _is_inert_python(code):
         return None
     if contains_host_interpreter_kill(code):
