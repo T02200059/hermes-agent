@@ -51,7 +51,11 @@ class _Chat:
 
 
 @pytest.mark.parametrize("choice", ["session", "always"])
-def test_session_and_always_answers_stop_the_next_prompt_for_that_tool_only(choice):
+def test_session_and_always_answers_stop_the_next_prompt_for_that_tool_only(choice, monkeypatch):
+    # [owner] C01: 本用例验证信任作用域（session vs always），需要 Always 档存在
+    from owner.approval import permanent_policy
+
+    monkeypatch.setattr(permanent_policy, "get_allow_permanent", lambda: True)
     with _Chat("tg:chat-a", choice) as chat:
         assert handlers._trust_gate_check("srv", "write") is None
         assert handlers._trust_gate_check("srv", "write") is None

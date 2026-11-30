@@ -190,8 +190,19 @@ class TestGatewayApprovalAllowPermanent:
         return captured[0]
 
     def test_dangerous_only_allows_permanent(self):
-        """A dangerous-pattern prompt offers permanent and session scope."""
+        """A dangerous-pattern prompt offers session scope; permanent stays off by default."""
+        # [owner] C01: Always 默认关闭（owner.approvals.allow_permanent 缺省 False）
         payload = self._capture_gateway_payload("rm -rf /important", "gw-allow-perm")
         assert payload["command"] == "rm -rf /important"
+        assert payload["allow_permanent"] is False
+        assert payload["allow_session"] is True
+
+    def test_dangerous_offers_permanent_when_policy_allows(self, monkeypatch):
+        """With owner.approvals.allow_permanent on, the payload carries permanent scope again."""
+        # [owner] C01: 策略显式开启时行为与上游一致
+        from owner.approval import permanent_policy
+
+        monkeypatch.setattr(permanent_policy, "get_allow_permanent", lambda: True)
+        payload = self._capture_gateway_payload("rm -rf /important", "gw-allow-perm-on")
         assert payload["allow_permanent"] is True
         assert payload["allow_session"] is True
