@@ -68,21 +68,17 @@ def build_resolved_card(
     display = (user_name or "").strip() or t(
         "platform.feishu.approval.operator_fallback"
     )
-    elements: list[dict] = [
-        {
-            "tag": "markdown",
-            "content": t(
-                "platform.feishu.approval.resolved_by_user",
-                icon=icon,
-                label=label,
-                user=display,
-            ),
-        }
-    ]
+    decided = t(
+        "platform.feishu.approval.resolved_by_user",
+        icon=icon,
+        label=label,
+        user=display,
+    )
     body = (body_text or "").strip()
-    if body:
-        elements.append({"tag": "hr"})
-        elements.append({"tag": "markdown", "content": body})
+    # [owner] 采用上游的"正文 + 结论同段"排法：点击后原命令/理由仍留在卡片首段，
+    # 而不是只剩一行结论。正文为空时退回只有结论（旧卡片/历史数据）。
+    first = f"{body}\n\n{decided}" if body else decided
+    elements: list[dict] = [{"tag": "markdown", "content": first}]
     return {
         "config": {"wide_screen_mode": True},
         "header": {
@@ -233,11 +229,14 @@ def handle_approval_card_action(
         )
         return adapter._card_response(build_failed_card(reason="submit_failed"))
 
+    # [owner] 卡片正文优先用 C13 冻结的 body_text；没有则退回上游 extra_state 的 body，
+    # 这样「已解决」卡片始终保留原始命令/理由，而不是只剩一行结论。
+    _body = str(state.get("body_text") or state.get("body") or "")
     return adapter._card_response(
         build_resolved_card(
             decision=choice,
             user_name=user_name,
-            body_text=str(state.get("body_text") or ""),
+            body_text=_body,
         )
     )
 

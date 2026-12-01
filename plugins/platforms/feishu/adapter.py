@@ -1457,7 +1457,7 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
     def _build_event_handler(self) -> Any:
         if EventDispatcherHandler is None:
             return None
-        return (
+        builder = (
             EventDispatcherHandler.builder(self._encrypt_key, self._verification_token)
             .register_p2_im_message_message_read_v1(self._on_message_read_event)
             .register_p2_im_message_receive_v1(self._on_message_event)
@@ -1466,8 +1466,14 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
             .register_p2_card_action_trigger(self._on_card_action_trigger)
             .register_p2_im_chat_member_bot_added_v1(self._on_bot_added_to_chat)
             .register_p2_im_chat_member_bot_deleted_v1(self._on_bot_removed_from_chat)
-            # [owner] C11-bot-menu: register bot menu event handler (see owner/feishu/bot_menu.py)
-            .register_p2_application_bot_menu_v6(self._on_bot_menu_event)
+        )
+        # [owner] C11-bot-menu: register bot menu event handler (see owner/feishu/bot_menu.py).
+        # 旧版 lark SDK 没有这个注册项，缺了就跳过而不是整条链 AttributeError。
+        _register_bot_menu = getattr(builder, "register_p2_application_bot_menu_v6", None)
+        if callable(_register_bot_menu):
+            builder = _register_bot_menu(self._on_bot_menu_event)
+        return (
+            builder
             .register_p2_im_chat_access_event_bot_p2p_chat_entered_v1(self._on_p2p_chat_entered)
             .register_p2_im_message_recalled_v1(self._on_message_recalled)
             .register_p2_customized_event("drive.notice.comment_add_v1", self._on_drive_comment_event)
@@ -2473,6 +2479,17 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
             response.card = card
         return response
 
+    # [owner] C04: 卡片操作人授权（上游无此方法，合并时被整块替换掉，从 v2 补回）
+    def _is_interactive_operator_authorized(self, open_id: str) -> bool:
+        """Return whether this card-action operator may answer gated prompts."""
+        normalized = str(open_id or "").strip()
+        if not normalized:
+            return False
+        allowed_ids = set(self._admins) | set(self._allowed_group_users)
+        if not allowed_ids:
+            return True
+        return "*" in allowed_ids or normalized in allowed_ids
+
     def _validate_card_action(
         self, *, event: Any, state: dict[str, str], label: str, ident: Any,
     ) -> Optional[tuple[str, str, str]]:
@@ -2594,70 +2611,8 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
         except Exception as exc:
             logger.error("Failed to resolve Feishu update prompt: %s", exc)
 
-    async def _handle_reaction_event(self, event_type: str, data: Any) -> None:
-        """Fetch the reacted-to message; if it was sent by this bot, emit a synthetic text event."""
-        if not self._client:
-            return
-        event = getattr(data, "event", None)
-        message_id = str(getattr(event, "message_id", "") or "")
-        if not message_id:
-            return
-        # Fetch the target message to verify it was sent by us and to obtain chat context.
-        try:
-            request = self._build_get_message_request(message_id)
-            response = await self._run_blocking(self._client.im.v1.message.get, request)
-            if not self._response_succeeded(response):
-                return
-            items = getattr(getattr(response, "data", None), "items", None) or []
-            msg = items[0] if items else None
-            if not msg:
-                return
-            # GET im/v1/messages reports sender.id=app_id for bot messages — peer bots share
-            # sender_type="app" with us but differ on app_id. Only route our own messages.
-            sender = getattr(msg, "sender", None)
-            if str(getattr(sender, "id", "") or "") != self._app_id:
-                return
-            chat_id = str(getattr(msg, "chat_id", "") or "")
-            chat_type_raw = str(getattr(msg, "chat_type", "p2p") or "p2p")
-            if not chat_id:
-                return
-        except Exception:
-            logger.debug("[Feishu] Failed to fetch message for reaction routing", exc_info=True)
-            return
-        user_id_obj = getattr(event, "user_id", None)
-        reaction_type_obj = getattr(event, "reaction_type", None)
-        emoji_type = str(getattr(reaction_type_obj, "emoji_type", "") or "UNKNOWN")
-        action = "added" if "created" in event_type else "removed"
-        synthetic_text = f"reaction:{action}:{emoji_type}"
-        logger.info("[Feishu] Routing reaction %s:%s on bot message %s as synthetic event", action, emoji_type, message_id)
-        # [owner] C05: reactions follow the same profile route as messages
-        try:
-            from owner.feishu.profile_routing import try_route_inbound_message as _try_msg_route
-        except Exception:
-            _try_msg_route = None
-        if _try_msg_route is not None:
-            _reactor_open_id = str(getattr(user_id_obj, "open_id", "") or "").strip()
-            _routed = await _try_msg_route(
-                self,
-                chat_id=chat_id,
-                open_id=_reactor_open_id,
-                chat_type=chat_type_raw,
-                text=synthetic_text,
-                message_id=message_id,
-                message_type="text",
-                user_id=str(getattr(user_id_obj, "user_id", "") or "").strip(),
-                union_id=str(getattr(user_id_obj, "union_id", "") or "").strip(),
-                is_bot=False,
-                thread_id=None,
-                reply_to_message_id=None,
-                reply_to_text=None,
-            )
-            if _routed:
-                return
-        await self._dispatch_synthetic_event(
-            text=synthetic_text, message_type=MessageType.TEXT, chat_id=chat_id, sender_id=user_id_obj,
-            event_chat_type=chat_type_raw, raw_message=data, message_id=message_id,
-        )
+    # [owner] reaction 处理统一走 adapter_synthetic_events 的 mixin（含准入闸门 + C05 路由钩子），
+    # 这里不再重复实现，避免 class-body 覆盖 mixin 导致上游新行为失效。
 
     def _is_card_action_duplicate(self, token: str) -> bool:
         """Return True if this card action token was already processed within the dedup window."""
@@ -3894,8 +3849,10 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
                         )
             # Mirror hot TTL map onto the legacy dict attr for older readers/tests.
             self._sender_name_cache = store.name_ttl_cache
-            if self._client is not None:
-                store.bind_client(self._client)
+            # [owner] C04: 测试/骨架 adapter 可能没有 __init__ 设过 _client，取默认 None
+            _client = getattr(self, "_client", None)
+            if _client is not None:
+                store.bind_client(_client)
         return store
 
     def _get_cached_sender_name(self, sender_id: Optional[str]) -> Optional[str]:

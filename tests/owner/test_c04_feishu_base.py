@@ -47,7 +47,8 @@ def test_build_resolved_card_keeps_pending_body_and_ai_appendix():
     assert "rm -rf /tmp/x" in joined
     assert "命令说明" in joined
     assert "删除临时目录" in joined
-    assert any(el.get("tag") == "hr" for el in card["elements"])
+    # [owner] 合并上游排法后正文与结论同段，正文在前、结论在后
+    assert joined.index("rm -rf /tmp/x") < joined.index("杨天宝")
 
 
 def test_handle_resolved_passes_body_text_from_state():

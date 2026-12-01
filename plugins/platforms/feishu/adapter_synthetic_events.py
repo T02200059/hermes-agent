@@ -73,6 +73,30 @@ class FeishuSyntheticEventsMixin:
             )
             return
         logger.info("[Feishu] Routing reaction %s:%s on bot message %s as synthetic event", action, emoji_type, message_id)
+        # [owner] C05: reactions follow the same profile route as messages
+        try:
+            from owner.feishu.profile_routing import try_route_inbound_message as _try_msg_route
+        except Exception:
+            _try_msg_route = None
+        if _try_msg_route is not None:
+            _reactor_open_id = str(getattr(user_id_obj, "open_id", "") or "").strip()
+            _routed = await _try_msg_route(
+                self,
+                chat_id=chat_id,
+                open_id=_reactor_open_id,
+                chat_type=chat_type_raw,
+                text=synthetic_text,
+                message_id=message_id,
+                message_type="text",
+                user_id=str(getattr(user_id_obj, "user_id", "") or "").strip(),
+                union_id=str(getattr(user_id_obj, "union_id", "") or "").strip(),
+                is_bot=False,
+                thread_id=None,
+                reply_to_message_id=None,
+                reply_to_text=None,
+            )
+            if _routed:
+                return
         await self._dispatch_synthetic_event(
             text=synthetic_text, message_type=MessageType.TEXT, chat_id=chat_id, sender_id=user_id_obj,
             event_chat_type=chat_type_raw, raw_message=data, message_id=message_id,
