@@ -378,10 +378,9 @@ class TestCardActionCallbackResponse:
         with patch("asyncio.run_coroutine_threadsafe") as mock_submit:
             response = adapter._on_card_action_trigger(data)
 
-        # [owner] C04: unauthorized clicks get a frozen error card (not card=None)
+        # [owner] C04 → 上游契约：拒绝不改卡片（toast 由 SDK 层呈现），状态保留待重试
         assert response is not None
-        assert response.card is not None
-        assert response.card.data is not None
+        assert response.card is None
         mock_submit.assert_not_called()
         assert 5 in adapter._approval_state
 
@@ -405,10 +404,9 @@ class TestCardActionCallbackResponse:
         with patch("asyncio.run_coroutine_threadsafe") as mock_submit:
             response = adapter._on_card_action_trigger(data)
 
-        # [owner] C04: unauthorized → frozen fail card (not card=None)
+        # [owner] C04 → 上游契约：拒绝不改卡片
         assert response is not None
-        assert response.card is not None
-        assert response.card.data is not None
+        assert response.card is None
         mock_submit.assert_not_called()
 
 
@@ -563,10 +561,9 @@ class TestCardActionCallbackResponse:
         with patch("asyncio.run_coroutine_threadsafe") as mock_submit:
             response = adapter._on_card_action_trigger(data)
 
-        # [owner] C04: empty open_id → frozen fail card
+        # [owner] C04 → 上游契约：空身份拒绝不改卡片
         assert response is not None
-        assert response.card is not None
-        assert response.card.data is not None
+        assert response.card is None
         mock_submit.assert_not_called()
         assert 24 in adapter._approval_state
 
@@ -617,10 +614,9 @@ class TestCardActionCallbackResponse:
         with patch("asyncio.run_coroutine_threadsafe") as mock_submit:
             response = adapter._on_card_action_trigger(data)
 
-        # [owner] C04: chat mismatch → frozen fail card
+        # [owner] C04 → 上游契约：跨会话点击拒绝，不改卡片
         assert response is not None
-        assert response.card is not None
-        assert response.card.data is not None
+        assert response.card is None
         mock_submit.assert_not_called()
         assert 26 in adapter._approval_state
 

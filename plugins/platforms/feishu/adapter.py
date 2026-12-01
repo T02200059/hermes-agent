@@ -84,7 +84,7 @@ _lark_import_lock = threading.Lock()
 FEISHU_WEBSOCKET_AVAILABLE = websockets is not None
 FEISHU_WEBHOOK_AVAILABLE = aiohttp is not None
 
-from gateway.approval_actor import refusal_text, update_prompt_refusal
+from gateway.approval_actor import approval_refusal, refusal_text, update_prompt_refusal
 from gateway.config import Platform, PlatformConfig
 from agent.i18n import t
 from gateway.platforms.base import (
@@ -2520,11 +2520,40 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
 
     def _handle_approval_card_action(self, *, event: Any, action_value: dict[str, Any], loop: Any) -> Any:
         """Schedule approval resolution and build the synchronous callback response."""
-        # [owner] C04: frozen fail/resolved CallBack cards — owner/feishu/approval.py
-        from owner.feishu.approval import handle_approval_card_action
-        return handle_approval_card_action(
-            adapter=self, event=event, action_value=action_value, loop=loop,
-        )
+        # [owner] C04: 采用上游实现（含 validate_card_action 授权链 + approval_refusal 网关校验 +
+        # resolved/failed 卡片），仅在其上注入"操作人显示中文名"这一个钩子。
+        approval_id = action_value.get("approval_id")
+        if approval_id is None:
+            logger.debug("[Feishu] Card action missing approval_id, ignoring")
+            return self._card_response()
+        state = self._approval_state.get(approval_id)
+        if not state:
+            logger.debug("[Feishu] Approval %s already resolved or unknown", approval_id)
+            # [owner] 上游契约是"不改卡片"，但静默点击体验差 → 用 toast 只提示点击者
+            return self._card_toast(t("platform.feishu.approval.fail_already_handled_title"))
+        choice = _APPROVAL_CHOICE_MAP.get(action_value.get("hermes_action"), "deny")
+        checked = validate_card_action(self, event=event, state=state, label="approval", ident=approval_id)
+        if checked is None:
+            return self._card_toast(t("platform.feishu.approval.fail_unauthorized_title"))
+        open_id, chat_id, user_name, user_id, union_id = checked
+        # [owner] C04: 卡片上显示中文名（缓存未命中时回落上游的 user_name）
+        try:
+            from owner.feishu.sender_name_helpers import operator_display_name
+            user_name = operator_display_name(self, open_id) or user_name
+        except Exception:
+            pass
+        # SessionSource.user_id is the tenant user_id when the app can see it, else the open_id.
+        if requester := approval_refusal(state["session_key"], user_id or open_id, extra=self.config.extra,
+                                         request_id=state.get("request_id"), choice=choice):
+            return self._card_toast(refusal_text(requester))  # only the clicker sees it; card unchanged
+        if not self._submit_on_loop(loop, self._resolve_approval(
+                approval_id=approval_id, choice=choice, user_name=user_name, open_id=open_id, chat_id=chat_id,
+                user_id=user_id, union_id=union_id)):
+            return self._card_response()
+        # [owner] C13: 已解决卡片保留原始请求（正文），见 owner/feishu/approval.build_resolved_card
+        return self._card_response(self._build_resolved_approval_card(
+            choice=choice, user_name=user_name, body=state.get("body"), body_text=state.get("body_text") or "",
+        ))
     def _card_toast(self, text: str) -> Any:
         """Card-callback response that leaves the card as is and shows *text* to the clicker only."""
         if (response := self._card_response()) is not None and (toast := CallBackToast) is not None:  # health: allow F821 -- bound with the other SDK names by _load_lark_oapi
@@ -2661,40 +2690,10 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
 
     # ── [owner] C11-clarify ───────────────────────────────────────────────
 
-    async def send_clarify(
-        self,
-        chat_id: str,
-        question: str,
-        choices: Optional[list],
-        clarify_id: str,
-        session_key: str,
-        metadata: Optional[dict[str, Any]] = None,
-    ) -> SendResult:
-        """Send a clarify prompt as a Feishu interactive card (C11-clarify)."""
-        from owner.feishu.clarify_card import send_clarify as _owner_send_clarify
-        return await _owner_send_clarify(
-            adapter=self,
-            chat_id=chat_id,
-            question=question,
-            choices=choices,
-            clarify_id=clarify_id,
-            session_key=session_key,
-            metadata=metadata,
-        )
-
-    async def retire_clarify_card(self, clarify_id: str, notice: str) -> None:
-        """Grey-out a still-live clarify card (gateway timeout / cancel / prose)."""
-        from owner.feishu.clarify_card import retire_clarify_card as _owner_retire
-        await _owner_retire(adapter=self, clarify_id=clarify_id, notice=notice)
-
-    def _handle_clarify_card_action(
-        self, *, event: Any, action_value: dict[str, Any], loop: Any,
-    ) -> Any:
-        """Clarify button / form submit — thin glue to owner.feishu.clarify_card."""
-        from owner.feishu.clarify_card import handle_clarify_card_action
-        return handle_clarify_card_action(
-            adapter=self, event=event, action_value=action_value, loop=loop,
-        )
+    # [owner] C11: 澄清卡三个入口（send_clarify / retire_clarify_card / _handle_clarify_card_action）
+    # 统一由 adapter_choice_cards.FeishuChoiceCardsMixin 实现（上游 11-04 引入、11-12 拆分）。
+    # 此处原先整段覆盖 mixin，遮住了上游的 validate_card_action 授权链与 settled-card 行为；
+    # owner/feishu/clarify_card.py 保留纯构造器与 REST patch 工具，不再接管入口流程。
 
     # ── [owner] C26-feishu-picker ─────────────────────────────────────────
 
