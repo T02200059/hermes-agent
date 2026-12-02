@@ -155,12 +155,11 @@ ffc196ff8b（transcript 同步补丁）。
 助手自身工具调用出现同款退化症状（幻影注释、字符串损坏），实测「本体」
 （连脏 run=5）与「引用」（散点 run=1）可分。history 隔离的必要性有一手实证。
 
-## 7. 后续（P2，未实现）
+## 7. 后续
 
-- **stop 下一轮**：检测到复读后 `agent.interrupt()`，阻断上下文回灌强化（事故放大器
-  是轮间 in 124K→271K）。需 2 处核心小改：turn_finalizer 钩子 context 传 agent、
-  识别插件返回的 stop 标志。实现前必须确认 `_interrupt_requested` 的跨轮 reset 语义，
-  否则会误伤下一轮正常对话。
-- **自动重试**：退化时换 temperature / 换模型重生成一次。
-- **流式掐断**：chunk 级检测，生成中取消（收益已被 max_tokens 削弱，优先级最低）。
-- **阈值调优**：上线后按真实误报/漏报调整 `_TOP_REPEAT_MIN_RATIO` 等。
+| 项 | 状态 |
+|---|---|
+| **stop 下一轮** | **已由 stream_guard 实现**（生成中经 `request_stop` 中止本轮并置 latch），不再属本模块待办；设计见 `design/stream-guard/degenerate-stream-guard.md` |
+| **自动重试** | **未实现**：退化时换 temperature / 换模型重生成一次，需新增「重新发起生成」的控制通道 |
+| **流式掐断** | **已实现**，即 stream_guard 的 chunk 级滑窗判定与中止 |
+| **阈值调优** | 持续项：按真实误报 / 漏报调整 `_TOP_REPEAT_MIN_RATIO` 等 |

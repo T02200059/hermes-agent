@@ -16,7 +16,7 @@
 - `owner.stream_guard.*`：完整版默认 `action: interrupt`；可改 `warn_only`。
 - `owner.output_guard.enabled`：秒关终局折叠。
 
-纯思考空转：需同时打开官方 `plugins.stream_reasoning_deltas`，stream_guard 才会收到 `kind=reasoning` 的 delta；output_guard 另收 `reasoning_text` 入参（正文健康时只追加告警、不替换正文）。
+纯思考空转：需同时打开官方 `plugins.stream_reasoning_deltas`（当前已开，见 `config.yaml`），stream_guard 才会收到 `kind=reasoning` 的 delta；output_guard 另收 `reasoning_text` 入参（正文健康时只追加告警、不替换正文）。
 
 ## 官方薄胶水
 
@@ -32,7 +32,7 @@ S3 直接复用 `agent.repetition_guard.is_repetition_dominated`，不另写复�
 - 复用官方 repetition_guard（S3），避免双轨。
 - interrupt 路径与正常路径共用 `apply_llm_output_transform`，并缓存折叠结果（`_llm_output_transform_text`），幂等调用不再把 caller 的 stale 原文交回去。
 - stream stop latch 在 content/reasoning 双通道生效，减少中止后的无谓 delta 评估。
-- 配置进 `overlay.yaml`；代码 DEFAULTS 仍为 `warn_only`（fail-open），生产行为由 yaml `interrupt` 决定。
+- 配置面：代码 DEFAULTS 为 `action: interrupt`，生产即开闸；`overlay.yaml` 只保留与 DEFAULTS 不同的覆盖项，当前 `stream_guard` 无覆盖。
 - 自检与测样改用合成样本，不入库真实用户事故正文。
 
 ## 自检 / 测试

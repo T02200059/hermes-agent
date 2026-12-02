@@ -1,11 +1,11 @@
 # 生成中退化闸门设计（§14.2：P0 三处收口 + P1 闸门已落地）
 
 > 目标：让「thinking 与输出两个阶段的死循环」在**生成进行中**被检测、被终止，并**主动告知用户**
-> 状态：**P0 + P1 已实现**（2026-09-17）。P2（切 `action: interrupt`）待 `warn_only` 一周灰度数据；
+> 状态：**P0 + P1 已实现**（2026-09-17）；**P2 已开闸** —— 代码 `DEFAULTS["action"] = "interrupt"`，
+>       `overlay.yaml` 无覆盖项，`plugins.stream_reasoning_deltas: true` 已开；
 >       P3（平台侧交互卡片）未开始。
-> 实现落点：`owner/owner-extensions/stream_guard/`（新插件）、
->           `owner/owner-extensions/output_guard/`（C3）、
->           `agent/turn_finalizer.py`（C1/C2）、`run_agent.py`（route B 薄 seam）
+> 实现落点：`owner/stream_guard/`（插件）、`owner/output_guard/`（C3）、
+>           `agent/turn_finalizer.py`（C1/C2）、`agent/stream_delivery.py`（route B 薄 seam）
 > 相关：`owner/docs/design/output-guard/output-guard.md`、`owner/docs/owner改动清单.md` §14
 > 事故取证：`state.db` msg 108360（2026-09-17 16:25:14，session `20260917_122148_57701e`）
 > 事故样本：`owner/owner-extensions/stream_guard/samples/incident_9_17_thinking_loop.txt`
@@ -293,12 +293,12 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
 | 阶段 | 内容 | 规模 | 状态 |
 |------|------|------|------|
 | **P0** | v2 的三处收口（§5 C1/C2/C3） | 3 处、约 30 行 | **已完成** |
-| **P1** | 路线 B 的 `request_stop` seam + `stream_guard` 插件 | 约 380 行（含自检） | **已完成**，`action: warn_only` 灰度中 |
-| **P2** | `action: interrupt` 开闸（+ 视需要开 `stream_reasoning_deltas`） | 配置 | 待 P1 灰度数据 |
+| **P1** | 路线 B 的 `request_stop` seam + `stream_guard` 插件 | 约 380 行（含自检） | **已完成** |
+| **P2** | `action: interrupt` 开闸 + 开 `stream_reasoning_deltas` | 配置 | **已开闸**：代码 `DEFAULTS["action"] = "interrupt"`，`overlay.yaml` 无覆盖；思考通道已开 |
 | **P3** | 平台侧交互（飞书卡片"重试/换模型"按钮） | 中 | 未开始 |
 
-灰度判读方式：`agent.log` 里 `stream_guard trip ...` 行已带完整 `signals` dict，
-一周后按 `action=warn_only` 的命中数与内容抽样核算误伤率，再决定是否开 `interrupt`。
+命中判读方式：`agent.log` 里 `stream_guard trip ...` 行带完整 `signals` dict，按命中数与内容抽样核算误伤率。
+`action: interrupt` 生效后该行仍是唯一旁路观测通道（告警与中止共用同一条日志）。
 
 ---
 
@@ -356,12 +356,14 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
 - `tests/agent/test_turn_finalizer_transform_transcript_sync.py` —— 4 项全通过（含新增 2 项）
 - `owner/owner-extensions/stream_guard/selfcheck.py` + `output_guard/selfcheck.py` —— 均通过
 
-**在线（待做）**
+**在线**
 
-- `action: warn_only` 一周：记录 `stream_guard trip` 行的 `signals` 分布与误伤数
+- `action: warn_only` 灰度期（2026-09-18 起）命中 **1** 次：2026-09-18 14:17:43，
+  session `20260918_140934_2aca9347`，text 通道 1,205 字符，S1=22.4/KB、S2=×14.9、votes=2，
+  `action=warn_only` 未中止。命中信号形态与事故同类；该条误伤与否未做逐条人工核验
 - 验收标准：真阳性 ≥ 1（复现今日形态）；误伤率 0；每次事故恰好 1 条用户通知；
   `request_stop` 后下一轮正常对话不受影响（latch 按 turn 重挂，已由单测覆盖）
-- P2 开 `interrupt` 前，必须先确认灰度期**零误伤**；「用户 Ctrl-C 与闸门中断的区分」
+- 当前 `action: interrupt` 已生效（代码 DEFAULTS，overlay 无覆盖）。「用户 Ctrl-C 与闸门中断的区分」
   由 `_stream_stop_reason` + `_stream_stop_latched_turn` 两个字段保证，
   但 `_turn_exit_reason` 目前对两者**同样**记为 `interrupted_during_api_call`
   （列 §7）

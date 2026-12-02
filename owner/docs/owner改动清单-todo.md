@@ -599,7 +599,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - helper：`owner/output_guard/`（`transform_llm_output`）+ `owner/stream_guard/`（`on_stream_delta`；S1/S2/S3，S3=`is_repetition_dominated`）
   - 注册：`owner/owner-extensions` `register()` + `plugin.yaml` hooks
   - 配置：`owner/config/overlay.yaml` → `stream_guard.*`（默认 `action: interrupt`）+ `output_guard.enabled`
-  - **暂缓**：代码 `DEFAULTS["action"]` 仍 `warn_only`（overlay 缺段时的 fail-open 灰度默认）；现网靠 overlay `interrupt`。是否把 DEFAULTS 改成 interrupt 另议
+  - **已定**：代码 `DEFAULTS["action"] = "interrupt"`（与 overlay 完整版对齐，缺 overlay 不再 fail-open）；`warn_only` 仍可显式配置。测：`test_stream_guard_defaults_action_interrupt`
   - **owner 标记拼写归一（H03 #2）**：`owner/output_guard/__init__.py` 注释已归一为 `# [owner] P2-3: …`（唯一拼写）
   - 胶水：`agent/stream_delivery.py`（`request_stop` + latch）；`turn_finalizer.apply_llm_output_transform`（C1 interrupted + reasoning）；`turn_final_response`（C1）；`turn_api_call.handle_api_interrupt`（C2 early-persist 前 transform）
   - 落地说明：`owner/docs/c14-output-stream-guard.md`
