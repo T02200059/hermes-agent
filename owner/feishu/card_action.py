@@ -149,6 +149,17 @@ def dispatch_card_action(
             adapter=adapter, event=event, action_value=action_value, loop=loop,
         )
 
+    # [owner] C14/P3: degenerate guard card (retry / switch model / dismiss)
+    if hermes_action in ("degenerate_retry", "degenerate_switch_model", "degenerate_dismiss"):
+        from owner.feishu.degenerate_card import dispatch_degenerate_card_action
+
+        return dispatch_degenerate_card_action(
+            adapter=adapter,
+            event=event,
+            action_value=action_value,
+            loop=loop,
+        )
+
     if hermes_action:
         return adapter._handle_approval_card_action(
             event=event, action_value=action_value, loop=loop

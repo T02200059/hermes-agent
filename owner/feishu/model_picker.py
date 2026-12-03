@@ -83,7 +83,8 @@ def build_model_card(
     }
 
 
-def build_done_card(provider: str, model: str, user_name: str) -> dict[str, Any]:
+def build_done_card(provider: str, model: str, user_name: str, *,
+                    retry_after: bool = False) -> dict[str, Any]:
     """Confirmation card shown after a model is selected."""
     return {
         "schema": "2.0",
@@ -99,7 +100,13 @@ def build_done_card(provider: str, model: str, user_name: str) -> dict[str, Any]
                     "content": (
                         f"Provider: **{provider}**\n"
                         f"模型: **{model}**\n\n"
-                        f"由 {user_name or '用户'} 发起全局切换。"
+                        + (
+                            # [owner] C14/P3: degenerate-origin pick — session
+                            # scoped, and the interrupted turn re-runs next.
+                            f"由 {user_name or '用户'} 切换（仅当前会话），正在自动重试上一条提问…"
+                            if retry_after else
+                            f"由 {user_name or '用户'} 发起全局切换。"
+                        )
                     ),
                 },
             ],
@@ -207,20 +214,28 @@ def handle_picker_action(
             operator = getattr(event, "operator", None)
             open_id = str(getattr(operator, "open_id", "") or "")
             user_name = operator_display_name(adapter, open_id)
-            command = f"/model {model} --provider {provider} --global"
+            # [owner] C14/P3: degenerate-card origin — session-scoped switch (one
+            # bad reply must not rewrite the global model) + auto /retry after it.
+            retry_after = bool(state.get("retry_after"))
+            command = (
+                f"/model {model} --provider {provider}"
+                + ("" if retry_after else " --global")
+            )
 
             # Route the synthetic command through the adapter.
-            _route_picker_command(adapter, command, open_id, state)
+            commands = [command, "/retry"] if retry_after else [command]
+            _route_picker_command(adapter, commands, open_id, state)
             logger.info(
-                "[Feishu card] model_picker step=confirm picker_id=%s command=%s user=%s",
+                "[Feishu card] model_picker step=confirm picker_id=%s command=%s user=%s retry_after=%s",
                 picker_id,
                 command,
                 user_name,
+                retry_after,
             )
 
             return _card_response(
                 P2CardActionTriggerResponse, CallBackCard,
-                build_done_card(provider, model, user_name),
+                build_done_card(provider, model, user_name, retry_after=retry_after),
             )
 
         return _toast_response(P2CardActionTriggerResponse, CallBackToast,
@@ -233,14 +248,17 @@ def handle_picker_action(
 
 
 def _route_picker_command(
-    adapter: Any, command: str, open_id: str, state: dict
+    adapter: Any, command: str | list[str], open_id: str, state: dict
 ) -> None:
-    """Route a model picker confirm as a synthetic /model command.
+    """Route model picker confirm(s) as synthetic command event(s).
 
-    Submits the command through the adapter's event loop as a
-    ``MessageType.COMMAND`` event so it follows the same processing
+    Submits the command(s) through the adapter's event loop as
+    ``MessageType.COMMAND`` events so they follow the same processing
     path as a manually typed ``/model ...`` command (including
-    --global persistence).
+    --global persistence). ``command`` may be a list — the events run
+    sequentially **inside one coroutine** (C14/P3: ``/model`` must land
+    before the auto ``/retry`` re-runs the turn on the new model; two
+    separately submitted coroutines could interleave at their awaits).
     """
     import uuid as _uuid
     from datetime import datetime
@@ -256,46 +274,49 @@ def _route_picker_command(
     if loop is None:
         return
 
+    commands = [command] if isinstance(command, str) else list(command or [])
+
     async def _dispatch():
         try:
             from gateway.platforms.base import MessageEvent, MessageType
 
-            synthetic_event = MessageEvent(
-                text=command,
-                message_type=MessageType.COMMAND,
-                source=source,
-                raw_message=None,
-                message_id="",  # no reply_to - synthetic, not a real Feishu message
-                timestamp=datetime.now(),
-            )
-
-            # Call the gateway message handler directly (not
-            # _handle_message_with_guards) so the /model command is
-            # processed synchronously and its response is sent to the
-            # user.  Going through _handle_message_with_guards ->
-            # handle_message -> _start_session_processing spawns a
-            # fire-and-forget background task that is silently dropped
-            # when the session is idle (no active agent turn to attach
-            # to), causing the model switch to never execute while the
-            # done-card already told the user it succeeded.
             handler = getattr(adapter, "_message_handler", None)
-            if handler is not None:
-                response = await handler(synthetic_event)
-                # Send the response just like handle_message would for
-                # a bypass command (inline dispatch path).
-                if response:
-                    _text = response.strip() if isinstance(response, str) else str(response)
-                    if _text:
-                        # v2 public send (auto-card + retry); old tree used _send_with_retry
-                        await adapter.send(
-                            chat_id=chat_id,
-                            content=_text,
-                        )
-            logger.info(
-                "[Feishu card] model_picker command routed OK command=%s chat_id=%s",
-                command,
-                chat_id,
-            )
+            for cmd in commands:
+                synthetic_event = MessageEvent(
+                    text=cmd,
+                    message_type=MessageType.COMMAND,
+                    source=source,
+                    raw_message=None,
+                    message_id="",  # no reply_to - synthetic, not a real Feishu message
+                    timestamp=datetime.now(),
+                )
+
+                # Call the gateway message handler directly (not
+                # _handle_message_with_guards) so the command is
+                # processed synchronously and its response is sent to the
+                # user.  Going through _handle_message_with_guards ->
+                # handle_message -> _start_session_processing spawns a
+                # fire-and-forget background task that is silently dropped
+                # when the session is idle (no active agent turn to attach
+                # to), causing the model switch to never execute while the
+                # done-card already told the user it succeeded.
+                if handler is not None:
+                    response = await handler(synthetic_event)
+                    # Send the response just like handle_message would for
+                    # a bypass command (inline dispatch path).
+                    if response:
+                        _text = response.strip() if isinstance(response, str) else str(response)
+                        if _text:
+                            # v2 public send (auto-card + retry); old tree used _send_with_retry
+                            await adapter.send(
+                                chat_id=chat_id,
+                                content=_text,
+                            )
+                logger.info(
+                    "[Feishu card] model_picker command routed OK command=%s chat_id=%s",
+                    cmd,
+                    chat_id,
+                )
         except Exception as exc:
             logger.warning("[Feishu] model picker route failed: %s", exc, exc_info=True)
 
@@ -358,17 +379,26 @@ async def send_model_picker_card(
     providers: list,
     source: Any,
     metadata: Optional[dict[str, Any]] = None,
+    retry_after: bool = False,
 ) -> None:
     """Send an interactive model picker card: record state, send, trace.
 
     The picker state must land in ``adapter._model_picker_state`` *before* the
     card goes out so a click that races the send still finds its provider list
     (``handle_picker_action`` reads it back by ``picker_id``).
+
+    ``retry_after`` (C14/P3 degenerate card): the confirm click switches the
+    model session-scoped (no ``--global``) and then auto-routes ``/retry`` —
+    the degenerate turn re-runs on the new model without a second tap.
     """
     import uuid
 
     picker_id = str(uuid.uuid4())
-    adapter._model_picker_state[picker_id] = {"providers": providers, "source": source}
+    adapter._model_picker_state[picker_id] = {
+        "providers": providers,
+        "source": source,
+        "retry_after": bool(retry_after),
+    }
     result = await adapter.send_card(
         chat_id=chat_id,
         card=build_provider_card(picker_id, providers),

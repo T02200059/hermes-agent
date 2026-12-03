@@ -132,6 +132,23 @@ _MAX_WINDOWS = 64
 _CFG_TTL_SECONDS = 5.0
 
 
+class DegenerateNotice(str):
+    """[owner] P3: 带载荷的守卫告警文本。
+
+    本体是普通 str：CLI / 非飞书平台照常走纯文本告警；网关
+    ``_status_callback_sync`` 的 owner 分支用 ``isinstance`` 识别后升级为
+    飞书交互卡（重试 / 换模型）。payload 只服务展示与按钮回传，
+    不参与任何判定 —— 判定信号仍以日志与 ``snapshot()`` 为准。
+    """
+
+    __slots__ = ("payload",)
+
+    def __new__(cls, text: str, payload: dict | None = None):
+        obj = super().__new__(cls, text)
+        obj.payload = dict(payload or {})
+        return obj
+
+
 @dataclass
 class _Window:
     """单个 (session, turn, channel, iteration) 的流式滑窗。"""
@@ -308,7 +325,8 @@ def _notify(agent, message: str) -> None:
 
 
 def _build_message(sig: dict, cfg: dict, *, kind: str, model: str, interrupted: bool,
-                   stopped: bool, action: str) -> str:
+                   stopped: bool, action: str,
+                   session_id: str = "", turn_id: str = "") -> DegenerateNotice:
     verdict = "已中止本轮生成。" if (action == "interrupt" and stopped) else (
         "灰度观察模式，本轮未中止。" if action != "interrupt"
         else "中止请求未被采纳（轮次可能已结束，或已有其它中断）。"
@@ -321,7 +339,7 @@ def _build_message(sig: dict, cfg: dict, *, kind: str, model: str, interrupted: 
         trigger = "零进展硬护栏命中（S3 复读检测，不经投票阈值）"
     else:
         trigger = f"命中 {sig['votes']} 项信号（阈值 {cfg.get('vote_threshold', 2)}）"
-    return (
+    text = (
         f"💡 [stream-guard] 检测到生成退化（思考/输出阶段边界循环），{verdict}\n"
         f"   判定：阶段终止语 {sig['s1_marker_rate']:.1f}/KB、"
         f"风格签名 ×{sig['s2_signature_multiple']:.1f}"
@@ -331,6 +349,26 @@ def _build_message(sig: dict, cfg: dict, *, kind: str, model: str, interrupted: 
         f"   窗口 {sig['window_chars']} 字符；通道 {kind}；模型 {model or '-'}"
         + ("；本轮生成已被中断。" if interrupted else "")
     )
+    # [owner] P3: payload for the Feishu interactive-card upgrade (see
+    # owner/feishu/degenerate_card.py). Display-only; never re-enters judging.
+    payload = {
+        "session_id": session_id,
+        "turn_id": turn_id,
+        "kind": kind,
+        "model": model,
+        "action": action,
+        "interrupted": interrupted,
+        "stopped": stopped,
+        "streaming_chars": int(sig.get("window_chars") or 0),
+        "signals": {
+            "s1_marker_rate": sig.get("s1_marker_rate"),
+            "s2_signature_multiple": sig.get("s2_signature_multiple"),
+            "s3_no_progress": sig.get("s3_no_progress"),
+            "votes": sig.get("votes"),
+            "s3_solo_trip": bool(sig.get("s3_solo_trip")),
+        },
+    }
+    return DegenerateNotice(text, payload)
 
 
 def _act(*, cfg: dict, sig: dict, session_id: str, turn_id: str, kind: str,
@@ -375,6 +413,7 @@ def _act(*, cfg: dict, sig: dict, session_id: str, turn_id: str, kind: str,
             _build_message(
                 sig, cfg, kind=kind, model=model,
                 interrupted=interrupt, stopped=stopped, action=action,
+                session_id=session_id, turn_id=turn_id,
             ),
         )
 

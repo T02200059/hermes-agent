@@ -1238,6 +1238,15 @@ class GatewayTurnProgressMixin:
         if not automatic_notices_allowed(ctx.source):
             logger.debug("status_callback suppressed for bot-authored message: %s", event_type)
             return
+        # [owner] C14/P3: degenerate guard notice → Feishu interactive card (thin
+        # glue; builders/dispatch live in owner/feishu/degenerate_card.py, fail-open).
+        try:
+            from owner.feishu.degenerate_card import try_degenerate_card_bridge
+        except Exception:
+            try_degenerate_card_bridge = None
+        if try_degenerate_card_bridge is not None and try_degenerate_card_bridge(
+                self, ctx, event_type, message):
+            return
         prepared = _prepare_gateway_status_message(ctx.source.platform, event_type, message, status_chat_type(ctx.source))
         if prepared is None:
             logger.debug(

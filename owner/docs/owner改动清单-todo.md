@@ -605,6 +605,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - 落地说明：`owner/docs/c14-output-stream-guard.md`
   - 测：`tests/owner/test_c14_guards.py`；自检 `python -m owner.{output,stream}_guard.selfcheck`
   - 依赖：无硬依赖未做定制；C13 只读 stream_guard.snapshot（方向 C13→C14）
+  - **P3 飞书交互卡（2026-12-03 落地）**：`stream_guard` 命中 → `DegenerateNotice(str)` 载荷告警 → `run_turn_progress._status_callback_sync` owner 薄胶水分支（三道门后、fail-open）→ `owner/feishu/degenerate_card.py` 交互卡（重试/换模型/知道了）。重试=合成 `/retry`（复用 session 级 rewind+admission）；换模型=发 `model_picker`（`retry_after=True`：会话级切换+单协程顺序 `/model`→`/retry`）；投递走 daemon 线程 `asyncio.run` + REST，失败回落纯文本告警；卡片不受 `suppress_warning_notifications` 约束（拍板），递归防护靠 `automatic_notices_allowed`；IDOR：clicker==卡片归属者。测：`tests/owner/test_c14_degenerate_card.py`（20 例）；设计稿 §4.7 P3。**需软重启 gateway 后生效**
 - [x] **C15** · 源 §7.2–7.3 · Memory synthetic guard + OpenViking sync recall（**无召回卡**） · **优先级：P1** · **本机落地**
   - **用户拍板**：Viking **不做召回卡**（飞书交互卡 / QQ 文本卡均不迁）；清单原「sync recall/card」收窄为 sync recall + advisory + dedup。
   - **§7.2 Memory 合成护栏**：

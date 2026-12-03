@@ -295,10 +295,32 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
 | **P0** | v2 的三处收口（§5 C1/C2/C3） | 3 处、约 30 行 | **已完成** |
 | **P1** | 路线 B 的 `request_stop` seam + `stream_guard` 插件 | 约 380 行（含自检） | **已完成** |
 | **P2** | `action: interrupt` 开闸 + 开 `stream_reasoning_deltas` | 配置 | **已开闸**：代码 `DEFAULTS["action"] = "interrupt"`，`overlay.yaml` 无覆盖；思考通道已开 |
-| **P3** | 平台侧交互（飞书卡片"重试/换模型"按钮） | 中 | 未开始 |
+| **P3** | 平台侧交互（飞书卡片"重试/换模型"按钮） | 中 | **已完成（2026-12-03）**：`owner/feishu/degenerate_card.py` + `card_action.py` 分派 + `run_turn_progress.py` 薄胶水 + `model_picker` `retry_after` 链；测试 `tests/owner/test_c14_degenerate_card.py`（20 例） |
 
 命中判读方式：`agent.log` 里 `stream_guard trip ...` 行带完整 `signals` dict，按命中数与内容抽样核算误伤率。
 `action: interrupt` 生效后该行仍是唯一旁路观测通道（告警与中止共用同一条日志）。
+
+#### P3 实现要点（2026-12-03，用户三决策已拍板）
+
+- **告警带载荷**：`_build_message` 返回 `DegenerateNotice(str)` 子类（`.payload` 带
+  session/turn/kind/model/signals/action）。本体仍是普通 str——CLI 与非飞书平台
+  照常纯文本告警，零行为变化。
+- **拦截点**：`gateway/run_turn_progress.py::_status_callback_sync` 在
+  mute / `_status_live` / `automatic_notices_allowed` 三道门之后加 owner 薄胶水
+  分支（fail-open：owner 缺失或异常 → 官方纯文本路径照常）。
+- **投递**：卡片经 `send_card_via_rest` 在独立 daemon 线程 `asyncio.run` 发送
+  （REST 为同步 requests，不上事件循环）；失败回落纯文本告警
+  （`runner._schedule` 线程安全跳回网关循环），与 v2→v1→纯文本降级链一致。
+- **重试语义（拍板）**：合成 `/retry` 命令事件（`_handle_message_with_guards`），
+  复用 session 级 rewind+admission 原子机制——重发上一条提问、删掉退化回复、
+  防陈旧重写；不存用户原文（/retry 自读 transcript）。
+- **换模型（拍板：进一期）**：卡片「换模型」→ 拉 `/providers` 清单发
+  `model_picker`（`retry_after=True`）；confirm 后**会话级**切换（不带
+  `--global`）+ 单协程内顺序路由 `/model` 与 `/retry`（防两个提交协程交错）。
+- **suppress_warning_notifications（拍板）**：**不约束**本卡（卡片是操作入口
+  而非纯告警）；递归防护由 `automatic_notices_allowed`（bot-authored 检查）承担。
+- **IDOR 防护**：clicker == 卡片归属者（与 resume 卡同型）；点击即冻结卡，
+  双击不会重发。
 
 ---
 
