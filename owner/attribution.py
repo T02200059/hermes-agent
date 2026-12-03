@@ -17,7 +17,9 @@ Official glue sites (thin only):
 - oneshot / CLI / TUI / gateway / delegate AIAgent kwargs
 - ``agent.primary_runtime_snapshot`` + ``_apply_primary_runtime_fields`` / mid-switch
 - ``agent.message_metadata.PERSISTENCE_ONLY_MESSAGE_FIELDS`` outbound strip
-- ``hermes_state_*`` messages/sessions DDL + usage writers (C02 §10)
+- ``persistence/sqlite`` messages/sessions DDL + usage writers (C02 §10; re-landed
+  there by ``39e3609bff`` after the official persistence refactor replaced
+  ``hermes_state_*``)
 """
 
 from __future__ import annotations

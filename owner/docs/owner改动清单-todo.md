@@ -37,7 +37,7 @@
   - `load_patch_config()` / `load_owner_config()` → 读 `~/.hermes/overlay.yaml`（本仓常软链到 `owner/config/overlay.yaml`）
   - `apply_owner_overlay(config)` → 官方 `load_config` 薄挂点后的叠层
   - `invalidate_owner_config_cache()` → 强制重读
-  - 舰队路由主读 overlay `feishu.bots.*.user_routing`（C05）；`load_patch_feishu_profile_config()` 在 `patch_feishu_profile.yaml` 缺失时返回 `{}`（该文件已于 2026-11-17 退役删除，不再回落）
+  - 舰队路由主读 overlay `feishu.bots.*.user_routing`（C05）；`patch_feishu_profile.yaml` 已于 2026-12-03 真退役：loader 函数与三处回落分支（C09/C06/C05）已删，文件与软链已删，不再回落
 - **配置**：读写一律 `config.owner.<section>.*` 或直接 `load_patch_config().get("<section>")`；新开关进对应 section，不要散落 `config.yaml`。
 - **文件名**：运行时定制文件为 **`overlay.yaml`**（不再用 `patch.yaml`），与老版 owner 分支的 `patch.yaml`（含顶层 `owner:` 外壳）隔离；加载器**禁止**回退读 `patch.yaml`。
 - **规范**：[`二次开发规范.md`](./二次开发规范.md) §2.2.1；[`v2背景说明.md`](./v2背景说明.md)「定制化 yaml」。
@@ -72,7 +72,7 @@
   - `owner/approval/skill_manage_gate.py` — `run_gate` / `should_escalate` / `apply_all_patches`
   - `owner/feishu/skill_approval_card.py` — `send_skill_approval_card` / `handle_card_click`
   - Hook 桥：`owner/owner-extensions/skill_manage_bridge/`（`pre_tool_call` + `pre_gateway_dispatch`）
-- **配置**：`config.owner.approvals.skill_script_allowlist`（overlay.yaml）；`feishu.skill_approval`（**主读 overlay.yaml**；`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除，不再回落）
+- **配置**：`config.owner.approvals.skill_script_allowlist`（overlay.yaml）；`feishu.skill_approval`（**主读 overlay.yaml**；`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链），不再回落）
 - **路径口径**：绝对/`./`/`../`/嵌套路径须落在已 view skill 根内；**纯 basename** 仍免目录校验（approval 未传 workdir）
 - **下游接线**：复用 C04 name cache / `send_card`；卡片 `hermes_action=skill_approval_gate`；永久按钮不展示（门内 `allow_permanent=False` + C01 策略）
 
@@ -368,7 +368,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 | 编号 | 功能点 | 要点 |
 |------|--------|------|
 | **C01** | patch + 审批 + 归因骨架 | `patch_config` / 永久审批禁用 / `attribution` |
-| **C02** | 归因整链 + credential + token 用量 | 透传与剥离；credential 合并；sessions/messages 四列 token |
+| **C02** | 归因整链 + credential + token 用量 | 透传与剥离；credential 合并；归因列 + usage 行归因（数量走官方 `session_model_usage`） |
 | **C08** | 出站 BOS/EOS | 终局 O8 + interim/status 薄补 |
 | **C03** | damodel provider/proxy | `owner/providers/damodel.py` + model-providers 插件 |
 | **C26** | providers 白名单 / 缓存 TTL / `/providers` | 白名单沿用官方；TTL 24h + 无变更不写盘；斜杠命令；飞书卡见 **C26-feishu-picker** |
@@ -395,8 +395,8 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - 落地：
     1. 归因整链透传 + `api_messages` 剥离（runtime/oneshot/cli/tui/gateway/cron/delegate/mid-switch）
     2. `owner/providers/credential_helpers.py`；`model_switch_providers` 薄委托
-    3. `sessions.owner_provider_name` + messages 四列 token 用量落盘
-  - **落盘列（2026-10-27）**：`_CONVERSATION_ROW_COLUMNS` 补 `owner_provider_name` + 四列 token，避免第二轮飞书 `history_unavailable`（`transcript_row_snapshot` IndexError）
+    3. `sessions.owner_provider_name` + token 用量数量落盘（messages 归因列 + 官方 `session_model_usage` 聚合行归因）
+  - **落盘列**：hermes_state 时代（2026-10-27，`64ada04034`）`_CONVERSATION_ROW_COLUMNS` 曾补 `owner_provider_name` + 四列 token，避免第二轮飞书 `history_unavailable`（`transcript_row_snapshot` IndexError）；官方 persistence 重构后重落（`39e3609bff`），messages 行仅补 `owner_provider_name`，用量走官方 `session_model_usage`（input/output/cache_read/cache_write/reasoning 五列数量）+ owner 归因列（sessions/messages/usage 三处）
   - **出站剥离字段（2026-10-27）**：`PERSISTENCE_ONLY_MESSAGE_FIELDS` 增 `model`/`provider`（不落盘 DDL）；attribution docstring 改为「仅内存」
   - **provider 名归一（2026-10-30）**：`/model` mid-switch 传入的 `new_provider` 对 named-custom 多为 `custom:<slug>`（`resolve_provider_full`），会把 init 时 runtime 盖成的 slug 名冲掉；`bind_agent_attribution` 剥离 `custom:` 前缀，与 named-custom runtime stamp（`custom_provider["name"]`）对齐；裸 `custom` 仍记 `custom`。测：`tests/owner/test_attribution.py`
   - **密钥前缀判定（2026-11-04，与 C26 共用）**：`_lap_canonical_rows` 改走 `_any_env(..., provider=slug)`（修 copilot `ghp_*` / coding-plan 裸 `sk-` 假阳性）；`credential_helpers` 增 coding-plan-cn 等 `sk-sp` 前缀。测：`tests/owner/test_credential_helpers.py`、`tests/owner/test_listing_filters.py`
@@ -445,7 +445,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 - [x] **C09** · 源 §3.6 / §3.11 · skill 脚本自动审批 + skill_manage 飞书审批门 · **优先级：P0**（阶段三）
   - skill 脚本：`owner/approval/skill_script_approval.py`；`approvals.skill_script_allowlist`；胶水 `tools/approval.py` + `tools/skills_tool.py`
   - skill_manage 门：`owner/approval/skill_manage_gate.py` + `owner/owner-extensions/skill_manage_bridge/`；卡 `owner/feishu/skill_approval_card.py`
-  - 配置：`feishu.skill_approval`（**主读** `overlay.yaml`；`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除；默认 enabled:false）
+  - 配置：`feishu.skill_approval`（**主读** `overlay.yaml`；`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链）；默认 enabled:false）
   - 适配：超时补丁挂 `tools.approval_context._get_approval_timeout`；发卡走 `send_card`；adapter `_on_card_action_trigger` 薄分支
   - 设计：`owner/docs/design/skill-approval/README.md`
   - 测：`tests/owner/test_skill_script_approval.py` / `test_skill_manage_gate.py`
@@ -460,8 +460,8 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **思考展示标签口语化（2026-11-04）**：不改 bundled `locales/zh.yaml`；用官方 `$HERMES_HOME/locales` overlay → `owner/config/locales/zh.yaml`（本机 `~/.hermes/locales` 软链），仅覆盖 `gateway.reasoning.quote_label_*` / `block`：`💭 推理`→`💭 想法`。测：`tests/owner/test_reasoning_label_zh_overlay.py`。生效需软重启（catalog 进程内缓存）。
   - 范围：护栏文案层（T2-12）；非废弃的 display_filter；官方 `tools/approval.py` agent-facing 大段英文模板未整迁（B11 已用 summary.* + 护栏键 + 兜底覆盖历史挖掘）
   - **用户可见串前缀与图标**：
-    - 生命周期/关停提示：⚠️→♻（`gateway.shutdown.{notice_restart,notice_shutdown,cron_interrupted}`，与 `startup.restarted` 一致）；zh/en 语气收紧，其它 locale 仅换 emoji；lifecycle 三键保持 ♻，正文未改
-    - 故障/告警类：开头 `⚠️`/`⚠`→`❕`（更柔和）；`locales/*.yaml` + `.tui.yaml` 同前缀
+    - 生命周期/关停提示：⚠️→♻（`gateway.shutdown.{notice_restart,notice_shutdown,cron_interrupted}`，与 `startup.restarted` 一致）；zh/en 语气收紧，其它 locale 仅换 emoji；lifecycle 三键同日随 `6f3e2b726b` 二次调整为 🔄（仍与 `startup.restarted` 一致），正文未改
+    - 故障/告警类：开头 `⚠️`/`⚠`→`❕`（更柔和，`5b17b5f8eb`）后同日改 `💡`（`ef148cac4e`）；`locales/*.yaml` + `.tui.yaml` 同前缀。残留已清（2026-12-03 用户拍板 3 键全扫）：`2d1fa0edc3d` 官方键回填带进的 3 个 `⚠️` 键（`paused_left` / `launch_credentials_unavailable` / `click_failed`）已全 17 locale 统一改 `💡` + `[owner]` 标记（51 行），i18n 一致性 58 passed
     - 审批/告警类：代码硬编码前缀 ⚠️→💡（飞书卡 `_card`、多平台 `_EA_HEADER`、C13 stream-guard notice 键与 overlay 同步）；locales 保持 💡/🔄，不回滚
 
 - [x] **C10b** · 审批卡「标记原因」description 展示中文（保留英文键与术语） · **已落地**（2026-11-16）
@@ -616,7 +616,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
     1. 同步召回本身已在用户插件 `hermes_plugins.openviking`（官方 bundled `plugins/memory/openviking` 已移除）
     2. `owner/patches/openviking_owner_recall_patch.py` — advisory 语气（`agent.memory_context.build_memory_context_block`）+ peer-mirror URI 去重；**无发卡路径**
     3. `owner/patches/openviking_recall_config.py` — `openviking:`（兼读 legacy `openviking_sync_recall`）
-    4. 配置：`owner/config/overlay.yaml` → `openviking.{advisory,dedup}`（**无 `recall_card` 段**）
+    4. 配置：`advisory`/`dedup` 默认值进代码 DEFAULTS（`owner/patches/openviking_recall_config.py`，均默认 true）；overlay 曾显式配 `openviking.{advisory,dedup}`，后按 hygiene 原则删（与 DEFAULTS 等值，不再显式配置；**无 `recall_card` 段**）
     5. 测：`tests/owner/patches/test_openviking_owner_recall_patch.py`
   - 胶水：`owner/owner-extensions/__init__.py` `register()` fail-open apply（护栏 + OV）
   - **未迁（明确不做）**：旧树 `openviking_owner_recall_patch` 召回卡发送/防抖/执行器；ChatLog 截断（仍仅旧树 bundled 插件侧）；`recall_card` overlay 段
@@ -669,9 +669,9 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - 开户 allowlist + home channel：收集 ou 时同步写 **目标 + Hub** `FEISHU_ALLOWED_USERS` 与目标 `FEISHU_HOME_CHANNEL`（同 fleet-add.md §2）
 - [ ] **C24** · 源 §12 / §16.8–16.16 · 治理标记、T2-11~20 换码债、全量 `[owner]` 铺开 · **优先级：P2**（v2 **不做**「官方测全绿」与全量标记战役；H03 #4 仅轻量补了本轮相对上游官方运行时 hunk 标记，不算 C24 收口）
 - [x] **C25** · 源 §4.7–4.8 · 编辑上限轮转 / progress dedup / 中文摘要等体验项 · **优先级：P2**（`/providers` 已归 **C26**）
-  - 编辑上限轮转：`SendResult.rotate` + Feishu 230072/230075；`classify_edit_failure`；`run_turn_progress` rotate/drain
+  - 编辑上限轮转：`classify_edit_failure`（Feishu 230072/230075 → rotate 动作判定，`owner/gateway/turn_helpers.py`）+ `run_turn_progress` rotate/drain 分支
   - progress dedup：`append_dedup_counter` 防 ``` 污染；薄胶水 `_append_progress_repeat_count`
-  - 压缩中文摘要：`owner/feishu/compression_summary.py` + `hygiene_compression_notice.py`；auto/manual/hygiene 薄胶水
+  - 压缩中文摘要：`owner/feishu/compression_summary.py` + `owner/gateway/hygiene_compression_notice.py`；auto/manual/hygiene 薄胶水
   - 测：`tests/owner/test_c25_*.py`
 
 **定制段：原 C01–C25 + C26（providers）+ C27（resume 卡）+ C28（platform_users）+ C29（飞书 WS 重连守卫，见「§ 渠道运行时加固」）。执行顺序：四阶段（见上）；C29 穿插、非阶段阻塞。**
@@ -799,21 +799,27 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **② Check 8 首跑清账**（`dadb5a6175`）：补 102 处遗漏标记（tui.yaml 16 文件 64 处——⚠→💡/❕ 图标偏好改动当年未标；官方测试 22 文件 37 处；tui_gateway/session_history.py 1 处），顺带清 6 处既有 lint 债（sorted→min、% 格式化、未用变量×3、未用解包×2）。`--all` 对 161 个改动官方文件全绿（160 查验 160 带标，uv.lock 豁免），债务登记 0 条。注意 lefthook 的 marker job 查的是 index 全量偏离文件——补标与 checker 落地的提交顺序必须先标记后接线（本批已按此序）。
   - **③ 规范两处口径拍板**（`f33a47cec9`）：§2.2.1 locale 分工——**新增 owner 键进 bundled**（en+zh 真译、其余语言英占位、zh-hant 繁体真译），**改上游已有键译文走 overlay**，旧「一律走 overlay」作废（test_i18n 一致性保护价值经 2026-11-19 实证）；§5 前缀表收编 `test(owner)`/`chore(owner)`、`fix(官方模块)` 改 `fix(<官方模块>)`（scope 填实际模块名）、`fix(v2)` 冻结认可仅限 O/B 历史段、禁造新 scope、`perf:` 并入 chore。
   - **遗留（环境性预存，与本批无关）**：`tests/cron/test_due_scan_save_failure.py` 的 home_io_guard（读真实 `~/.hermes/manifest.json`）与 `tests/gateway/test_native_http_auth.py` 的真实网卡绑定两条，干净 HEAD 同样红，待测试隔离专项。
+- [x] **C39** · `patch_feishu_profile.yaml` 真退役：摘三处 loader 回落，配置单源 overlay（2026-12-03）· **优先级：P1（语义对账 A3 处置）** · **已落地**
+  - **背景**：语义对账 A3 发现文档多处声称「已于 2026-11-17 退役删除，不再回落」，实态为文件（30 行）+ `~/.hermes` 软链 + loader 回落链均存活，被 `owner/feishu/profile_routing.py`、`owner/gateway/ldap_auth.py`（显式 fallback 链）、`owner/approval/skill_manage_gate.py` 三处运行时调用——文档与实态不符，overlay 段被删空时 legacy 文件会静默接管。
+  - **处置**：① `skill_manage_gate._load_skill_approval_cfg` 只读 overlay；② `ldap_auth._load_ldap_config` 单源化 + `_hermes_yaml_paths` 去文件名引用；③ `profile_routing` 的 `_load_overlay_and_patch` → `_load_overlay`（单 dict 返回）、`_pick_fleet_profiles` / `_pick_user_routing_section` 去 patch 参数；④ `owner/patch_config.py` 删 `load_patch_feishu_profile_config` / `_feishu_profile_cache` / invalidate 函数；⑤ trash 删 `owner/config/patch_feishu_profile.yaml` 与 `~/.hermes/patch_feishu_profile.yaml` 软链（可恢复）。
+  - **测**：同步 6 个测试文件（`test_c06_ldap_env_overrides` ×3 mock、`test_c06_ldap_e2e`、`test_c05_fleet_profiles_loader` fixture + fallback 用例改写为反向断言 `test_no_fallback_when_overlay_empty`、`test_c05_feishu_profile_routing` mock 名、`test_patch_config` fixture）；相关组 46 passed（30+11+5，2 skipped 环境依赖）；`tests/owner` collect 1042 无悬空；import 冒烟确认 loader 符号已除。
+  - **文档**：本清单 8 处 + c05 README 3 处统一为「2026-12-03 真退役（摘 loader 回落 + 删文件与软链）」；`语义对账-todo.md` A3 勾选。
+  - **生效**：gateway 软重启后加载新代码；当前 overlay 主配置齐全（`feishu.skill_approval` / `ldap:` 都在），重启前后行为零变化。
 
 
 ## § yaml 整合方向（穿插落地；不大爆炸）
 
-现状（源仓）：`owner/config/overlay.yaml`（v2 扁平）+ `upstream_sync.yaml`（独立）。`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除，不再作为回落源。老版 owner 分支仍用独立的 `patch.yaml`（含 `owner:` 外壳）；v2 加载器**不读** `patch.yaml`。
+现状（源仓）：`owner/config/overlay.yaml`（v2 扁平）+ `upstream_sync.yaml`（独立）。`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链），不再作为回落源。老版 owner 分支仍用独立的 `patch.yaml`（含 `owner:` 外壳）；v2 加载器**不读** `patch.yaml`。
 
 **目标**：定制 yaml **更小、更好读**；密钥仍可内网提交，对外另做 template。
 
 **本机现状（2026-11-02）**：
 - ① **缩 DEFAULTS 重复** · **已做**：overlay 去掉与代码 DEFAULTS 相同的段/键（`stream_guard` 整段、`openviking`、`output_guard`、`approvals` 空默认、`queue_card.enabled`、checkpoints 除 `predict_llm_timeout_ms`、explainers 共用默认与 kind 内重复数值、`feishu_card.split_*`）；`notice_titles` 的 recap 规则已进 `auto_card._DEFAULT_NOTICE_RULES`，overlay 不再复写整表。
 - ② **削注释噪声** · **已做**：压缩 feishu_card / bot_menu 旁大段说明。
-- ③ **身份/路由边界** · **本机不写舰队段；生产已完成**：本机 overlay **不写** `fleet_profiles` / `user_routing`；node010 已随 C05b 安装正式人卡 overlay。`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除。`ldap:` 连接字段可留仓内，`enabled` 仓内默认 `false`（节点用 overlay/env 开门）。
-- ④ **`~/.hermes/patch.yaml` 软链** · **已撤**（2026-11-06）：软重启 + 飞书真实生图验收后，确认无运行时读者；软链移至 `~/.hermes/backups/patch.yaml.symlink-pre-remove-20261106`。主定制继续走 `overlay.yaml`。`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除，不再作 LDAP / skill_approval 回落。
+- ③ **身份/路由边界** · **本机不写舰队段；生产已完成**：本机 overlay **不写** `fleet_profiles` / `user_routing`；node010 已随 C05b 安装正式人卡 overlay。`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链）。`ldap:` 连接字段可留仓内，`enabled` 仓内默认 `false`（节点用 overlay/env 开门）。
+- ④ **`~/.hermes/patch.yaml` 软链** · **已撤**（2026-11-06）：软重启 + 飞书真实生图验收后，确认无运行时读者；软链移至 `~/.hermes/backups/patch.yaml.symlink-pre-remove-20261106`。主定制继续走 `overlay.yaml`。`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链），不再作 LDAP / skill_approval 回落。
 - [x] ⑤ **image-hub 配置与注册迁移** · 2026-11-06 · **完成** · 实现 `25d883e93b` / tip `bea9b4a508`：源码收至 `owner/image_hub`，读 overlay 顶层 `image_gen:`，官方 `ImageGenProvider` + 动态 model/alias；43 测通过；软重启后飞书真实生图验收 OK；`patch.yaml` 软链已撤。详见 `owner/docs/design/image-hub-overlay/README.md`。
-- 回落面大迁（人卡进 overlay）→ **已随 C05b 完成**；`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除，不再留作回退材料。
+- 回落面大迁（人卡进 overlay）→ **已随 C05b 完成**；`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链），不再留作回退材料。
 
 方向备忘（未改语义的中长期）：
 

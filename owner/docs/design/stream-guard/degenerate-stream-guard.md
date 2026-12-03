@@ -64,7 +64,7 @@
 复现：
 ```bash
 python owner/stream_guard/selfcheck.py        # 离线自检（含事故原文回放）
-.venv/bin/pytest tests/owner/test_c14_guards.py -q           # 14 项，含真实样本端到端回放
+.venv/bin/pytest tests/owner/test_c14_guards.py -q           # 15 项，含真实样本端到端回放
 .venv/bin/pytest tests/owner/test_c14_guards.py -q          # test_request_stop_mixin_latch 等，seam 语义
 ```
 
