@@ -93,9 +93,17 @@ async def test_progress_send_includes_thread_metadata(monkeypatch):
     inst._send_metadata = send_metadata_for_thread("omt_topic", "om_user")
     inst._cfg = {}
     inst._session_id = "sid"
+    # [owner] fb7b63424d：_user_gate 经 _session_key 查 clarify/审批等待态，
+    # 并新增 _awaiting_noted / tracker.note_awaiting_user / runner 心跳探测
+    # （__new__ 绕过了 __init__，手工拼对象需补齐这些属性）
+    inst._session_key = "sid"
+    inst._awaiting_noted = False
+    inst._runner = SimpleNamespace(_peek_session_state=lambda key: None)
+    inst._executor_ref = None
     inst._turn_id = ""
     inst._tracker = SimpleNamespace(
         record_explainer_sent=lambda: None,
+        note_awaiting_user=lambda waiting: None,
         user_message="",
     )
     inst._turn_ctx = None
