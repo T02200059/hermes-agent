@@ -946,7 +946,7 @@ def _forward_card_action_sync(
 
 
 # ---------------------------------------------------------------------------
-# High-level entry points used by gateway/platforms/feishu.py
+# High-level entry points used by plugins/platforms/feishu/adapter.py
 # ---------------------------------------------------------------------------
 
 

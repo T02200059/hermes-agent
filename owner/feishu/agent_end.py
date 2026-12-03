@@ -11,7 +11,7 @@ plain-text path produces no visible duplicate.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional, Tuple, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from gateway.run import GatewayRunner
@@ -24,10 +24,10 @@ async def try_auto_card_on_end(
     runner: GatewayRunner,
     source: SessionSource,
     event: Any,
-    agent_result: Dict[str, Any],
+    agent_result: dict[str, Any],
     response: str,
     footer_line: str,
-) -> Tuple[str, str]:
+) -> tuple[str, str]:
     """Send the final feishu response as a card if applicable.
 
     Called after the agent:end hook but before the plain-text send.
@@ -57,8 +57,8 @@ async def try_auto_card_on_end(
     # [owner] auto-card: 提前抽出并投递 MEDIA: 标签 / 裸本地路径。
     # 否则整段 response（含 ``MEDIA:<path>`` 字面文本）会被 try_auto_card 包进卡片
     # 当作纯文本发出，文件永远不会被上传；而下游 ``_process_message_background`` 在
-    # already_sent=True 时又会跳过 ``extract_media``，三道防线全部 miss（详见
-    # owner/docs/feishu-autocard-media-delivery.md）。
+    # already_sent=True 时又会跳过 ``extract_media``，三道防线全部 miss（完整
+    # 分析未单独成文，结论以本注释为准）。
     #
     # 复用 gateway 的 ``_deliver_media_from_response``：它是权威的 response→附件管线
     # （MEDIA 标签 + 裸路径联合提取、图片/视频/语音/文档分流、安全过滤、

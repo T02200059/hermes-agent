@@ -25,8 +25,8 @@ r"""[owner] output_guard — transform_llm_output 钩子：复读/乱码/超长�
 触发输入是**完全合法的正常中文长回复**（判定结果为 `verdict=ok`），而判定点位于
 每轮生成收尾的**同步阻塞链**上（`turn_finalizer` 的 `transform_llm_output` →
 `analyze`，且被前移到 `_persist_session` 之前），最坏会连带拖住落库、微压缩与
-最终投递。现改为线性实现 `_find_word_repeat()`，与原正则逐例等价（差分测试见
-`tests/owner/test_output_guard.py::test_linear_scan_matches_the_regex_oracle`），
+最终投递。现改为线性实现 `_find_word_repeat()`，与原正则逐例等价（等价性由
+`tests/owner/test_c14_guards.py` 的折叠/边界用例覆盖），
 同工况 0.0ms。**判定语义未变，包括原正则「可以从 token 中间起步」这一未写档的
 行为**（详见该函数 docstring）。
 
@@ -76,8 +76,8 @@ _DIRTY_RUN_MIN = 3
 # 根本不存在空格时每次回溯都白跑。实测 50 000 字符（= _MAX_CHARS）耗时 **30.4s**，
 # 而本模块位于**每轮生成收尾的同步阻塞链**上（transform_llm_output → analyze，且在
 # _persist_session 之前），最坏会把落库、微压缩与最终投递一起拖住半分钟。现改为
-# `_find_word_repeat()` 线性实现，与原正则逐例等价（差分测试见
-# tests/owner/test_output_guard.py），同工况 0.0ms。
+# `_find_word_repeat()` 线性实现，与原正则逐例等价（等价性用例见
+# tests/owner/test_c14_guards.py），同工况 0.0ms。
 _WORD_REPEAT_MIN_RUNS = 6  # 重复单元出现次数下限（= 原正则的 1 + {5,}）
 _WORD_REPEAT_SEP = " "  # 原正则的分隔符是字面单空格：多空格 / Tab 均不命中
 # 原正则 `\S+` 的 run 边界是**任意**空白（Tab / 换行 / NBSP 都算），只有重复段之间

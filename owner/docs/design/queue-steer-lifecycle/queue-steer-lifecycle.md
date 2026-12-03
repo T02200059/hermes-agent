@@ -1,6 +1,6 @@
 # queue-steer-lifecycle：飞书 /queue 与 /steer 的生命周期
 
-> 记录时间：2026-10-23（v2 落地复核 2026-10-27）　|　代码位置：`owner/patches/queue_cancel_patch.py`（patch）、`owner/feishu/queue_card.py`（卡片与动作）、`owner/feishu/steer_card.py`（guide morph）、`owner/gateway/steer_vision.py`（steer 视觉增强，另项）
+> 记录时间：2026-10-23（v2 落地复核 2026-10-27）　|　代码位置：`owner/patches/queue_cancel_patch.py`（patch）、`owner/feishu/queue_card.py`（卡片与动作）、`owner/feishu/steer_card.py`（guide morph）、steer 视觉增强（另项，未落地）
 > 编排模式：**运行时 patch 注入**（不改官方 `run_agent.py` / `gateway/run.py` 的方法体，靠 `revert_patch()` 可整段撤销）
 
 ## 一、要解决的问题
@@ -82,7 +82,7 @@ scheduled ──进FIFO──> enqueued ──开始执行──> executed
 
 `busy_input_mode=steer` 时用户发来的消息会插进当前轮次。如果这条消息带图，图片必须一并注入 —— 否则 agent 看到"这张图里的报错怎么解决"却看不到图，只能瞎猜。
 
-`owner/gateway/steer_vision.py` 负责把 `media_urls` 转成轮次内的可见内容。**注意**：`owner/feishu/steer_card.py` 里的卡片回调走 `chat_type="p2p"` + 裸 `open_id`，与普通 bot-menu 命令路径不同，需要单独处理（见该文件注释）。
+steer 视觉增强（另项，未落地）将负责把 `media_urls` 转成轮次内的可见内容。**注意**：`owner/feishu/steer_card.py` 里的卡片回调走 `chat_type="p2p"` + 裸 `open_id`，与普通 bot-menu 命令路径不同，需要单独处理（见该文件注释）。
 
 ## 七、可移除性
 
@@ -92,7 +92,7 @@ scheduled ──进FIFO──> enqueued ──开始执行──> executed
 |---|---|
 | `owner/patches/queue_cancel_patch.py` | 队列退回纯文本 ack，无卡片、无取消/转向/立即执行 |
 | `owner/feishu/queue_card.py` | 卡片构建与动作为空，patch 的卡片调用会失败并被捕获 |
-| `owner/gateway/steer_vision.py` | steer 模式不再注入图片，其余不受影响 |
+| steer 视觉增强（另项，未落地） | steer 模式不再注入图片，其余不受影响 |
 
 三者中 `queue_cancel_patch.py` 是主控，另两者是它的依赖。
 

@@ -1,6 +1,6 @@
 """[owner] C13 — progress explainer dispatcher（沉默期进度旁白）。
 
-设计稿：owner/docs/design/silent-progress-narration/progress-explainer.md
+设计稿：owner/docs/c13-explainers.md（C13 progress 章节）
 
 接线（全部走 owner 既有通道，gateway/run.py 零改动）：
   1. ``on_stream_delta`` 观察者 → owner-extensions 聚合器（plugin.yaml 声明

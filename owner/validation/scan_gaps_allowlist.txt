@@ -1,0 +1,50 @@
+# [owner] scan_gaps 允许项登记（每行一条：文件路径|发现内容，带 # 理由）
+# 格式：`<文件>|<发现前缀>`（行号不参与匹配）；删除条目即重新纳入扫描。
+# 登记纪律：与 marker_debt.txt 同型——只应收缩：问题修掉/决策变更时删除对应行。
+
+# ── 旧 owner 分支（hermes-agent-owner 树）的「owner：旧路径 / v2：现路径」对照考据 ──
+owner/docs/owner改动清单-todo.md|gateway/platforms/qqbot/adapter.py
+owner/docs/owner改动清单-todo.md|owner/patches/stop_orphan_run.py
+owner/docs/owner改动清单-todo.md|owner/file_tool_timeout.py
+owner/docs/owner改动清单-todo.md|owner/display_overrides.py
+
+# ── prose 连读（「agent/tools/pm 套件」指三个测试套件目录名）──
+owner/docs/owner改动清单-todo.md|agent/tools/
+
+# ── 旧仓（hermes-agent-owner）相对路径与建议性落点（「（或类似）」）──
+owner/docs/二次开发规范.md|owner/docs/owner改动清单.md
+owner/docs/二次开发规范.md|owner/tools/schema_patches.py
+
+# ── node010 生产环境路径（远端机器，不可本地验证；切流前该树仍跑旧分支）──
+owner/docs/design/c05-feishu-user-routing/c05b-node010-plan.md|owner/config/patch.yaml
+
+# ── 旧树参照叙述（mirrors 旧分支实现；gateway/adapters 为旧结构称谓）──
+owner/feishu/skill_approval_card.py|owner/feishu/memory_approval.py
+owner/explainers/recap/auto.py|gateway/adapters/
+# media_guard TYPE_CHECKING 注释：说明旧树为单体 gateway/platforms/feishu.py（历史对照）
+owner/feishu/media_guard.py|gateway/platforms/feishu.py
+
+# ── 规划路径（c13 summary kind 未建，包位置为设计指引）──
+owner/docs/c13-explainers.md|owner/explainers/summary/
+
+# ── 本机运维资产（未入库、paused/不用；owner/sync 包从未存在，脚本本身待废或重建）──
+owner/scripts/upstream_sync.py|owner/config/upstream_sync.yaml
+owner/scripts/upstream_sync.py|owner.sync.
+owner/scripts/i18n-owner-sites.py|owner/i18n/display_filter.py
+
+# ── 已知死分支（card_action 内 TODO 已注明：diff cards 落地前删除或接线）──
+owner/feishu/card_action.py|owner.diff_card.feishu
+
+# ── 测试夹具（__new__ 树内构造的虚拟路径）与历史登记叙述（coverage_gaps 机制 v2 不移植）──
+tests/owner/test_cron_notice_i18n.py|cron/output/ab12cd34/
+tests/owner/test_fleet_add_o1.py|profiles/alice/docker-compose.yml
+tests/owner/validation/test_check_owner_markers.py|owner/keep.py
+tests/owner/test_skill_script_approval.py|owner/validation/coverage_gaps.txt
+# 扫描器自身的判定逻辑测试：全部路径样字符串均为夹具
+tests/owner/test_scan_gaps.py|
+
+# ── profile overlay 缺失（用户拍板 2026-12-02 暂不处理；启用时删除这 4 行即可）──
+profiles/fallback/overlay.yaml|缺失
+profiles/swagger-checker/overlay.yaml|缺失
+profiles/testc05/overlay.yaml|缺失
+profiles/viking-curator/overlay.yaml|缺失

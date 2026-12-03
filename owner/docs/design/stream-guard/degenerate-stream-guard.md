@@ -64,8 +64,8 @@
 复现：
 ```bash
 python owner/stream_guard/selfcheck.py        # 离线自检（含事故原文回放）
-.venv/bin/pytest tests/owner/test_stream_guard.py -q           # 14 项，含真实样本端到端回放
-.venv/bin/pytest tests/run_agent/test_request_stream_stop.py -q # 7 项，seam 语义
+.venv/bin/pytest tests/owner/test_c14_guards.py -q           # 14 项，含真实样本端到端回放
+.venv/bin/pytest tests/owner/test_c14_guards.py -q          # test_request_stop_mixin_latch 等，seam 语义
 ```
 
 ### 三处取值依据（实测校准，非先验设定）
@@ -349,12 +349,12 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
 
 ### C1/C2 的回归测试
 
-`tests/agent/test_turn_finalizer_transform_transcript_sync.py` 新增两项：
+实际落点为 `tests/owner/test_c14_guards.py`（守卫统一测试文件）：
 
-- `test_transform_hook_runs_before_persist` —— 断言 `_persist_session` 收到的尾行内容
-  已是替换后文本、且不再带 `_db_persisted` 标记；
-- `test_transform_hook_runs_on_interrupted_turn` —— 断言 `interrupted=True` 的轮次钩子照常触发，
-  且载荷带 `interrupted=True` 与 `reasoning_text`。
+- `test_output_guard_interrupted_still_folds` —— 断言 `interrupted=True` 的轮次钩子照常触发并折叠（C1）；
+- `test_output_guard_reasoning_only_note` —— 正文健康而思考退化时只追加告警、不替换正文（C3）。
+
+C2 的「transform 先于 `_persist_session`」语义由 `agent/turn_finalizer.py` 的前移块结构保证，未单独具名测试。
 
 ---
 
@@ -372,10 +372,10 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
 
 **自动化（已执行）**
 
-- `tests/owner/test_stream_guard.py` —— 14 项全通过（含事故原文端到端回放、
-  grace/min_chars/warn_only/latch/跨轮重挂/异常吞掉/外部绑定方法不误认 agent）
-- `tests/run_agent/test_request_stream_stop.py` —— 7 项全通过（载荷暴露、轮次围栏、latch、已有中断不抢）
-- `tests/agent/test_turn_finalizer_transform_transcript_sync.py` —— 4 项全通过（含新增 2 项）
+- `tests/owner/test_c14_guards.py` —— 守卫统一测试（含事故原文端到端回放、
+  grace/min_chars/warn_only/latch/跨轮重挂/异常吞掉/外部绑定方法不误认 agent、
+  `test_request_stop_mixin_latch` 的载荷/轮次围栏/latch 语义、
+  output_guard 折叠与 interrupted/reasoning 通道用例）
 - `owner/stream_guard/selfcheck.py` + `output_guard/selfcheck.py` —— 均通过
 
 **在线**
@@ -414,4 +414,4 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
 | 风格签名（`ฅ`）来源未定位（SOUL.md / profile 全库均无该字符） | 未确认；不影响 S2 的"密度异常"用法，但换 profile 时须重配 `signature_tokens` |
 | S1 终止语词表对多语言 / 其他模型的覆盖率 | 仅覆盖今日形态 + 常见英文宣告词；需按 profile 扩充 |
 | S2 改用"该 profile 近 N 轮中位数"动态基线 | 未做（静态基线已足够）；留作后续 |
-| `owner-extensions` 目录名含连字符，单测需以 `spec_from_file_location` + 手动注册 `sys.modules` 加载 | 已在 `tests/owner/test_stream_guard.py` 落地；`@dataclass` 必须在注册 `sys.modules` 之后才能 exec |
+| `owner-extensions` 目录名含连字符，单测需以 `spec_from_file_location` + 手动注册 `sys.modules` 加载 | 已在 `tests/owner/test_c14_guards.py` 落地；`@dataclass` 必须在注册 `sys.modules` 之后才能 exec |

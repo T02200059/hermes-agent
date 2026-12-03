@@ -133,7 +133,7 @@ EOF
   判据原以 `(\S+)( \1){5,}` 实现，但该正则对无空白的长文本是 **O(n²)**（实测 50 000
   字符 = `_MAX_CHARS` 时 30.4s，而本判定位于每轮生成收尾的同步阻塞链上），2026-09-28
   改为**线性扫描** `_find_word_repeat()`，判定语义逐例不变（差分测试见
-  `tests/owner/test_output_guard.py`）。**不要把正则改回去。**
+  `tests/owner/test_c14_guards.py`）。**不要把正则改回去。**
 - 最短门槛 400 字符，低于此长度不判。
 
 处理（区别于 v1 复读的"折叠保留首段"）：**截断到最早可检测信号之前**
@@ -143,8 +143,8 @@ EOF
 **核心补丁（切断反馈环）**：`agent/turn_finalizer.py` 在 transform_llm_output
 钩子替换后同步回写 transcript 尾行（`_last["content"] = final_response`，[owner]
 加法补丁 ffc196ff8b）。v1 缺口：钩子只修发送文本，落库历史仍存原始乱码，下一轮
-作为上下文再次污染模型。新测试
-`tests/agent/test_turn_finalizer_transform_transcript_sync.py`（2 用例）。
+作为上下文再次污染模型（v2 已由 C2 前移收口，覆盖用例见
+`tests/owner/test_c14_guards.py`）。
 
 真实样本回归（3/3）：仓库外 fixture `samples/`（gitignored）存
 state.db 导出的 3 条真实消息；selfcheck 对缺失文件 skip。
