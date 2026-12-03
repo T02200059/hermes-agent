@@ -258,7 +258,7 @@ explainers:
 - [x] **B31** · 源 §13.1 · Windows 透明度档位过激 · **验证状态：官方已修**
   - owner：`translucency.cjs` `opacityForIntensity(intensity, isWindows)`，macOS 逐字节不变、Windows 走缓曲线。v2 换成全局二次曲线 `1-0.7*ratio^2`（`apps/shared/src/translucency.ts:386`）：5% 档位落到 0.998（原 0.965），可读区间不再挤在头几个百分点，Windows「几乎半透明」症状消失。差异仅在曲线族（非平台感知、macOS 取值随之改变），不再是缺陷。
 - [x] **B32** · 源 §16.7 · output_guard 复读判据 O(n²) 拖住长回复 · **验证状态：不适用(纯 owner)**
-  - owner：`owner/owner-extensions/output_guard/__init__.py` 线性扫描替代 `(\S+)( \1){5,}` 正则。v2 的 `agent/repetition_guard.py` 是另一套算法（倍增窗口），无该正则。
+  - owner：`owner/output_guard/__init__.py` 线性扫描替代 `(\S+)( \1){5,}` 正则。v2 的 `agent/repetition_guard.py` 是另一套算法（倍增窗口），无该正则。
 
 ### API Server / LDAP 门（安全修复向）
 

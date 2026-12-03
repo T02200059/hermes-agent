@@ -2,7 +2,7 @@
 
 > 功能：LLM 输出复读 / 乱码 / 超长检测与折叠
 > 状态：v1 已实现（2026-08-13），owner-extensions 插件，零官方侵入
-> 相关：owner/owner-extensions/output_guard/、owner/docs/owner改动清单.md §14
+> 相关：owner/output_guard/、owner/docs/owner改动清单.md §14
 
 ---
 
@@ -72,7 +72,7 @@ chars > 50000                          → too_long（截断）
 ## 5. 文件
 
 ```
-owner/owner-extensions/output_guard/__init__.py   检测 + 折叠 + register_hooks
+owner/output_guard/__init__.py   检测 + 折叠 + register_hooks
 owner/owner-extensions/plugin.yaml                hooks 列表 + transform_llm_output
 owner/owner-extensions/__init__.py                register() 聚合注册 output_guard
 owner/docs/design/output-guard/output-guard.md                 本文档

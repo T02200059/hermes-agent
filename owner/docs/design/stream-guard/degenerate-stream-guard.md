@@ -8,7 +8,7 @@
 >           `agent/turn_finalizer.py`（C1/C2）、`agent/stream_delivery.py`（route B 薄 seam）
 > 相关：`owner/docs/design/output-guard/output-guard.md`、`owner/docs/owner改动清单.md` §14
 > 事故取证：`state.db` msg 108360（2026-09-17 16:25:14，session `20260917_122148_57701e`）
-> 事故样本：`owner/owner-extensions/stream_guard/samples/incident_9_17_thinking_loop.txt`
+> 事故样本：`owner/stream_guard/samples/incident_9_17_thinking_loop.txt`
 >           （30,742 字符，含用户对话内容，已 gitignore）
 
 ---
@@ -39,7 +39,7 @@
 | C2 | `agent/turn_finalizer.py` | 钩子 + transcript 尾行回写**前移到 `_persist_session` 之前**（理由见 §5） |
 | C3 | `agent/turn_finalizer.py` + `output_guard/__init__.py` | 载荷补 `reasoning_text`；思考通道单独扫描，只告警、不替换正文 |
 | P1-a | `run_agent.py` | `_stream_hook_base_payload()` 加 `request_stop`；新增 `_request_stream_stop()`（轮次围栏 + 每轮一次 latch） |
-| P1-b | `owner/owner-extensions/stream_guard/`（新） | 滑窗 + 三信号投票 + 告警 / 中止 |
+| P1-b | `owner/stream_guard/`（新） | 滑窗 + 三信号投票 + 告警 / 中止 |
 | P1-c | `owner/config/overlay.yaml`、`owner-extensions/plugin.yaml`、`owner-extensions/__init__.py` | 配置面、钩子声明与注册 |
 
 ### 阈值标定（真实数据，非估算）
@@ -63,7 +63,7 @@
 
 复现：
 ```bash
-python owner/owner-extensions/stream_guard/selfcheck.py        # 离线自检（含事故原文回放）
+python owner/stream_guard/selfcheck.py        # 离线自检（含事故原文回放）
 .venv/bin/pytest tests/owner/test_stream_guard.py -q           # 14 项，含真实样本端到端回放
 .venv/bin/pytest tests/run_agent/test_request_stream_stop.py -q # 7 项，seam 语义
 ```
@@ -261,7 +261,7 @@ owner:
 ### 4.6 接口（已实现）
 
 ```python
-# owner/owner-extensions/stream_guard/__init__.py
+# owner/stream_guard/__init__.py
 DEFAULTS: dict                       # 上表全部键的默认值
 config() -> dict                     # 带 5s TTL 缓存的配置读取（fail-open）
 
@@ -308,7 +308,7 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
 |---|------|------|------|
 | **C1** | 钩子门槛 `if final_response and not interrupted` —— **今日事故的直接逃生口**：失控生成的典型结局就是被打断，护栏恰在此失效 | 门槛改为 `if final_response:`；载荷补 `interrupted=bool(interrupted)`，让插件知道本轮是被打断收场的；退化文案据此追加"（本轮生成已被中止。）" | `agent/turn_finalizer.py` |
 | **C2** | 钩子与 transcript 回写在 `_persist_session` **之后**，护栏替换只改内存 | **把「钩子调用 + 尾行回写」整块前移到 `_persist_session` 之前**（紧接 transcript 闭合块、micro-compaction 之前） | `agent/turn_finalizer.py` |
-| **C3** | 钩子看不到 reasoning 通道 | 载荷补 `reasoning_text`（`extract_last_turn_reasoning(messages)`）；`output_guard` 新增 `_scan_reasoning()`，正文健康而思考退化时**只追加告警、不替换正文** | `agent/turn_finalizer.py` + `owner/owner-extensions/output_guard/__init__.py` |
+| **C3** | 钩子看不到 reasoning 通道 | 载荷补 `reasoning_text`（`extract_last_turn_reasoning(messages)`）；`output_guard` 新增 `_scan_reasoning()`，正文健康而思考退化时**只追加告警、不替换正文** | `agent/turn_finalizer.py` + `owner/output_guard/__init__.py` |
 
 ### C2 为什么是"前移"而不是"回写"
 
@@ -354,7 +354,7 @@ def _request_stream_stop(self, reason: str = "", *, turn_id: str = "") -> bool:
   grace/min_chars/warn_only/latch/跨轮重挂/异常吞掉/外部绑定方法不误认 agent）
 - `tests/run_agent/test_request_stream_stop.py` —— 7 项全通过（载荷暴露、轮次围栏、latch、已有中断不抢）
 - `tests/agent/test_turn_finalizer_transform_transcript_sync.py` —— 4 项全通过（含新增 2 项）
-- `owner/owner-extensions/stream_guard/selfcheck.py` + `output_guard/selfcheck.py` —— 均通过
+- `owner/stream_guard/selfcheck.py` + `output_guard/selfcheck.py` —— 均通过
 
 **在线**
 
