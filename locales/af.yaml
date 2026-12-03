@@ -394,7 +394,8 @@ gateway:
     title_error_untitled: "\n💡 {error} — sessie sonder titel begin."
     title_empty_untitled: "\n💡 Titel is leeg na opruiming — sessie sonder titel begin."
     tip: "\n✦ Wenk: {tip}"
-    paused_left: "\n⚠️ {count} boodskap(pe) wat jy gestuur het terwyl die vorige gesprek gepouseer was, is nog op die vorige gesprek gestoor en nie beantwoord nie. Om hulle te laat loop: /resume {session_id}, dan {discard}."
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    paused_left: "\n💡 {count} boodskap(pe) wat jy gestuur het terwyl die vorige gesprek gepouseer was, is nog op die vorige gesprek gestoor en nie beantwoord nie. Om hulle te laat loop: /resume {session_id}, dan {discard}."
   restart:
     in_progress: "⏳ Gateway-herbegin reeds aan die gang..."
     restarting: "🔄 Herbegin van gateway. As jy nie binne 60 sekondes in kennis gestel word nie, herbegin vanaf die konsole met `hermes gateway restart`."
@@ -793,7 +794,8 @@ gateway:
     no_credentials: "💡 Ek kon nie met die KI-modeldiens verbind nie, so hierdie boodskap is nie verwerk nie. Gebruik /login om weer aan te meld, of /model om 'n ander model te kies. As dit aanhou misluk, voer `hermes doctor` op die gasheer uit."
     cron_session_read_only: "💡 Hierdie klets behoort aan 'n geskeduleerde taak en voer net daardie taak uit, so jou boodskap is nie uitgevoer nie. Begin 'n nuwe klets om dit te stuur."
     workspace_unavailable: "💡 Hierdie klets se werkvouer bestaan nie meer nie ({path}), so jou boodskap is nie uitgevoer nie. Skep die vouer weer, of skuif die klets na 'n ander een (`/worktree new` in die CLI, “Move to project” in die rekenaarprogram), en stuur dan jou boodskap weer."
-    launch_credentials_unavailable: ⚠️ Hierdie klets kan nie meer die API-sleutel gebruik waarmee dit begin is nie{detail}, daarom kan niks daarin loop nie. 'n Oop klets skakel nooit self na 'n ander sleutel oor nie, so /retry misluk op dieselfde manier. Gebruik /new om 'n nuwe klets met jou huidige sleutel te begin.
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    launch_credentials_unavailable: 💡 Hierdie klets kan nie meer die API-sleutel gebruik waarmee dit begin is nie{detail}, daarom kan niks daarin loop nie. 'n Oop klets skakel nooit self na 'n ander sleutel oor nie, so /retry misluk op dieselfde manier. Gebruik /new om 'n nuwe klets met jou huidige sleutel te begin.
   skills:
     disabled: "Die **{name}**-vaardigheid is geïnstalleer, maar gedeaktiveer.\nAktiveer dit met: `hermes skills config`"
     not_installed: "Die **{name}**-vaardigheid is beskikbaar, maar nie geïnstalleer nie.\nInstalleer dit met: `hermes skills install {install_name}`"
@@ -1121,7 +1123,8 @@ platform:
       resolved_always: "Permanent goedgekeur"
       resolved_deny: "Geweier"
       no_longer_pending: ⌛ Hierdie goedkeuring wag nie meer nie (dit het verval of is elders beantwoord)
-      click_failed: ⚠️ Kon nie jou keuse aanteken nie. Klik weer, of antwoord met /approve of /deny.
+      # [owner] 图标偏好:警告 ⚠️ 改 💡
+      click_failed: 💡 Kon nie jou keuse aanteken nie. Klik weer, of antwoord met /approve of /deny.
     slash_confirm:
       already_resolved: "Hierdie prompt is reeds afgehandel~"
       approve_once: "Eenmalig goedkeur"

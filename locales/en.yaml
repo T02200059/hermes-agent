@@ -396,7 +396,8 @@ gateway:
     title_error_untitled: "\n💡 {error} — session started untitled."
     title_empty_untitled: "\n💡 Title is empty after cleanup — session started untitled."
     tip: "\n✦ Tip: {tip}"
-    paused_left: "\n⚠️ {count} message(s) you sent while the previous conversation was paused are still saved on the previous conversation, not answered. To run them: /resume {session_id}, then {discard}."
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    paused_left: "\n💡 {count} message(s) you sent while the previous conversation was paused are still saved on the previous conversation, not answered. To run them: /resume {session_id}, then {discard}."
   restart:
     in_progress: "⏳ Gateway restart already in progress..."
     restarting: "🔄 Restarting gateway. If you aren't notified within 60 seconds, restart from the console with `hermes gateway restart`."
@@ -800,7 +801,8 @@ gateway:
     cron_session_read_only: "💡 This chat belongs to a scheduled job and only runs that job, so your message was not run. Start a new chat to send it."
     workspace_unavailable: "💡 This chat's working folder no longer exists ({path}), so your message was not run. Recreate the folder, or move the chat to another one (`/worktree new` in the CLI, Move to project in the desktop app), then send your message again."
 
-    launch_credentials_unavailable: ⚠️ This chat can't use the API key it was started with any more{detail}, so nothing can run in it. An open chat never switches to a different key on its own, so /retry fails the same way. Use /new to start a new chat on your current key.
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    launch_credentials_unavailable: 💡 This chat can't use the API key it was started with any more{detail}, so nothing can run in it. An open chat never switches to a different key on its own, so /retry fails the same way. Use /new to start a new chat on your current key.
   skills:
     disabled: "The **{name}** skill is installed but disabled.\nEnable it with: `hermes skills config`"
     not_installed: "The **{name}** skill is available but not installed.\nInstall it with: `hermes skills install {install_name}`"
@@ -1166,7 +1168,8 @@ platform:
       resolved_always: "Approved permanently"
       resolved_deny: "Denied"
       no_longer_pending: ⌛ This approval is no longer pending (it timed out or was answered elsewhere)
-      click_failed: ⚠️ Couldn't record your choice. Click again, or answer with /approve or /deny.
+      # [owner] 图标偏好:警告 ⚠️ 改 💡
+      click_failed: 💡 Couldn't record your choice. Click again, or answer with /approve or /deny.
     slash_confirm:
       already_resolved: "This prompt has already been resolved~"
       approve_once: "Approve Once"

@@ -394,7 +394,8 @@ gateway:
     title_error_untitled: "\n💡 {error} — oturum başlıksız başlatıldı."
     title_empty_untitled: "\n💡 Temizlik sonrası başlık boş — oturum başlıksız başlatıldı."
     tip: "\n✦ İpucu: {tip}"
-    paused_left: "\n⚠️ Önceki konuşma duraklatılmışken gönderdiğin {count} mesaj hâlâ önceki konuşmada kayıtlı ve yanıtlanmadı. Çalıştırmak için: /resume {session_id}, ardından {discard}."
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    paused_left: "\n💡 Önceki konuşma duraklatılmışken gönderdiğin {count} mesaj hâlâ önceki konuşmada kayıtlı ve yanıtlanmadı. Çalıştırmak için: /resume {session_id}, ardından {discard}."
   restart:
     in_progress: "⏳ Gateway yeniden başlatma zaten sürüyor..."
     restarting: "🔄 Gateway yeniden başlatılıyor. 60 saniye içinde bildirim almazsanız konsoldan `hermes gateway restart` ile yeniden başlatın."
@@ -793,7 +794,8 @@ gateway:
     no_credentials: "💡 Yapay zekâ model servisine bağlanamadım; bu nedenle mesaj işlenmedi. Yeniden giriş yapmak için /login, farklı bir model seçmek için /model kullanın. Sorun sürerse ana makinede `hermes doctor` çalıştırın."
     cron_session_read_only: "💡 Bu sohbet zamanlanmış bir göreve ait ve yalnızca o görevi çalıştırıyor, bu yüzden mesajın çalıştırılmadı. Göndermek için yeni bir sohbet başlat."
     workspace_unavailable: "💡 Bu sohbetin çalışma klasörü artık yok ({path}), bu yüzden mesajın çalıştırılmadı. Klasörü yeniden oluştur ya da sohbeti başka bir klasöre taşı (CLI'da `/worktree new`, masaüstü uygulamasında “Move to project”), sonra mesajını yeniden gönder."
-    launch_credentials_unavailable: ⚠️ Bu sohbet, başlatıldığı API anahtarını artık kullanamıyor{detail}, bu yüzden içinde hiçbir şey çalıştırılamaz. Açık bir sohbet asla kendiliğinden başka bir anahtara geçmez, bu nedenle /retry de aynı şekilde başarısız olur. Mevcut anahtarınla yeni bir sohbet başlatmak için /new kullan.
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    launch_credentials_unavailable: 💡 Bu sohbet, başlatıldığı API anahtarını artık kullanamıyor{detail}, bu yüzden içinde hiçbir şey çalıştırılamaz. Açık bir sohbet asla kendiliğinden başka bir anahtara geçmez, bu nedenle /retry de aynı şekilde başarısız olur. Mevcut anahtarınla yeni bir sohbet başlatmak için /new kullan.
   skills:
     disabled: "**{name}** skill'i kurulu ancak devre dışı.\nEtkinleştirmek için: `hermes skills config`"
     not_installed: "**{name}** skill'i mevcut ancak kurulu değil.\nKurmak için: `hermes skills install {install_name}`"
@@ -1121,7 +1123,8 @@ platform:
       resolved_always: "Kalıcı olarak onaylandı"
       resolved_deny: "Reddedildi"
       no_longer_pending: ⌛ Bu onay artık beklemede değil (süresi doldu veya başka bir yerde yanıtlandı)
-      click_failed: ⚠️ Seçimin kaydedilemedi. Tekrar tıkla veya /approve ya da /deny ile yanıtla.
+      # [owner] 图标偏好:警告 ⚠️ 改 💡
+      click_failed: 💡 Seçimin kaydedilemedi. Tekrar tıkla veya /approve ya da /deny ile yanıtla.
     slash_confirm:
       already_resolved: "Bu istem zaten sonuçlandırıldı~"
       approve_once: "Bir Kez Onayla"

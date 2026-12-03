@@ -394,7 +394,8 @@ gateway:
     title_error_untitled: "\n💡 {error} — seisiún tosaithe gan teideal."
     title_empty_untitled: "\n💡 Tá an teideal folamh tar éis glanta — seisiún tosaithe gan teideal."
     tip: "\n✦ Leid: {tip}"
-    paused_left: "\n⚠️ Tá {count} teachtaireacht a sheol tú agus an comhrá roimhe ar sos fós sábháilte ar an gcomhrá roimhe, gan freagra. Chun iad a rith: /resume {session_id}, ansin {discard}."
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    paused_left: "\n💡 Tá {count} teachtaireacht a sheol tú agus an comhrá roimhe ar sos fós sábháilte ar an gcomhrá roimhe, gan freagra. Chun iad a rith: /resume {session_id}, ansin {discard}."
   restart:
     in_progress: "⏳ Tá atosú gateway ar siúl cheana féin..."
     restarting: "🔄 Ag atosú gateway. Mura gcuirfear in iúl duit laistigh de 60 soicind, atosaigh ón gconsól le `hermes gateway restart`."
@@ -793,7 +794,8 @@ gateway:
     no_credentials: "💡 Níorbh fhéidir liom ceangal le seirbhís na samhla AI, mar sin níor próiseáladh an teachtaireacht seo. Úsáid /login chun síniú isteach arís, nó /model chun samhail eile a roghnú. Má leanann sé ag teip, rith `hermes doctor` ar an óstach."
     cron_session_read_only: "💡 Baineann an comhrá seo le jab sceidealaithe agus ní ritheann sé ach an jab sin, mar sin níor ritheadh do theachtaireacht. Tosaigh comhrá nua chun í a sheoladh."
     workspace_unavailable: "💡 Níl fillteán oibre an chomhrá seo ann a thuilleadh ({path}), mar sin níor ritheadh do theachtaireacht. Athchruthaigh an fillteán, nó bog an comhrá go ceann eile (`/worktree new` sa CLI, “Move to project” san aip deisce), agus ansin seol do theachtaireacht arís."
-    launch_credentials_unavailable: ⚠️ Ní féidir leis an gcomhrá seo an eochair API ar tosaíodh leis a úsáid a thuilleadh{detail}, mar sin ní féidir aon rud a rith ann. Ní athraíonn comhrá oscailte go heochair eile as a stuaim féin, mar sin teipeann ar /retry ar an mbealach céanna. Úsáid /new chun comhrá nua a thosú le d'eochair reatha.
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    launch_credentials_unavailable: 💡 Ní féidir leis an gcomhrá seo an eochair API ar tosaíodh leis a úsáid a thuilleadh{detail}, mar sin ní féidir aon rud a rith ann. Ní athraíonn comhrá oscailte go heochair eile as a stuaim féin, mar sin teipeann ar /retry ar an mbealach céanna. Úsáid /new chun comhrá nua a thosú le d'eochair reatha.
   skills:
     disabled: "Tá an scil **{name}** suiteáilte ach díchumasaithe.\nCumasaigh í le: `hermes skills config`"
     not_installed: "Tá an scil **{name}** ar fáil ach níl sí suiteáilte.\nSuiteáil í le: `hermes skills install {install_name}`"
@@ -1121,7 +1123,8 @@ platform:
       resolved_always: "Ceadaithe go buan"
       resolved_deny: "Diúltaithe"
       no_longer_pending: ⌛ Níl an cead seo ar feitheamh a thuilleadh (chuaigh sé in éag nó freagraíodh in áit eile é)
-      click_failed: ⚠️ Níorbh fhéidir do rogha a thaifeadadh. Cliceáil arís, nó freagair le /approve nó /deny.
+      # [owner] 图标偏好:警告 ⚠️ 改 💡
+      click_failed: 💡 Níorbh fhéidir do rogha a thaifeadadh. Cliceáil arís, nó freagair le /approve nó /deny.
     slash_confirm:
       already_resolved: "Tá an leid seo réitithe cheana féin~"
       approve_once: "Ceadaigh uair amháin"

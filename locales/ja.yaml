@@ -393,7 +393,8 @@ gateway:
     title_error_untitled: "\n💡 {error} — タイトルなしでセッションを開始しました。"
     title_empty_untitled: "\n💡 クリーンアップ後にタイトルが空になりました — タイトルなしでセッションを開始しました。"
     tip: "\n✦ ヒント: {tip}"
-    paused_left: "\n⚠️ 前の会話が一時停止中に送った {count} 件のメッセージは、前の会話に保存されたまま未回答です。実行するには: /resume {session_id} の後に {discard}。"
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    paused_left: "\n💡 前の会話が一時停止中に送った {count} 件のメッセージは、前の会話に保存されたまま未回答です。実行するには: /resume {session_id} の後に {discard}。"
   restart:
     in_progress: "⏳ ゲートウェイの再起動はすでに進行中です..."
     restarting: "🔄 ゲートウェイを再起動しています。60 秒以内に通知が届かない場合は、コンソールで `hermes gateway restart` を実行してください。"
@@ -792,7 +793,8 @@ gateway:
     no_credentials: "💡 AI モデルサービスに接続できなかったため、このメッセージは処理されませんでした。/login で再度サインインするか、/model で別のモデルを選んでください。失敗が続く場合は、ホストで `hermes doctor` を実行してください。"
     cron_session_read_only: "💡 このチャットはスケジュールされたジョブ専用で、そのジョブしか実行しないため、メッセージは実行されませんでした。送信するには新しいチャットを開始してください。"
     workspace_unavailable: "💡 このチャットの作業フォルダーが見つかりません（{path}）。そのためメッセージは実行されませんでした。フォルダーを作り直すか、チャットを別のフォルダーへ移動してから（CLI では `/worktree new`、デスクトップアプリでは「Move to project」）、もう一度送信してください。"
-    launch_credentials_unavailable: ⚠️ このチャットは開始時の API キーをもう使えないため{detail}、このチャットでは何も実行できません。開いているチャットが自動で別のキーに切り替わることはないので、/retry でも同じように失敗します。/new で現在のキーを使う新しいチャットを始めてください。
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    launch_credentials_unavailable: 💡 このチャットは開始時の API キーをもう使えないため{detail}、このチャットでは何も実行できません。開いているチャットが自動で別のキーに切り替わることはないので、/retry でも同じように失敗します。/new で現在のキーを使う新しいチャットを始めてください。
   skills:
     disabled: "**{name}** スキルはインストールされていますが無効です。\n有効化するには: `hermes skills config`"
     not_installed: "**{name}** スキルは利用可能ですがインストールされていません。\nインストールするには: `hermes skills install {install_name}`"
@@ -1120,7 +1122,8 @@ platform:
       resolved_always: "永続的に承認"
       resolved_deny: "拒否"
       no_longer_pending: ⌛ この承認はもう保留中ではありません（期限切れ、または別の場所で回答済み）
-      click_failed: ⚠️ 選択を記録できませんでした。もう一度クリックするか、/approve または /deny で回答してください。
+      # [owner] 图标偏好:警告 ⚠️ 改 💡
+      click_failed: 💡 選択を記録できませんでした。もう一度クリックするか、/approve または /deny で回答してください。
     slash_confirm:
       already_resolved: "このプロンプトはすでに処理済みです~"
       approve_once: "一度だけ承認"

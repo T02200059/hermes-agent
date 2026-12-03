@@ -394,7 +394,8 @@ gateway:
     title_error_untitled: "\n💡 {error} — sessione avviata senza titolo."
     title_empty_untitled: "\n💡 Il titolo è vuoto dopo la pulizia — sessione avviata senza titolo."
     tip: "\n✦ Suggerimento: {tip}"
-    paused_left: "\n⚠️ {count} messaggio/i inviati mentre la conversazione precedente era in pausa sono ancora salvati nella conversazione precedente, senza risposta. Per eseguirli: /resume {session_id}, poi {discard}."
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    paused_left: "\n💡 {count} messaggio/i inviati mentre la conversazione precedente era in pausa sono ancora salvati nella conversazione precedente, senza risposta. Per eseguirli: /resume {session_id}, poi {discard}."
   restart:
     in_progress: "⏳ Riavvio del gateway già in corso..."
     restarting: "🔄 Riavvio del gateway. Se non ricevi una notifica entro 60 secondi, riavvia dalla console con `hermes gateway restart`."
@@ -793,7 +794,8 @@ gateway:
     no_credentials: "💡 Non sono riuscito a connettermi al servizio del modello AI, quindi questo messaggio non è stato elaborato. Usa /login per accedere di nuovo, oppure /model per scegliere un altro modello. Se continua a fallire, esegui `hermes doctor` sull'host."
     cron_session_read_only: "💡 Questa chat appartiene a un'attività pianificata ed esegue solo quella, quindi il tuo messaggio non è stato eseguito. Avvia una nuova chat per inviarlo."
     workspace_unavailable: "💡 La cartella di lavoro di questa chat non esiste più ({path}), quindi il tuo messaggio non è stato eseguito. Ricrea la cartella o sposta la chat in un'altra (`/worktree new` nella CLI, «Move to project» nell'app desktop), poi invia di nuovo il messaggio."
-    launch_credentials_unavailable: ⚠️ Questa chat non può più usare la chiave API con cui è stata avviata{detail}, quindi non può più eseguire nulla. Una chat aperta non passa mai da sola a una chiave diversa, quindi /retry fallisce allo stesso modo. Usa /new per avviare una nuova chat con la tua chiave attuale.
+    # [owner] 图标偏好:警告 ⚠️ 改 💡
+    launch_credentials_unavailable: 💡 Questa chat non può più usare la chiave API con cui è stata avviata{detail}, quindi non può più eseguire nulla. Una chat aperta non passa mai da sola a una chiave diversa, quindi /retry fallisce allo stesso modo. Usa /new per avviare una nuova chat con la tua chiave attuale.
   skills:
     disabled: "La skill **{name}** è installata ma disattivata.\nAttivala con: `hermes skills config`"
     not_installed: "La skill **{name}** è disponibile ma non installata.\nInstallala con: `hermes skills install {install_name}`"
@@ -1121,7 +1123,8 @@ platform:
       resolved_always: "Approvato in modo permanente"
       resolved_deny: "Negato"
       no_longer_pending: ⌛ Questa approvazione non è più in attesa (è scaduta o ha ricevuto risposta altrove)
-      click_failed: ⚠️ Impossibile registrare la tua scelta. Fai di nuovo clic o rispondi con /approve o /deny.
+      # [owner] 图标偏好:警告 ⚠️ 改 💡
+      click_failed: 💡 Impossibile registrare la tua scelta. Fai di nuovo clic o rispondi con /approve o /deny.
     slash_confirm:
       already_resolved: "Questa richiesta è già stata risolta~"
       approve_once: "Approva una volta"
