@@ -1,7 +1,7 @@
 """Feishu skill approval gate - owner customization.
 
 Strict skill approval for gateway Feishu sessions when the active profile is
-on the ``feishu.skill_approval.profiles`` whitelist in overlay.yaml (legacy patch_feishu_profile.yaml as fallback).
+on the ``feishu.skill_approval.profiles`` whitelist in overlay.yaml.
 
 Behavior (v2):
 - Only ``skill_manage`` write actions are gated (not skills_list / skill_view).
@@ -22,9 +22,8 @@ Behavior (v2):
   retry or jailbreak in the same turn.
 - YOLO does not bypass this gate.
 
-Config source (prefer overlay): ``~/.hermes/overlay.yaml`` →
-``feishu.skill_approval``; fall back to ``~/.hermes/patch_feishu_profile.yaml``
-for pre-migration installs (profile-level, not global).
+Config source: ``~/.hermes/overlay.yaml`` →
+``feishu.skill_approval`` (legacy patch_feishu_profile.yaml retired).
 
 Integration:
 - pre_tool_call hook in owner-extensions (runs the gate, returns block or None)
@@ -43,7 +42,7 @@ import fnmatch
 import logging
 import threading
 from contextlib import contextmanager
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Any, Optional, Sequence, Set
 
 logger = logging.getLogger(__name__)
 
@@ -77,34 +76,22 @@ _timeout_patched = False
 
 
 # ---------------------------------------------------------------------------
-# Config (overlay.yaml feishu.skill_approval first; legacy file as fallback)
+# Config (overlay.yaml feishu.skill_approval)
 # ---------------------------------------------------------------------------
 
-def _load_skill_approval_cfg() -> Dict[str, Any]:
-    """Load ``feishu.skill_approval`` — overlay.yaml first, then legacy file."""
-    # 1) Prefer overlay / load_patch_config (same file as bot_menu etc.)
+def _load_skill_approval_cfg() -> dict[str, Any]:
+    """Load ``feishu.skill_approval`` — overlay.yaml only (legacy retired)."""
     try:
         from owner.patch_config import load_patch_config
 
         data = load_patch_config() or {}
         feishu = data.get("feishu", {})
-        if isinstance(feishu, dict) and "skill_approval" in feishu:
-            cfg = feishu.get("skill_approval")
+        if isinstance(feishu, dict):
+            cfg = feishu.get("skill_approval", {})
             return cfg if isinstance(cfg, dict) else {}
     except Exception:
         pass
-    # 2) Legacy fallback: patch_feishu_profile.yaml
-    try:
-        from owner.patch_config import load_patch_feishu_profile_config
-
-        data = load_patch_feishu_profile_config() or {}
-        feishu = data.get("feishu", {})
-        if not isinstance(feishu, dict):
-            return {}
-        cfg = feishu.get("skill_approval", {})
-        return cfg if isinstance(cfg, dict) else {}
-    except Exception:
-        return {}
+    return {}
 
 
 # Backward compat alias
@@ -121,7 +108,7 @@ def get_timeout_seconds() -> int:
     return max(val, 1)
 
 
-def get_allow_skills() -> List[str]:
+def get_allow_skills() -> list[str]:
     """Skill allow-list from ``feishu.skill_approval.allow_skills``.
 
     Exact names and fnmatch globs (e.g. ``xy-*``). The gate is whitelist
@@ -248,7 +235,7 @@ def _get_origin_chat_id() -> str:
 # Escalation decision
 # ---------------------------------------------------------------------------
 
-def should_escalate(tool_name: str, args: Optional[Dict[str, Any]]) -> bool:
+def should_escalate(tool_name: str, args: Optional[dict[str, Any]]) -> bool:
     """Whether this tool call must wait for human approval."""
     if tool_name != "skill_manage":
         return False
@@ -272,7 +259,7 @@ def should_escalate(tool_name: str, args: Optional[Dict[str, Any]]) -> bool:
     return skill_matches_allowlist(name, allow)
 
 
-def build_approval_message(args: Optional[Dict[str, Any]]) -> str:
+def build_approval_message(args: Optional[dict[str, Any]]) -> str:
     args = args or {}
     action = str(args.get("action") or "?").strip()
     name = str(args.get("name") or "?").strip()
@@ -290,7 +277,7 @@ def build_approval_message(args: Optional[Dict[str, Any]]) -> str:
     return " ".join(parts)
 
 
-def rule_key_for_args(args: Optional[Dict[str, Any]]) -> str:
+def rule_key_for_args(args: Optional[dict[str, Any]]) -> str:
     action = str((args or {}).get("action") or "unknown").strip() or "unknown"
     return f"skill_manage:{action}"
 
@@ -570,7 +557,7 @@ def _make_home_approval_notify(
     *,
     action: str,
     name: str,
-    args: Dict[str, Any],
+    args: dict[str, Any],
     profile: str,
     origin_chat_id: str,
 ):
@@ -623,7 +610,7 @@ def _make_home_approval_notify(
 # Main gate (called from pre_tool_call)
 # ---------------------------------------------------------------------------
 
-def run_gate(tool_name: str, args: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def run_gate(tool_name: str, args: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
     """Run the skill approval gate.
 
     Returns:

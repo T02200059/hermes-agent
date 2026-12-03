@@ -9,12 +9,12 @@ from owner.feishu import profile_routing as pr
 
 @pytest.fixture
 def overlay_sources(monkeypatch):
-    state = {"overlay": {}, "patch": {}}
+    state = {"overlay": {}}
 
     def _load():
-        return state["overlay"], state["patch"]
+        return state["overlay"]
 
-    monkeypatch.setattr(pr, "_load_overlay_and_patch", _load, raising=True)
+    monkeypatch.setattr(pr, "_load_overlay", _load, raising=True)
     monkeypatch.delenv("FEISHU_APP_ID", raising=False)
     return state
 
@@ -66,24 +66,9 @@ def test_synthesizes_endpoints_and_hub_only(overlay_sources, monkeypatch):
     assert pr.resolve_profile_route("", "ou_whitelist", "p2p") is None
 
 
-def test_patch_fallback_when_overlay_empty(overlay_sources, monkeypatch):
+def test_no_fallback_when_overlay_empty(overlay_sources, monkeypatch):
+    """Legacy patch_feishu_profile.yaml retired: overlay empty → empty routing, no silent takeover."""
     monkeypatch.setenv("FEISHU_APP_ID", "cli_x")
-    overlay_sources["patch"] = {
-        "fleet_profiles": {
-            "liruiyang": {
-                "api_server": {"url": "http://127.0.0.1:26028", "api_key": "p"},
-            }
-        },
-        "feishu": {
-            "bots": {
-                "cli_x": {
-                    "user_routing": {
-                        "user_profile_routes": {"ou_li": "liruiyang"},
-                    }
-                }
-            }
-        },
-    }
     cfg = pr._load_routing_config()
-    assert cfg["profile_endpoints"]["liruiyang"]["api_key"] == "p"
-    assert pr.resolve_profile_route("", "ou_li")[0] == "liruiyang"
+    assert cfg == {}
+    assert pr.resolve_profile_route("", "ou_li") is None

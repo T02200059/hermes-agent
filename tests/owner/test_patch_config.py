@@ -17,10 +17,8 @@ def hermes_home(tmp_path, monkeypatch):
     from owner import patch_config as pc
 
     pc.invalidate_owner_config_cache()
-    pc.invalidate_patch_feishu_profile_config_cache()
     yield home
     pc.invalidate_owner_config_cache()
-    pc.invalidate_patch_feishu_profile_config_cache()
 
 
 def test_load_owner_config_no_shell(hermes_home: Path):

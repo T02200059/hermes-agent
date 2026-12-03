@@ -151,7 +151,7 @@ explainers:
 
 # ── C06 LDAP（API identity 门；仓内默认关）──────────────────────────────────
 # 连接字段可进仓；勿写密码。启用：enabled:true 或 HERMES_LDAP_ENABLED=1。
-# 本机不写 fleet_profiles/user_routing；node010 路由仍可能回落 patch_feishu_profile。
+# 本机不写 fleet_profiles/user_routing；node010 路由主源为 overlay.yaml（legacy patch_feishu_profile 已退役）。
 ldap:
   enabled: false
   host: "10.10.100.150"

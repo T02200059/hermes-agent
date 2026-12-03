@@ -36,9 +36,6 @@ def test_env_enabled_and_host_override(monkeypatch):
     import owner.patch_config as pc
 
     monkeypatch.setattr(pc, "load_owner_config", lambda force=False: {})
-    monkeypatch.setattr(
-        pc, "load_patch_feishu_profile_config", lambda force=False: {}
-    )
 
     cfg = la._load_ldap_config()
     assert cfg["enabled"] is True
@@ -65,9 +62,6 @@ def test_env_overrides_yaml_host(monkeypatch):
             }
         },
     )
-    monkeypatch.setattr(
-        pc, "load_patch_feishu_profile_config", lambda force=False: {}
-    )
     monkeypatch.setenv("HERMES_LDAP_HOST", "from.env")
     monkeypatch.setenv("HERMES_LDAP_ENABLED", "true")
 
@@ -91,9 +85,6 @@ def test_gate_respects_env_enabled_with_mock_bind(monkeypatch):
                 "enforce": "always",
             }
         },
-    )
-    monkeypatch.setattr(
-        pc, "load_patch_feishu_profile_config", lambda force=False: {}
     )
     monkeypatch.setattr(la, "_ldap_config_broken_reason", lambda: None)
     # yaml says disabled → allow without bind

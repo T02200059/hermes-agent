@@ -20,12 +20,6 @@ logger = logging.getLogger(__name__)
 _PATCH_TTL_SECONDS = 60
 
 _cache: dict[str, Any] = {"path": None, "mtime": None, "data": None, "last_load": 0}
-_feishu_profile_cache: dict[str, Any] = {
-    "path": None,
-    "mtime": None,
-    "data": None,
-    "last_load": 0,
-}
 
 
 def _load_yaml_file(
@@ -100,22 +94,6 @@ def invalidate_owner_config_cache() -> None:
 def invalidate_patch_owner_config_cache() -> None:
     """Back-compat alias for :func:`invalidate_owner_config_cache`."""
     invalidate_owner_config_cache()
-
-
-def load_patch_feishu_profile_config(force: bool = False) -> dict[str, Any]:
-    """Load ``~/.hermes/patch_feishu_profile.yaml`` (top-level dict; used later by C05/C06)."""
-    return _load_yaml_file(
-        _feishu_profile_cache,
-        "patch_feishu_profile.yaml",
-        force=force,
-    )
-
-
-def invalidate_patch_feishu_profile_config_cache() -> None:
-    """Force the next loader call to re-read patch_feishu_profile.yaml from disk."""
-    _feishu_profile_cache["mtime"] = None
-    _feishu_profile_cache["data"] = None
-    _feishu_profile_cache["last_load"] = 0
 
 
 def apply_owner_overlay(config: dict[str, Any]) -> dict[str, Any]:

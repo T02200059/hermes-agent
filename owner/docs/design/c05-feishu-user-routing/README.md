@@ -17,7 +17,7 @@
 | 项 | 决定 |
 |----|------|
 | 路由实现策略 | **方案②**：照迁旧 owner HTTP 舰队路由（`resolve` → `POST …/v1/feishu/inbound`）；**不接**官方同进程 multiplex 送达 |
-| 配置主源 | **`overlay.yaml`**（C01 `load_owner_config`）；`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除，无回落 |
+| 配置主源 | **`overlay.yaml`**（C01 `load_owner_config`）；`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链），无回落 |
 | **人卡主结构** | 顶层 **`fleet_profiles.<ldap_uid>`**：每人下挂 `ldap` / `docker` / `api_server` / `hub_only`；**主键 = LDAP uid** |
 | 全局 LDAP | 顶层 **`ldap:`** 只做连接 / enforce（认证怎么连）；**不**塞每人路由 |
 | 飞书节 | **`feishu.bots.<app_id>.user_routing`** 只留 `ou_*`→uid、chat、`default_profile`、以及可选的飞书侧 `whitelist`（或改读人卡 `hub_only.feishu`）；**`profile_endpoints` 从 `fleet_profiles` 推导**，不再平行抄一份 |
@@ -254,7 +254,7 @@ feishu:
 | 子容器 | `inject_inbound` + api_server doorway |
 
 v2：逻辑放 `owner/feishu/profile_routing.py`；官方 adapter / api_server **薄胶水**（`# [owner] C05`）。
-配置加载：**只读 overlay** 的 `fleet_profiles` + `user_routing`；`patch_feishu_profile.yaml` 已于 2026-11-17 退役删除。
+配置加载：**只读 overlay** 的 `fleet_profiles` + `user_routing`；`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链）。
 **C05 不**实现 LDAP 认证、不读 `hub_only.api` / 旧 `api_identity` 作主路径。
 
 ## 复用官方的策略（已锁定）
@@ -309,7 +309,7 @@ v2：逻辑放 `owner/feishu/profile_routing.py`；官方 adapter / api_server *
 - [x] C05a：overlay 加载 `fleet_profiles` + `user_routing`；endpoints 从 `api_server` 推导
 - [x] C05a：`hub_only.feishu`（及可选 ou whitelist）参与 resolve
 - [x] C05a：单测夹具用假 `fleet_profiles`（无真 key / ou）
-- [x] C05b：node010 已从 patch 迁到 overlay 人卡；2026-11-17 旧 patch 文件已删除（备份 `/data/hermes/backups/patch_feishu_profile.yaml.retired-*`）
+- [x] C05b：node010 已从 patch 迁到 overlay 人卡；旧 patch 文件已退役（node010 侧备份 `/data/hermes/backups/patch_feishu_profile.yaml.retired-*`；本机侧 2026-12-03 摘 loader 回落并删文件与软链）
   - 2026-11-06：正式 overlay 已启用；13 个短名 Linux 用户和容器已对齐；`liry` / `wuyj` 容器已停；Viking 保持方案 B
   - 2026-11-06：三层挂载已验收：home → `/root`、`profiles/<uid>` → `/root/.hermes`（后叠挂）、代码/venv RO；`/data/hermes/compose/docker-compose.fleet-<uid>.yml` 软链已建；探针通过，`/health` 13/13 = 200
   - 切流时代码 tip 为 `7be19213ff`；后续 PM 兼容修复 `8cfb9d975b` 已进 gitlab。映射与回退矩阵见 c05b-node010-plan.md

@@ -69,9 +69,6 @@ def live_cfg(monkeypatch):
     import owner.patch_config as pc
 
     monkeypatch.setattr(pc, "load_owner_config", lambda force=False: {})
-    monkeypatch.setattr(
-        pc, "load_patch_feishu_profile_config", lambda force=False: {}
-    )
     monkeypatch.setattr(la, "_ldap_config_broken_reason", lambda: None)
 
     cfg = la._load_ldap_config()

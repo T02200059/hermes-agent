@@ -3,8 +3,7 @@
 Design: ``owner/docs/design/c06-ldap-identity-auth/README.md``.
 
 v2 adaptations vs historical owner notes:
-  - Config primary source is overlay.yaml top-level ``ldap:``; patch_feishu_profile
-    is migration fallback only.
+  - Config source is overlay.yaml top-level ``ldap:`` (legacy patch_feishu_profile retired).
   - Routing tables come from C05 ``fleet_profiles`` synthesis (hub_only.api /
     api_server) — this module never reads identity_routes itself.
   - Official ``api_server.py`` only imports :func:`ldap_gate` via thin glue.
@@ -140,30 +139,20 @@ def _apply_ldap_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def _load_ldap_config() -> dict[str, Any]:
-    """Load top-level ``ldap:`` — overlay first, then patch fallback, then env.
+    """Load top-level ``ldap:`` — overlay.yaml only (legacy retired), then env.
 
     Fail-open on loader errors → ``{}`` (gate treats empty + enabled false as
     open). Env overrides always win for the keys they set.
     """
     section: dict[str, Any] = {}
     try:
-        from owner.patch_config import (
-            load_owner_config,
-            load_patch_feishu_profile_config,
-        )
+        from owner.patch_config import load_owner_config
 
-        for loader in (load_owner_config, load_patch_feishu_profile_config):
-            raw = loader()
-            if not isinstance(raw, dict):
-                continue
+        raw = load_owner_config()
+        if isinstance(raw, dict):
             found = raw.get("ldap")
-            if isinstance(found, dict) and found:
+            if isinstance(found, dict):
                 section = dict(found)
-                break
-            # empty dict section still "configured but empty" — prefer explicit over missing
-            if isinstance(found, dict) and "ldap" in raw:
-                section = dict(found)
-                break
     except Exception:
         section = {}
     return _apply_ldap_env_overrides(section)
@@ -176,7 +165,6 @@ def _hermes_yaml_paths() -> list:
 
         home = get_hermes_home()
         paths.append(home / "overlay.yaml")
-        paths.append(home / "patch_feishu_profile.yaml")
     except Exception:
         pass
     return paths

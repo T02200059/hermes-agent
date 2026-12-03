@@ -9,8 +9,8 @@
   - 顶层 ``fleet_profiles.<ldap_uid>``：人卡（``api_server`` / ``hub_only`` / ``docker``）
   - ``feishu.bots.<app_id>.user_routing``：``ou_*``→uid、chat、default、可选飞书 whitelist
   - endpoints **从** ``fleet_profiles.*.api_server`` **推导**
-  - 回落：``patch_feishu_profile.yaml``（与 C09 同模式）；旧 ``profile_endpoints`` /
-    ``identity_*`` 只读别名
+  - 旧 ``profile_endpoints`` / ``identity_*`` 只读别名；legacy
+    ``patch_feishu_profile.yaml`` 已退役，不再回落
 
 C05 **不**接 LDAP / ``ldap_gate``；``hub_only.api`` 可解析供 C06，飞书路径只用
 ``hub_only.feishu`` ∪ open_id whitelist。
@@ -48,47 +48,35 @@ FEISHU_INBOUND_SCHEMA_VERSION = 1
 _last_good_routing_config: dict[str, Any] = {}
 
 
-def _load_overlay_and_patch() -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return ``(overlay, patch)``; both empty on hard failure (logged ERROR)."""
+def _load_overlay() -> dict[str, Any]:
+    """Return overlay.yaml sections; empty on hard failure (logged ERROR)."""
     overlay: dict[str, Any] = {}
-    patch: dict[str, Any] = {}
     try:
-        from owner.patch_config import (
-            load_owner_config,
-            load_patch_feishu_profile_config,
-        )
+        from owner.patch_config import load_owner_config
 
         raw_o = load_owner_config()
-        raw_p = load_patch_feishu_profile_config()
         if isinstance(raw_o, dict):
             overlay = raw_o
-        if isinstance(raw_p, dict):
-            patch = raw_p
     except Exception:
         logger.error(
-            "[Feishu] failed to load overlay/patch for profile routing; "
+            "[Feishu] failed to load overlay for profile routing; "
             "see exc — caller may fall back to last-good config",
             exc_info=True,
         )
         raise
-    return overlay, patch
+    return overlay
 
 
-def _pick_fleet_profiles(
-    overlay: dict[str, Any], patch: dict[str, Any]
-) -> dict[str, Any]:
-    """Prefer overlay ``fleet_profiles``; fall back to patch."""
-    for src in (overlay, patch):
-        fp = src.get("fleet_profiles")
-        if isinstance(fp, dict) and fp:
-            return fp
+def _pick_fleet_profiles(overlay: dict[str, Any]) -> dict[str, Any]:
+    """Read overlay ``fleet_profiles`` (legacy patch file retired)."""
+    fp = overlay.get("fleet_profiles")
+    if isinstance(fp, dict) and fp:
+        return fp
     return {}
 
 
-def _pick_user_routing_section(
-    overlay: dict[str, Any], patch: dict[str, Any]
-) -> dict[str, Any]:
-    """Load ``feishu.bots.<FEISHU_APP_ID>.user_routing`` (overlay then patch).
+def _pick_user_routing_section(overlay: dict[str, Any]) -> dict[str, Any]:
+    """Load ``feishu.bots.<FEISHU_APP_ID>.user_routing`` from overlay.
 
     Falls back to legacy flat ``feishu.user_routing`` when ``bots`` is absent.
     """
@@ -114,11 +102,7 @@ def _pick_user_routing_section(
         routing = feishu_cfg.get("user_routing", {})
         return routing if isinstance(routing, dict) else {}
 
-    for src in (overlay, patch):
-        routing = _from(src)
-        if routing:
-            return routing
-    return {}
+    return _from(overlay)
 
 
 def _hub_only_flags(card: Any) -> tuple[bool, bool]:
@@ -243,9 +227,9 @@ def _load_routing_config() -> dict[str, Any]:
     """
     global _last_good_routing_config
     try:
-        overlay, patch = _load_overlay_and_patch()
-        fleet = _pick_fleet_profiles(overlay, patch)
-        routing = dict(_pick_user_routing_section(overlay, patch))
+        overlay = _load_overlay()
+        fleet = _pick_fleet_profiles(overlay)
+        routing = dict(_pick_user_routing_section(overlay))
         endpoints = _derive_profile_endpoints(
             fleet, routing.get("profile_endpoints")
         )

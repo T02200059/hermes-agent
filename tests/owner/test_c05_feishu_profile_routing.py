@@ -289,7 +289,7 @@ class TestLoadFailureLastGood:
         def _boom():
             raise RuntimeError("overlay broken")
 
-        monkeypatch.setattr(pr, "_load_overlay_and_patch", _boom)
+        monkeypatch.setattr(pr, "_load_overlay", _boom)
         got = pr._load_routing_config()
         assert got["user_profile_routes"]["ou_a"] == "yangtb"
         assert got["profile_endpoints"]["yangtb"]["url"] == "http://127.0.0.1:26027"
