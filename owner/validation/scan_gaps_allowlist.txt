@@ -43,8 +43,7 @@ tests/owner/test_skill_script_approval.py|owner/validation/coverage_gaps.txt
 # 扫描器自身的判定逻辑测试：全部路径样字符串均为夹具
 tests/owner/test_scan_gaps.py|
 
-# ── profile overlay 缺失（用户拍板 2026-12-02 暂不处理；启用时删除这 4 行即可）──
-profiles/fallback/overlay.yaml|缺失
-profiles/swagger-checker/overlay.yaml|缺失
-profiles/testc05/overlay.yaml|缺失
-profiles/viking-curator/overlay.yaml|缺失
+# ── profile overlay 缺失 ──
+# （4 条登记已于 2026-12-03 用户拍板补链后摘除：fallback / swagger-checker /
+#   testc05 / viking-curator 均已建 overlay.yaml 软链 → ~/.hermes/overlay.yaml，
+#   扫描自然通过，无需 allowlist。）

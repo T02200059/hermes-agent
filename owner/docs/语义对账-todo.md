@@ -154,21 +154,43 @@
     ② `a881f7b8c0` C39 loader 单源化（16:43）——overlay 主配置齐全，重启前后行为
     零变化，无需急重启；③ `bb8f922fbc` 纯文档无运行时影响。远端 C31（node010 Docker
     profile 网关软重启）超出本机进程核对范围，另按运维节奏处理。D1 勾选。
-- [ ] **D2** · stream_guard 灰度命中误伤率人工抽样
-  - 现状：灰度期唯一一次命中（2026-09-18，session `20260918_140934_2aca9347`，
+- [x] **D2** · stream_guard 灰度命中误伤率人工抽样
+  - 现状（核验前）：灰度期唯一一次命中（2026-09-18，session `20260918_140934_2aca9347`，
     1,205 字符，warn_only）**未逐条人工核验**（记忆日志 2026-12-02 注明）。
-    `action=interrupt` 已开闸，后续每条命中都应抽样核验。
   - 入口：`logs/gateway.error.log` grep "stream_guard trip"
+  - **核验结论（2026-12-03）**：全量日志（`gateway.error.log` 239M + 全部轮转/旁路日志）
+    `stream_guard trip` 仅此 1 条。取该 turn 归档会话（openviking
+    `user/yangtb/sessions/20260918_140934_2aca9347/history/archive_001`）逐条核对：
+    该命中系**护栏自验命中**——本轮任务即「构建最小复读 case 在飞书实测护栏」，助手在
+    回复代码块内故意注入 30 行复读文本（`END OF THINKING. WRITING RESPONSE. (stop)
+    ฅ^•ﻌ•^ฅ`，48 字符/行），窗口 1,205 字符恰为累计越过 `min_stream_chars=1200` 即评，
+    S1=22.4/KB、S2=×14.9 与注入内容精确对应，trip 后 0.8s 飞书告警卡片按设计发出。
+    **判定：设计内真阳性，不计误伤。灰度期有机（非自注入）命中 0 次、误伤 0 次。**
+    设计稿 §6「在线」段已同步核验结论。后续 `action=interrupt` 下的每条命中仍应
+    逐条核验（原纪律不变，可沿用本条的同款取数路径：trip 行 → openviking 归档会话）。
 
 ## E. 决策遗留
 
-- [ ] **E1** · 4 个 profile overlay 缺失最终处置（fallback / swagger-checker / testc05 / viking-curator）
-  - 现状：用户拍板暂不处理（2026-12-02），scan_gaps allowlist 登记。这 4 个 profile
-    当前未运行；一旦启用需先补 overlay 软链（删 allowlist 行即可恢复扫描提醒）。
-- [ ] **E2** · stream_guard logger 旧名是否随迁移改名
-  - 现状：运行日志 logger 名仍为 `hermes_plugins.owner_extensions.stream_guard`（代码已迁
-    `owner/stream_guard`，logger 名未随迁）。无害但观测口径与代码位置不符；改名会断开
-    2026-09-18 起的历史日志连续性，需权衡。
+- [x] **E1** · 4 个 profile overlay 缺失最终处置（fallback / swagger-checker / testc05 / viking-curator）
+  - 原现状：用户拍板暂不处理（2026-12-02），scan_gaps allowlist 登记。
+  - **复核（2026-12-03）**：实态与登记一致——4 个 profile 目录均仍无 `overlay.yaml`，
+    `gateway list` 仅 default 在运行、4 者均 not running；allowlist 4 行在位。
+  - **处置（2026-12-03 用户拍板「profile overlay 补充一下」）**：4 个 profile 均已建
+    `overlay.yaml` 软链 → `~/.hermes/overlay.yaml`（与 hermesxiyun 同款）；逐 profile
+    验证 `load_owner_config()` 由空恢复 6 章节（checkpoints/explainers/feishu/feishu_card/
+    image_gen/ldap）；allowlist 4 行摘除（留注释存迹），scan_gaps 复跑 profile 类发现
+    清零。E1 关闭，allowlist 恢复「仅登记确需豁免项」的常态。
+- [x] **E2** · stream_guard logger 旧名是否随迁移改名
+  - 原记载：运行日志 logger 名仍为 `hermes_plugins.owner_extensions.stream_guard`
+    （代码已迁 `owner/stream_guard`，logger 名未随迁），改名会断历史日志连续性，需权衡。
+  - **核验结论（2026-12-03）：取舍前提已失效，无需决策，自然消解。**
+    ① 代码侧无任何硬编码旧 logger 名——`owner/stream_guard/__init__.py:70` 用
+    `logging.getLogger(__name__)`，模块路径迁移时 logger 名已随之切换（今后输出为
+    `owner.stream_guard`），不存在「要不要改名」的待决动作；
+    ② 全量 `gateway.error.log`（239M）中旧名仅出现 **1 次**（即 2026-09-18 那条 trip，
+    迁移前 emits），迁移后新旧名日志无混写问题；
+    ③ 历史连续性：旧名行原样保留、新名行自然用新名，grep 双名即可覆盖全史，无断链。
+    E2 关闭。
 - [ ] **E3** · `owner/scripts/upstream_sync.py` 的 `owner.sync.*` 包从未存在
   - 现状：脚本 import 十个不存在模块，运行必炸；用户拍板「临时脚本先不管」。该脚本属
     「可忽略（现网 paused/不用）」——最终废或重建时决策。
@@ -176,4 +198,5 @@
 ---
 
 *登记时间：2026-12-03 · 建立动机：2026-12-02 试运行 merge 暴露的语义级疏漏无静态判据，需逐项对账收口。*
-*2026-12-03 完成：A2 ✅ · A3 ✅ · A1 ✅（漂移已修正，⑤ locale 残留 3 键全扫清零）· A4 ✅ · B1 ✅ · B2 ✅（46 token 全存在、抽验范围吻合）· C1 ✅（5 处 hygiene 删键滞后已修正）· D1 ✅（差集：locale 三键待软重启；C39 行为零变化）。剩余未勾：D2、E1–E3。*
+*2026-12-03 完成：A2 ✅ · A3 ✅ · A1 ✅（漂移已修正，⑤ locale 残留 3 键全扫清零）· A4 ✅ · B1 ✅ · B2 ✅（46 token 全存在、抽验范围吻合）· C1 ✅（5 处 hygiene 删键滞后已修正）· D1 ✅（差集：locale 三键待软重启；C39 行为零变化）。*
+*2026-12-03（第二批）：D2 ✅（唯一命中核验为护栏自验真阳性，灰度期有机命中/误伤均 0）· E2 ✅（取舍前提失效自然消解，无需决策）· E1 ✅（用户拍板补链：4 profile overlay 软链建齐 + allowlist 摘除 + scan_gaps 复跑清零）。剩余未勾：E3（用户拍板「临时脚本先不管」，废/重建时决策）。*

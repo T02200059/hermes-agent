@@ -382,7 +382,11 @@ C2 的「transform 先于 `_persist_session`」语义由 `agent/turn_finalizer.p
 
 - `action: warn_only` 灰度期（2026-09-18 起）命中 **1** 次：2026-09-18 14:17:43，
   session `20260918_140934_2aca9347`，text 通道 1,205 字符，S1=22.4/KB、S2=×14.9、votes=2，
-  `action=warn_only` 未中止。命中信号形态与事故同类；该条误伤与否未做逐条人工核验
+  `action=warn_only` 未中止。**已逐条人工核验（2026-12-03）**：该命中系护栏自验——
+  本轮任务即「构建最小复读 case 在飞书实测护栏」，助手在回复代码块内故意注入 30 行
+  复读文本（`END OF THINKING. WRITING RESPONSE. (stop) ฅ^•ﻌ•^ฅ`，48 字符/行），
+  窗口 1,205 字符恰为累计越过 `min_stream_chars=1200` 即评，信号与注入内容精确对应。
+  **判定：设计内真阳性，不计误伤。灰度期有机命中 0 次、误伤 0 次。**
 - 验收标准：真阳性 ≥ 1（复现今日形态）；误伤率 0；每次事故恰好 1 条用户通知；
   `request_stop` 后下一轮正常对话不受影响（latch 按 turn 重挂，已由单测覆盖）
 - 当前 `action: interrupt` 已生效（代码 DEFAULTS，overlay 无覆盖）。「用户 Ctrl-C 与闸门中断的区分」
