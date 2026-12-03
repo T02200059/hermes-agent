@@ -107,27 +107,53 @@
     未跟文档计数；已修正计数 14→15）。c06 E2E 负向通过、正向 1 skip（`HERMES_LDAP_E2E_PASSWORD` 未设，
     属设计内凭据门控）；「uv run pytest」按同解释器 `.venv/bin/python -m pytest` 等价
     代跑。B1 勾选。
-- [ ] **B2** · todo.md 登记的 tip hash 与 git 实际提交匹配
+- [x] **B2** · todo.md 登记的 tip hash 与 git 实际提交匹配
   - 方法：提取 `tip [0-9a-f]{10}` 样 token，`git cat-file -t` 验存在、`git show --stat`
     比对改动范围与条目描述。半自动（可写成脚本，暂列对账）。
   - 入口：`owner/docs/owner改动清单-todo.md`
+  - **结论（2026-12-03）**：提取全部 10-hex token 去重得 **46 个**，`git cat-file -t`
+    全部为 commit（无 blob/树误匹配，日期 2026-10-22 ~ 11-27 与登记语境一致）。
+    范围抽验 4 个（`df7c06b8bf` C35 鉴权 → queue_card.py +107；`472f69e731` C26
+    跳写回鲜 → hermes_cli/models.py；`b757e421b2` C17 cd 前缀 → predictor；
+    `26d3f202cc` C27 冻卡 → resume_card.py +201）改动文件与条目描述全部吻合。
+    C36 审查批内联 hash（10 个）逐一对号。B2 勾选。
 
 ## C. 配置声明 vs overlay 实际
 
-- [ ] **C1** · 文档中「overlay.yaml 已配 / 已开」的键逐项核对
+- [x] **C1** · 文档中「overlay.yaml 已配 / 已开」的键逐项核对
   - 已知样例：c14 文档「`stream_reasoning_deltas` 已开」（27bfc5c47a 校准过）、
     auto_card_threshold: 57、feishu_card.split_*。风险形态：overlay hygiene 原则
     「与代码 DEFAULTS 相同的键已删」——文档描述的键可能已被删除（此时以 DEFAULTS 为准，
     文档未跟）。
   - 入口：`grep -rn "overlay.yaml" owner/docs/` × `owner/config/overlay.yaml`
+  - **结论（2026-12-03）**：吻合项实证——`auto_card_threshold: 57` +
+    `auto_card_enabled: true` 在 overlay；运行时软链 `~/.hermes/overlay.yaml` → 仓内
+    overlay 完好；`plugins.stream_reasoning_deltas: true` 运行时在位
+    （`~/.hermes/config.yaml:622`）；c13 旧键 `idle_seconds: 180` 活、`ldap.enabled:
+    false` 仓内默认关、image_gen presets 齐。预判的风险形态**证实 5 处**（均为文档滞后，
+    已原地修正改动清单）：① C14「overlay → stream_guard.*/output_guard.enabled」；
+    ② C12-queue-card「overlay feishu.queue_card.enabled」；③ C17「overlay →
+    checkpoints.*（四键）」——实际仅剩 `predict_llm_timeout_ms: 20000`；④ C13
+    「explainers 各 kind max_output_chars 已补同值 H03 #3」；⑤ C11「feishu_card.*
+    （threshold/split/notice_titles）」。另基建 §4.1 头注改「schema 规范」口径
+    （原「现网活键」会误导——现网 overlay 只留真覆盖）。C1 勾选。
 
 ## D. 运行时生效性
 
-- [ ] **D1** · 「需软重启生效」功能与网关实际运行版本的差集
+- [x] **D1** · 「需软重启生效」功能与网关实际运行版本的差集
   - 方法：比对 gateway 进程启动时间与相关提交时间戳，列出「代码已合入但运行进程未加载」
     的功能集。已知已生效：P3 飞书退化告警卡（2026-12-03 软重启）。历史上 C13 notice
     persist 等多个功能标注过需软重启——是否都已过载入验证无记录。
   - 入口：`gateway list` 进程启动时间 × `git log --since` 提交清单
+  - **结论（2026-12-03）**：本机 gateway（PID 5103，2026-12-03 14:53 启动，
+    `--external-supervisor`）已加载该时点前全部「需软重启」功能——历史标注项
+    （C13 notice persist / C12-queue-card patch 时机 / C29 WS guard / C32 prefer-native /
+    C33 doc-ocr / C34 ssh 豁免 / C10c·d / 思考标签 overlay）与当日 P3 卡
+    （`18d6619e9f` 10:53）均实证入载。**差集（已合入、未过载）**：① `bcf911af95`
+    locale 三键 ⚠️→💡（16:43）——locale catalog 进程内缓存，**需软重启生效**；
+    ② `a881f7b8c0` C39 loader 单源化（16:43）——overlay 主配置齐全，重启前后行为
+    零变化，无需急重启；③ `bb8f922fbc` 纯文档无运行时影响。远端 C31（node010 Docker
+    profile 网关软重启）超出本机进程核对范围，另按运维节奏处理。D1 勾选。
 - [ ] **D2** · stream_guard 灰度命中误伤率人工抽样
   - 现状：灰度期唯一一次命中（2026-09-18，session `20260918_140934_2aca9347`，
     1,205 字符，warn_only）**未逐条人工核验**（记忆日志 2026-12-02 注明）。
@@ -150,4 +176,4 @@
 ---
 
 *登记时间：2026-12-03 · 建立动机：2026-12-02 试运行 merge 暴露的语义级疏漏无静态判据，需逐项对账收口。*
-*2026-12-03 完成：A2 ✅（四张能力卡全吻合）· A3 ✅（13 目录全过，唯一缺口 patch_feishu_profile 已真退役处置，见改动清单 C39）· A1 ✅（B 段 38 条全核+基建+O 段；C 段全量补齐；①–④ 漂移已按拍板修正文档，⑤ ⚠️ 残留已拍板 3 键全扫、17 locale 51 行清零）· A4 ✅（10 勾选+7 hash 全实证；四处滞后已随 A1 处置同步修正）· B1 ✅（14 条命令实跑零失败；c14 计数漂移 15/14 已修正）。*
+*2026-12-03 完成：A2 ✅ · A3 ✅ · A1 ✅（漂移已修正，⑤ locale 残留 3 键全扫清零）· A4 ✅ · B1 ✅ · B2 ✅（46 token 全存在、抽验范围吻合）· C1 ✅（5 处 hygiene 删键滞后已修正）· D1 ✅（差集：locale 三键待软重启；C39 行为零变化）。剩余未勾：D2、E1–E3。*

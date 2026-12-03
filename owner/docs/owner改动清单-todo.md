@@ -94,7 +94,8 @@
 #### 4.1 选定 schema（`owner/config/overlay.yaml` → `config.owner.explainers`）
 
 ```yaml
-# 现网活键（见 owner/config/overlay.yaml；说明 owner/docs/c13-explainers.md）
+# schema 规范（现网 overlay 仅留真覆盖：各 kind enabled/platforms 与 recap auto；共用默认走
+# 代码 DEFAULTS，活键见 owner/config/overlay.yaml；说明 owner/docs/c13-explainers.md）
 explainers:
   # 共用默认；各 kind 可覆盖同名键
   provider: auto          # 空或 auto → 交给 call_llm auxiliary 链
@@ -492,7 +493,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 
 - [x] **C11 底座** · 源 §4.2–4.3 · auto-card / early-typing · **优先级：P1**（阶段二）
   - helper：`owner/feishu/auto_card.py` / `agent_end.py` / `card_sender.py`
-  - 配置：`owner/config/overlay.yaml` → `feishu_card.*`（threshold / split / notice_titles）
+  - 配置：`owner/config/overlay.yaml` → `feishu_card.auto_card_threshold` / `auto_card_enabled`（split_* 与 notice_titles 曾配，已按 hygiene 删——默认表在 `auto_card._DEFAULT_NOTICE_RULES`）
   - 胶水：`plugins/platforms/feishu/adapter.py`（`send` try_auto_card / `send_card` / early-typing）；`gateway/run_turn.py`（`try_auto_card_on_end` + progress bubble 标记）
   - **notice 卡规则**（`_DEFAULT_NOTICE_RULES`：前缀 → 标题 → 模板色）：recap 规则标题色 `template=orange`（橘黄；`yellow` 偏浅黄，2026-11-04）；前缀字面须与 overlay `notice_titles` 及 C13 各 kind 的 PREFIX 三处一致，否则旁白/告警不会升格为 notice 卡
   - 说明：`owner/docs/c11-feishu-auto-card-base.md`
@@ -574,13 +575,13 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
     - 验证：`python -m pytest tests/owner/test_c12_queue_card.py -q`
     - 影响面：飞书 busy/queue 体验；其它平台仍文本 ack。v2 相对旧树：跳过 MemoryManager prefetch patch（官方已有 `_PREFETCH_GATE`）；i18n 键用 `gateway.queue.usage`；token 无绑定时允许按文案匹配以便 guide morph 复用卡
     - **范围决策（2026-10-27）**：用户指示覆盖原「queue-card 不做」备注
-    - **队列容错（2026-10-27）**：`_enqueue_fifo` 整体 fail-open；overlay `feishu.queue_card.enabled`（默认 true）；guide submit `_submit_on_loop` 失败 → `coro.close()` + 失败卡（禁假「已排队」）。**操作者鉴权暂不做**（注释说明；靠「由 xx …」显示名，同审批卡思路）
+    - **队列容错（2026-10-27）**：`_enqueue_fifo` 整体 fail-open；`feishu.queue_card.enabled` 默认 true（代码 DEFAULTS；overlay 曾显式配置，已按 hygiene 删）；guide submit `_submit_on_loop` 失败 → `coro.close()` + 失败卡（禁假「已排队」）。**操作者鉴权暂不做**（注释说明；靠「由 xx …」显示名，同审批卡思路）
 - [x] **C13** · 源 §7.24–7.26 · progress / approval / english / **recap** explainer · **已落地** · 飞书底座（C04/C10/C11）已齐
   - **统一基建**：单一 `owner.explainers` 块 + `owner/explainers/`（config/llm/registry）；`register_kind` 可扩。详见「§ 二次开发可复用基建 §4」与 `owner/docs/c13-explainers.md`
   - **统一约定（已敲定，代码已做）**：单一 `owner.explainers` 块 + 共享取模 helper；禁止各 kind 各写 provider/model。详见上方「§ 二次开发可复用基建 §4」
   - **配置迁移**：旧顶层 `progress_explainer` / `approval_explainer` / `english_explainer` → `explainers.{progress,approval,english,recap}`；`call_llm(task=…_explainer)` 长 task 名保留
   - **输入预算**：共用 64k（`max_input_chars`）；按辅助模型 **≥256k** 上下文设计；`clip_input` 保尾截断
-  - **输出帽**：progress/approval/english 读 `merged.get("max_output_chars")`（模块默认 900/800/1000 仍保留；overlay `explainers.{progress,approval,english}.max_output_chars` 已补同值，H03 #3）；recap 仍 350。**仅 `max_output_chars` 可配**，`max_tokens`/`_MAX_TOKENS` 仍硬编码（2026-10-28 文档澄清）
+  - **输出帽**：progress/approval/english 读 `merged.get("max_output_chars")`（模块默认 900/800/1000；overlay 曾补同值 H03 #3，后按 hygiene 删，现以 DEFAULTS 为准）；recap 仍 350。**仅 `max_output_chars` 可配**，`max_tokens`/`_MAX_TOKENS` 仍硬编码（2026-10-28 文档澄清）
   - **告警前缀 = notice 匹配键**：默认 `💡 [stream-guard]` 须与 overlay `feishu_card.notice_titles` + `owner/feishu/auto_card.py` 内置表 + C13 各 kind 的 PREFIX 三处同步；`💡 [output-guard]` 有可见串但不在 `notice_titles`（见 `owner/docs/c13-explainers.md`）
   - **kind · recap**
     - 入口：按需 `/recap`（第四 kind）；notice `📋 系统提示：`；正文落 `messages`（`role=notice`）作审计，不入主会话模型；watermark 只管自动门控
@@ -598,7 +599,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 - [x] **C14** · 源 §14 · output_guard + stream_guard · **优先级：P1**（阶段一 · 完整版）
   - helper：`owner/output_guard/`（`transform_llm_output`）+ `owner/stream_guard/`（`on_stream_delta`；S1/S2/S3，S3=`is_repetition_dominated`）
   - 注册：`owner/owner-extensions` `register()` + `plugin.yaml` hooks
-  - 配置：`owner/config/overlay.yaml` → `stream_guard.*`（默认 `action: interrupt`）+ `output_guard.enabled`
+  - 配置：以代码 DEFAULTS 为准（`stream_guard` `action: interrupt`、`output_guard.enabled`）；overlay 曾配 `stream_guard.*` / `output_guard.enabled`，已按 hygiene 原则删（与 DEFAULTS 等值，不再显式配置）
   - **已定**：代码 `DEFAULTS["action"] = "interrupt"`（与 overlay 完整版对齐，缺 overlay 不再 fail-open）；`warn_only` 仍可显式配置。测：`test_stream_guard_defaults_action_interrupt`
   - **owner 标记拼写归一（H03 #2）**：`owner/output_guard/__init__.py` 注释已归一为 `# [owner] P2-3: …`（唯一拼写）
   - 胶水：`agent/stream_delivery.py`（`request_stop` + latch）；`turn_finalizer.apply_llm_output_transform`（C1 interrupted + reasoning）；`turn_final_response`（C1）；`turn_api_call.handle_api_interrupt`（C2 early-persist 前 transform）
@@ -626,7 +627,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 - [x] **C17** · 源 §8.1 · Checkpoint Mutation Predictor · **优先级：P1**（阶段一）
   - **破坏性覆盖判定（2026-10-27）**：官方 `_REDIRECT_OVERWRITE` 不再把 `2>&1`/`>&2` 当成破坏性覆盖（消 checkpoint 误报）
   - helper：`owner/checkpoint_predictor/`（`predict_and_checkpoint` / static_parser / llm_predict）
-  - 配置：`owner/config/overlay.yaml` → `checkpoints.*`（predict_enabled / llm timeout / cache / static threshold）
+  - 配置：`predict_enabled` / cache / static threshold 走代码 DEFAULTS；overlay 仅留 `checkpoints.predict_llm_timeout_ms: 20000`（其余键曾配，已按 hygiene 删）
   - 胶水：`agent/tool_executor.py` `_begin_tool_execution` terminal 分支（替换 destructive+cwd；保留 container skip）
   - 设计：`owner/docs/checkpoint-mutation-predictor.md`
   - 测：`tests/owner/test_checkpoint_predictor.py`
