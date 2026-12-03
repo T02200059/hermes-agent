@@ -24,6 +24,7 @@ D. **profile overlay**：``$HERMES_HOME/profiles/*/overlay.yaml`` 缺失 =
    该 profile 完全忽略 owner 定制层（2026-12-02 排查过的静默失效根因）。
 E. **关键脚本未入库**：owner/scripts、owner/validation 下的未跟踪文件
    （check-merge-residue.sh 这类防线脚本只存在本机，工作区一丢就没了）。
+   2026-12-03 用户拍板「临时脚本先不管」——默认不跑，`--untracked` 显式开启。
 
 用法
 ----
@@ -293,7 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--imports", action="store_true", help="只跑 B 死导入分支")
     parser.add_argument("--seams", action="store_true", help="只跑 C seam 在位（可远程跑）")
     parser.add_argument("--profiles", action="store_true", help="只跑 D profile overlay")
-    parser.add_argument("--untracked", action="store_true", help="只跑 E 未入库脚本")
+    parser.add_argument("--untracked", action="store_true", help="跑 E 未入库脚本（默认不跑：用户拍板临时脚本先不管）")
     parser.add_argument("--json", action="store_true", help="机器可读输出")
     args = parser.parse_args(argv)
 
@@ -307,7 +308,8 @@ def main(argv: list[str] | None = None) -> int:
         checks.append(("C", lambda: _check_seams(REPO_ROOT)))
     if not selected or args.profiles:
         checks.append(("D", lambda: _check_profiles(HERMES_HOME)))
-    if not selected or args.untracked:
+    # E 默认不跑（用户拍板 2026-12-03），--untracked 显式开启
+    if args.untracked:
         checks.append(("E", lambda: _check_untracked(REPO_ROOT)))
 
     all_findings: Findings = []
