@@ -213,9 +213,14 @@
        真路径冲突由 merge 阶段 GitError 硬失败兜底）；
     ⑥ scan_gaps 3 处既有悬空引用（二次开发规范.md 举例 ×2、改动清单 C39 退役记录）
        登记 allowlist，D6 闸门自此可用。
-  - **验证**：原命题 10 个 import 全通；`--help` / `--dry-run` 实跑（脏树正确
-    SKIPPED exit 2）；scan_gaps ERROR=0。**cron 未装**（upstream_sync_cron.sh 仅在
-    仓库内，crontab 未登记），是否启用自动追赶由运维另行决策。E3 关闭。
+  - **验证**：原命题 10 个 import 全通；提交后**全流水线 dry-run 实跑**——fetch
+    upstream → 检出 **4,236 个上游新 commit** → D0 红线正确触发（>100 上限）
+    → MANUAL_REVIEW + 报告落盘（`owner/logs/upstream-sync/2026-12-04-manual-review.md`），
+    退出码 1 符合映射。移植中还修了 2 处兼容问题：移植代码 ruff 历史债 14 处清零；
+    `git show --no-patch --name-only` 在 git ≥ 2.36 被禁（`a60592ac92` 修复）。
+    当前状态：pending review 挂起（4,236 commit 属真实的人工决策项，非误报），
+    `--resolve` 后恢复常规运行。**cron 未装**（upstream_sync_cron.sh 仅在仓库内，
+    crontab 未登记），是否启用自动追赶由运维另行决策。E3 关闭。
 
 ---
 
