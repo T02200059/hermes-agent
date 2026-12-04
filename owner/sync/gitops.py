@@ -210,9 +210,15 @@ class GitOps:
         return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
     def get_commit_files(self, commit_hash: str) -> list[str]:
-        """Return the list of files modified by a single commit."""
+        """Return the list of files modified by a single commit.
+
+        Uses ``git show --name-only --format=``（不带 ``--no-patch``）：
+        git ≥ 2.36 禁止 ``--no-patch``（``-s``）与 ``--name-only`` 同用。
+        空格式 ``--format=`` 使 commit 头输出为空行，随后的空行由调用方
+        的空白行过滤消化，实际产出恰为文件列表。
+        """
         result = self._run(
-            ["show", "--no-patch", "--name-only", "--format=", commit_hash],
+            ["show", "--name-only", "--format=", commit_hash],
             check=True,
         )
         return [line.strip() for line in result.stdout.splitlines() if line.strip()]
