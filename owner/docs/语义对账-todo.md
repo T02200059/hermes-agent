@@ -191,12 +191,35 @@
     迁移前 emits），迁移后新旧名日志无混写问题；
     ③ 历史连续性：旧名行原样保留、新名行自然用新名，grep 双名即可覆盖全史，无断链。
     E2 关闭。
-- [ ] **E3** · `owner/scripts/upstream_sync.py` 的 `owner.sync.*` 包从未存在
-  - 现状：脚本 import 十个不存在模块，运行必炸；用户拍板「临时脚本先不管」。该脚本属
-    「可忽略（现网 paused/不用）」——最终废或重建时决策。
+- [x] **E3** · `owner/scripts/upstream_sync.py` 的 `owner.sync.*` 包从未存在
+  - 原现状：脚本 import 十个不存在模块，运行必炸；用户拍板「临时脚本先不管」。
+  - **核验修正（2026-12-03）**：「包从未存在」的原记载**不准确**——`owner/sync/` 包
+    （10 模块 2007 行，`f05e2dd7ef` 初版、`4ce0142c2c` 末版含 kanban_ticket）在 owner
+    分支真实存在且实跑过数月；v2 工作区的 `upstream_sync.py`/`upstream_sync_cron.sh`
+    是**未跟踪的遗留拷贝**（v2 从未 track），包体未随迁才是炸因。
+  - **处置（2026-12-03 用户拍板「修一下，改写到现存模块」）**：按「复用现成代码」路线
+    整体移植 owner 分支末版资产，零新造轮子——
+    ① `owner/sync/` 12 模块（`git checkout 4ce0142c2c --`，自包含仅依赖 stdlib+yaml）；
+    ② `owner/docs/hermes-upstream-sync-prd.md`（架构文档，包内 3.1/3.2/8.1 节引用源）
+       + `owner/docs/upstream-sync-kanban.md`，PRD 头部加 v2 适配说明；
+    ③ 新写 v2 适配配置 `owner/config/upstream_sync.yaml`（owner_branch→v2；D6 改用
+       v2 原生 `scan_gaps.py`——老 `merge_health_check.py`+`inventory.yaml` 与老目录
+       结构耦合不移植）；
+    ④ 新写 v2 原生数据 `owner/validation/anchors.yaml`（7 锚点实存核验）+
+       `fix_fingerprints.yaml`（空库起步，schema 注释保留）；
+    ⑤ 代码适配 3 处：`kanban_ticket.py` 卡片文案（branch→v2、D6→scan_gaps）、
+       `health.py`/`models.py` docstring 对齐、`gitops.is_workdir_clean` 改
+       `--porcelain -uno`（本工作区常驻数十个未跟踪运维脚本，计入将永远 SKIPPED；
+       真路径冲突由 merge 阶段 GitError 硬失败兜底）；
+    ⑥ scan_gaps 3 处既有悬空引用（二次开发规范.md 举例 ×2、改动清单 C39 退役记录）
+       登记 allowlist，D6 闸门自此可用。
+  - **验证**：原命题 10 个 import 全通；`--help` / `--dry-run` 实跑（脏树正确
+    SKIPPED exit 2）；scan_gaps ERROR=0。**cron 未装**（upstream_sync_cron.sh 仅在
+    仓库内，crontab 未登记），是否启用自动追赶由运维另行决策。E3 关闭。
 
 ---
 
 *登记时间：2026-12-03 · 建立动机：2026-12-02 试运行 merge 暴露的语义级疏漏无静态判据，需逐项对账收口。*
 *2026-12-03 完成：A2 ✅ · A3 ✅ · A1 ✅（漂移已修正，⑤ locale 残留 3 键全扫清零）· A4 ✅ · B1 ✅ · B2 ✅（46 token 全存在、抽验范围吻合）· C1 ✅（5 处 hygiene 删键滞后已修正）· D1 ✅（差集：locale 三键待软重启；C39 行为零变化）。*
-*2026-12-03（第二批）：D2 ✅（唯一命中核验为护栏自验真阳性，灰度期有机命中/误伤均 0）· E2 ✅（取舍前提失效自然消解，无需决策）· E1 ✅（用户拍板补链：4 profile overlay 软链建齐 + allowlist 摘除 + scan_gaps 复跑清零）。剩余未勾：E3（用户拍板「临时脚本先不管」，废/重建时决策）。*
+*2026-12-03（第二批）：D2 ✅（唯一命中核验为护栏自验真阳性，灰度期有机命中/误伤均 0）· E2 ✅（取舍前提失效自然消解，无需决策）· E1 ✅（用户拍板补链：4 profile overlay 软链建齐 + allowlist 摘除 + scan_gaps 复跑清零）。*
+*2026-12-04：E3 ✅（原记载「包从未存在」修正——包在 owner 分支实存；用户拍板按「改写到现存模块」整体移植 owner 末版资产到 v2 并做 4 处适配，原命题 10 import 全通、--dry-run 实跑验证。清单 12 条全部关闭。）*

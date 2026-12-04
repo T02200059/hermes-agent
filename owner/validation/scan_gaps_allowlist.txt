@@ -47,3 +47,8 @@ tests/owner/test_scan_gaps.py|
 # （4 条登记已于 2026-12-03 用户拍板补链后摘除：fallback / swagger-checker /
 #   testc05 / viking-curator 均已建 overlay.yaml 软链 → ~/.hermes/overlay.yaml，
 #   扫描自然通过，无需 allowlist。）
+
+# ── 文档历史叙述/举例中的不复存在路径（2026-12-03 登记，配合 upstream-sync D6 闸门）──
+owner/docs/二次开发规范.md|owner/progress_explainer/
+owner/docs/二次开发规范.md|owner/tools/
+owner/docs/owner改动清单-todo.md|owner/config/patch_feishu_profile.yaml
