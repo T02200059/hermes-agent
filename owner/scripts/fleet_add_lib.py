@@ -6,9 +6,11 @@
 新开户与现网容器均使用短名 uid（如 ``yangtb``）；全名只作历史回退映射，不再作为路由键或 ``HERMES_PROFILE``。
 
 - **O1** ``plan_fleet_add``：零落盘计划（含三层 compose 草稿与宿主机命令清单）。
-- **O2** ``apply_fleet_add``：写 overlay 人卡 + ``user_profile_routes``、目标/Hub
-  ``FEISHU_ALLOWED_USERS``、目标 ``FEISHU_HOME_CHANNEL`` / ``platforms.feishu.home_channel``；
-  可选备份与回滚说明。**不** compose up、**不** useradd。
+- **O2** ``apply_fleet_add``：写 overlay 人卡 + ``user_profile_routes``、目标
+  ``FEISHU_ALLOWED_USERS``（Hub 默认同批双写；若 Hub 已钉
+  ``GATEWAY_ALLOW_ALL_USERS`` / ``FEISHU_ALLOW_ALL_USERS`` 或 ``--hub-allow-all``
+  则跳过 Hub 白名单）、目标 ``FEISHU_HOME_CHANNEL`` /
+  ``platforms.feishu.home_channel``；可选备份与回滚说明。**不** compose up、**不** useradd。
 - **O3** ``apply_fleet_add_host``：种子 ``profiles/<uid>`` 目录、写三层挂载 compose 实体
   （``profiles/<uid>/docker-compose.yml``）并在 ``compose/docker-compose.fleet-<uid>.yml``
   建指向它的软链；
@@ -621,6 +623,48 @@ def host_useradd_support() -> dict[str, Any]:
     }
 
 
+
+# Hub ALLOW_ALL：现网用 GATEWAY_*；文档旧口径可能写 FEISHU_*。任一为真即跳过 Hub 白名单双写。
+_HUB_ALLOW_ALL_ENV_KEYS: tuple[str, ...] = (
+    "GATEWAY_ALLOW_ALL_USERS",
+    "FEISHU_ALLOW_ALL_USERS",
+)
+
+
+def _env_truthy(value: Optional[str]) -> bool:
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def hub_env_indicates_allow_all(hub_env: Optional[Mapping[str, str]]) -> bool:
+    """Hub .env 是否已钉 ALLOW_ALL（写 FEISHU_ALLOWED_USERS 会锁死非名单用户）。"""
+    env = hub_env or {}
+    return any(_env_truthy(env.get(key)) for key in _HUB_ALLOW_ALL_ENV_KEYS)
+
+
+def resolve_hub_allow_all(
+    *,
+    hub_allow_all: bool = False,
+    hub_home: str = DEFAULT_HUB_HOME,
+    hub_env: Optional[Mapping[str, str]] = None,
+) -> tuple[bool, str]:
+    """返回 ``(effective_allow_all, reason)``。
+
+    reason: ``flag`` / ``detected_GATEWAY_ALLOW_ALL_USERS`` /
+    ``detected_FEISHU_ALLOW_ALL_USERS`` / ``""``。
+    """
+    if hub_allow_all:
+        return True, "flag"
+    values = (
+        dict(hub_env)
+        if hub_env is not None
+        else read_dotenv_file(Path(f"{str(hub_home).rstrip('/')}/.env"))
+    )
+    for key in _HUB_ALLOW_ALL_ENV_KEYS:
+        if _env_truthy(values.get(key)):
+            return True, f"detected_{key}"
+    return False, ""
+
+
 def build_allowlist_plan(
     *,
     ldap_uid: str,
@@ -630,10 +674,20 @@ def build_allowlist_plan(
     hub_home: str = DEFAULT_HUB_HOME,
     hub_allow_all: bool = False,
 ) -> dict[str, Any]:
-    """O2 将写的 FEISHU_ALLOWED_USERS（目标 + Hub）；O1 只计划。"""
+    """O2 将写的 FEISHU_ALLOWED_USERS（目标 + Hub）；O1 只计划。
+
+    Hub 若已钉 ALLOW_ALL（``GATEWAY_ALLOW_ALL_USERS`` 优先，兼容
+    ``FEISHU_ALLOW_ALL_USERS``），即使未传 ``hub_allow_all`` 也跳过 Hub
+    白名单双写：官方 authz 在白名单非空时会忽略 ``GATEWAY_ALLOW_ALL_USERS``，
+    把缺失键 merge 成单用户名单会锁死大多数飞书用户。
+    """
     members = _normalize_ids([*open_ids, *tenant_user_ids])
     target_env = f"{hermes_dir.rstrip('/')}/.env"
     hub_env = f"{hub_home.rstrip('/')}/.env"
+    effective_allow_all, allow_all_reason = resolve_hub_allow_all(
+        hub_allow_all=hub_allow_all,
+        hub_home=hub_home,
+    )
     plan: dict[str, Any] = {
         "members": members,
         "target_profile_env": {
@@ -647,13 +701,20 @@ def build_allowlist_plan(
             "key": "FEISHU_ALLOWED_USERS",
             "value_csv": ",".join(members),
             "action": "merge_into_existing"
-            if not hub_allow_all
+            if not effective_allow_all
             else "skip_hub_allow_all_documented",
+            "allow_all_reason": allow_all_reason or None,
             "note": (
                 "Hub _admit 在 try_route_inbound_message 之前；"
                 "须与 ou 同批写入，禁止等首条私聊被丢弃后再补"
-                if not hub_allow_all
-                else "Hub 已钉 FEISHU_ALLOW_ALL_USERS，跳过双写 Hub allowlist"
+                if not effective_allow_all
+                else (
+                    "Hub 已钉 GATEWAY_ALLOW_ALL_USERS"
+                    "（兼容 FEISHU_ALLOW_ALL_USERS）；跳过双写 Hub allowlist。"
+                    "官方 authz：白名单非空时忽略 GATEWAY_ALLOW_ALL_USERS，"
+                    "误写单用户名单会锁死大多数飞书用户"
+                    + (f"；reason={allow_all_reason}" if allow_all_reason else "")
+                )
             ),
         },
     }
@@ -1643,20 +1704,38 @@ def apply_fleet_add(
     hub_info = allow.get("hub_env") or {}
     hub_action = hub_info.get("action")
     if members and hub_action == "merge_into_existing":
-        backups["hub_env"] = backup_file(hub_env_path, stamp=st)
-        existing = read_dotenv_file(hub_env_path).get("FEISHU_ALLOWED_USERS", "")
-        merged = merge_csv_ids(existing, members)
-        meta = upsert_dotenv_key(hub_env_path, "FEISHU_ALLOWED_USERS", merged)
-        meta["kind"] = "hub_allowlist"
-        meta["value_csv"] = merged
-        written.append(meta)
+        # 安全网：计划未标 skip 时再读 Hub .env；ALLOW_ALL 则绝不创建/改写白名单
+        live_hub = read_dotenv_file(hub_env_path)
+        if hub_env_indicates_allow_all(live_hub):
+            detected = [
+                key
+                for key in _HUB_ALLOW_ALL_ENV_KEYS
+                if _env_truthy(live_hub.get(key))
+            ]
+            written.append(
+                {
+                    "kind": "hub_allowlist",
+                    "path": str(hub_env_path),
+                    "skipped": True,
+                    "reason": "hub_allow_all_detected_at_apply",
+                    "detected_keys": detected,
+                }
+            )
+        else:
+            backups["hub_env"] = backup_file(hub_env_path, stamp=st)
+            existing = live_hub.get("FEISHU_ALLOWED_USERS", "")
+            merged = merge_csv_ids(existing, members)
+            meta = upsert_dotenv_key(hub_env_path, "FEISHU_ALLOWED_USERS", merged)
+            meta["kind"] = "hub_allowlist"
+            meta["value_csv"] = merged
+            written.append(meta)
     elif hub_action == "skip_hub_allow_all_documented":
         written.append(
             {
                 "kind": "hub_allowlist",
                 "path": str(hub_env_path),
                 "skipped": True,
-                "reason": "hub_allow_all",
+                "reason": hub_info.get("allow_all_reason") or "hub_allow_all",
             }
         )
 

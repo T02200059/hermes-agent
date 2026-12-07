@@ -155,6 +155,120 @@ def test_apply_hub_allow_all_skips_hub(fixture_overlay, staged):
     assert (staged["hermes_dir"] / ".env").is_file()
 
 
+
+def test_apply_detects_gateway_allow_all_skips_hub(fixture_overlay, staged):
+    """现网 Hub：GATEWAY_ALLOW_ALL_USERS=true 且无白名单键 → 不创建 FEISHU_ALLOWED_USERS。"""
+    hub_env = staged["hub_home"] / ".env"
+    hub_env.write_text(
+        "GATEWAY_ALLOW_ALL_USERS=true\nOTHER=keep-me\n",
+        encoding="utf-8",
+    )
+    before = hub_env.read_text(encoding="utf-8")
+    plan = _plan(fixture_overlay, staged)  # 不传 hub_allow_all
+    assert plan["feishu_allowed_users"]["hub_env"]["action"] == (
+        "skip_hub_allow_all_documented"
+    )
+    assert plan["feishu_allowed_users"]["hub_env"]["allow_all_reason"] == (
+        "detected_GATEWAY_ALLOW_ALL_USERS"
+    )
+    result = apply_fleet_add(
+        plan,
+        overlay_path=staged["overlay_path"],
+        overlay=fixture_overlay,
+        stamp="allowall-gw",
+    )
+    assert hub_env.read_text(encoding="utf-8") == before
+    assert "FEISHU_ALLOWED_USERS" not in before
+    assert "FEISHU_ALLOWED_USERS" not in hub_env.read_text(encoding="utf-8")
+    # 目标 profile 仍写白名单
+    target_env = read_dotenv_file(staged["hermes_dir"] / ".env")
+    assert "ou_alice" in target_env["FEISHU_ALLOWED_USERS"].split(",")
+    skipped = [w for w in result["written"] if w.get("kind") == "hub_allowlist"]
+    assert skipped and skipped[0].get("skipped") is True
+
+
+def test_apply_detects_feishu_allow_all_compat(fixture_overlay, staged):
+    """文档旧口径 FEISHU_ALLOW_ALL_USERS 同样触发跳过。"""
+    hub_env = staged["hub_home"] / ".env"
+    hub_env.write_text("FEISHU_ALLOW_ALL_USERS=1\n", encoding="utf-8")
+    before = hub_env.read_text(encoding="utf-8")
+    plan = _plan(fixture_overlay, staged)
+    assert plan["feishu_allowed_users"]["hub_env"]["action"] == (
+        "skip_hub_allow_all_documented"
+    )
+    apply_fleet_add(
+        plan,
+        overlay_path=staged["overlay_path"],
+        overlay=fixture_overlay,
+        stamp="allowall-feishu",
+    )
+    assert hub_env.read_text(encoding="utf-8") == before
+    assert "FEISHU_ALLOWED_USERS" not in hub_env.read_text(encoding="utf-8")
+
+
+def test_apply_allow_all_safety_net_overrides_stale_merge_plan(fixture_overlay, staged):
+    """计划误标 merge 时，apply 再读 Hub .env 仍须跳过（防锁死）。"""
+    hub_env = staged["hub_home"] / ".env"
+    hub_env.write_text("GATEWAY_ALLOW_ALL_USERS=true\n", encoding="utf-8")
+    before = hub_env.read_text(encoding="utf-8")
+    plan = _plan(fixture_overlay, staged, hub_allow_all=True)
+    # 伪造陈旧计划：强制 merge
+    plan = dict(plan)
+    allow = dict(plan["feishu_allowed_users"])
+    hub = dict(allow["hub_env"])
+    hub["action"] = "merge_into_existing"
+    hub.pop("allow_all_reason", None)
+    allow["hub_env"] = hub
+    plan["feishu_allowed_users"] = allow
+    result = apply_fleet_add(
+        plan,
+        overlay_path=staged["overlay_path"],
+        overlay=fixture_overlay,
+        stamp="stale-merge",
+    )
+    assert hub_env.read_text(encoding="utf-8") == before
+    skipped = [w for w in result["written"] if w.get("kind") == "hub_allowlist"]
+    assert skipped and skipped[0].get("reason") == "hub_allow_all_detected_at_apply"
+
+
+def test_cli_gateway_allow_all_skips_hub_without_flag(staged, fixture_overlay):
+    """CLI 不传 --hub-allow-all 时，探测 Hub ALLOW_ALL 后也不写白名单。"""
+    hub_env = staged["hub_home"] / ".env"
+    hub_env.write_text(
+        "GATEWAY_ALLOW_ALL_USERS=true\nKEEP=1\n",
+        encoding="utf-8",
+    )
+    before = hub_env.read_text(encoding="utf-8")
+    rc = fleet_add_cli.main(
+        [
+            "--ldap-uid",
+            "alice",
+            "--display-name",
+            "爱丽丝",
+            "--open-id",
+            "ou_alice",
+            "--tenant-user-id",
+            "tid_alice",
+            "--home-channel",
+            "oc_dm_alice",
+            "--overlay",
+            str(staged["overlay_path"]),
+            "--hermes-dir",
+            str(staged["hermes_dir"]),
+            "--hub-home",
+            str(staged["hub_home"]),
+            "--app-id",
+            "cli_fixture_app",
+            "--apply",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    assert hub_env.read_text(encoding="utf-8") == before
+    assert "FEISHU_ALLOWED_USERS" not in hub_env.read_text(encoding="utf-8")
+    target = read_dotenv_file(staged["hermes_dir"] / ".env")
+    assert "ou_alice" in target["FEISHU_ALLOWED_USERS"].split(",")
+
 def test_apply_refuses_production(fixture_overlay):
     plan = plan_fleet_add(
         ldap_uid="alice",

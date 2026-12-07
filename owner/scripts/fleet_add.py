@@ -148,7 +148,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--hub-allow-all",
         action="store_true",
-        help="跳过 Hub FEISHU_ALLOWED_USERS 双写（文档钉死 ALLOW_ALL）",
+        help=(
+            "跳过 Hub FEISHU_ALLOWED_USERS 双写。"
+            "Hub .env 已有 GATEWAY_ALLOW_ALL_USERS 或 FEISHU_ALLOW_ALL_USERS "
+            "时也会自动跳过（官方 authz：白名单非空会忽略 GATEWAY_ALLOW_ALL）"
+        ),
     )
     p.add_argument(
         "--api-key",
