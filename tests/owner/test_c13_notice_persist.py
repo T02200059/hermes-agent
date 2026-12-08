@@ -14,7 +14,7 @@ def test_notice_kinds_and_role_constants():
     from owner.explainers.persist import NOTICE_KINDS, NOTICE_ROLE
 
     assert NOTICE_ROLE == "notice"
-    assert NOTICE_KINDS == frozenset({"recap", "progress", "english"})
+    assert NOTICE_KINDS == frozenset({"recap", "progress", "english", "plain"})
 
 
 def test_persist_notice_rejects_bad_args(tmp_path, monkeypatch):
