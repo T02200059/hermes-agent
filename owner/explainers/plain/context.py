@@ -27,14 +27,8 @@ TOOL_CALLS_CAP = 800
 REASONING_CAP = 1500
 QUESTION_CAP = 2000
 
-# Synthetic / control prefixes — not real user main turns (align recap / C15 guard).
-_SYNTHETIC_PREFIXES = (
-    "[ASYNC DELEGATION",
-    "[BACKGROUND",
-    "[SYSTEM",
-    "[OWNER",
-    "[Hermes",
-)
+# Synthetic / control prefixes are judged by ``_is_real_user_turn`` (imported above from
+# recap.auto) — one list, one owner. Do not re-declare them here.
 
 
 def _content_to_text(content: Any) -> str:
