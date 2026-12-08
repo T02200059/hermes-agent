@@ -46,6 +46,19 @@ def register(ctx) -> None:
     except Exception:
         logger.warning("owner: /recap registration failed", exc_info=True)
 
+    # [owner] plain: active review of the latest turn + plain-language rewrite.
+    try:
+        from owner.explainers.plain import handle_plain_command
+
+        ctx.register_command(
+            "plain",
+            handle_plain_command,
+            description="Review this turn and rewrite the reply in plain language (notice card)",
+        )
+        logger.debug("owner: /plain registered via plugin command")
+    except Exception:
+        logger.warning("owner: /plain registration failed", exc_info=True)
+
     # [owner] C14: output_guard + stream_guard
     try:
         from owner.output_guard import register_hooks as _register_output_guard

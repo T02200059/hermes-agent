@@ -256,6 +256,14 @@ _DEFAULT_NOTICE_RULES: tuple[dict[str, Any], ...] = (
         "template": "orange",
         "strip_prefix": True,
     },
+    {
+        # [owner] plain：PREFIX 须与 owner/explainers/plain/prompt.py 一致。
+        # 绿色：这是辅助解读，不是告警（告警用 orange）。
+        "prefix": "🗣️ 系统提示：",
+        "title": "🗣️ 人话版",
+        "template": "green",
+        "strip_prefix": True,
+    },
 )
 
 

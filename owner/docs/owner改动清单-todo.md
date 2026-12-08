@@ -118,18 +118,21 @@ explainers:
       enabled: true
       min_turn_seconds: 180     # 本轮用户消息 → session_end；旧键 idle_seconds 作回退，不再表示空等
       min_assistant_chars: 800
+  plain:
+    enabled: true         # 第五 kind：/plain 手动审查 + 人话改写（notice；无 auto 块）
+    max_output_chars: 1500      # 整段四分节输出（判断/发现问题/正文/自审），非仅正文
 ```
 
 - **块名**：`explainers`（对齐清单「yaml 整合方向」）。
-- **kind 子键**：`progress` / `approval` / `english` / `recap`（短、可扫；勿写成 `explainers.progress_explainer`）。
+- **kind 子键**：`progress` / `approval` / `english` / `recap` / `plain`（短、可扫；勿写成 `explainers.progress_explainer`）。
 - **输入预算**：共用 `max_input_chars` 默认 **64000**（`owner.explainers.common.DEFAULT_MAX_INPUT_CHARS` / `clip_input`）；kind 可覆盖。按 **≥256k** 上下文模型设计。
 - **旧键迁移目标**：顶层 `progress_explainer` 等 → 本块；超时键统一 `timeout_ms`（共用或 kind 覆盖）。
 - **`call_llm` 的 `task=`**（与 config.yaml `auxiliary.*` 对齐，**保持长名**）：
-  - `task="progress_explainer"` / `"approval_explainer"` / `"english_explainer"` / `"recap_explainer"`
+  - `task="progress_explainer"` / `"approval_explainer"` / `"english_explainer"` / `"recap_explainer"` / `"plain_explainer"`
 
 #### 4.2 模型解析优先级（对齐旧约定，收口到一个 helper）
 
-已走共享入口：`owner/explainers/llm.py` → `resolve_explainer_call(kind)` / `call_explainer_llm(kind, messages, **kw)`；包布局 `owner/explainers/{progress,approval,english,recap}/`，**禁止**各 kind 各写 provider/model 解析。 旁白中文门亦挂在此共享入口（`looks_like_non_chinese_output` → 纠偏重试 1 次 → fail-open）。
+已走共享入口：`owner/explainers/llm.py` → `resolve_explainer_call(kind)` / `call_explainer_llm(kind, messages, **kw)`；包布局 `owner/explainers/{progress,approval,english,recap,plain}/`，**禁止**各 kind 各写 provider/model 解析。 旁白中文门亦挂在此共享入口（`looks_like_non_chinese_output` → 纠偏重试 1 次 → fail-open）。
 
 优先级（高 → 低）：
 
@@ -496,7 +499,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - helper：`owner/feishu/auto_card.py` / `agent_end.py` / `card_sender.py`
   - 配置：`owner/config/overlay.yaml` → `feishu_card.auto_card_threshold` / `auto_card_enabled`（split_* 与 notice_titles 曾配，已按 hygiene 删——默认表在 `auto_card._DEFAULT_NOTICE_RULES`）
   - 胶水：`plugins/platforms/feishu/adapter.py`（`send` try_auto_card / `send_card` / early-typing）；`gateway/run_turn.py`（`try_auto_card_on_end` + progress bubble 标记）
-  - **notice 卡规则**（`_DEFAULT_NOTICE_RULES`：前缀 → 标题 → 模板色）：recap 规则标题色 `template=orange`（橘黄；`yellow` 偏浅黄，2026-11-04）；前缀字面须与 overlay `notice_titles` 及 C13 各 kind 的 PREFIX 三处一致，否则旁白/告警不会升格为 notice 卡
+  - **notice 卡规则**（`_DEFAULT_NOTICE_RULES`：前缀 → 标题 → 模板色）：recap 规则标题色 `template=orange`（橘黄；`yellow` 偏浅黄，2026-11-04）；plain 规则 `template=green`（辅助解读非告警，告警用 orange，2026-12-08）；前缀字面须与 overlay `notice_titles` 及 C13 各 kind 的 PREFIX 三处一致，否则旁白/告警不会升格为 notice 卡
   - 说明：`owner/docs/c11-feishu-auto-card-base.md`
   - 测：`tests/owner/test_c11_auto_card.py`（含 `recap["template"] == "orange"` 断言）、`tests/owner/test_feishu_agent_end_media.py`
   - 依赖：C04 已落地；卡发送复用官方 `_feishu_send_with_retry` / `_finalize_send_result`
@@ -577,12 +580,12 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
     - 影响面：飞书 busy/queue 体验；其它平台仍文本 ack。v2 相对旧树：跳过 MemoryManager prefetch patch（官方已有 `_PREFETCH_GATE`）；i18n 键用 `gateway.queue.usage`；token 无绑定时允许按文案匹配以便 guide morph 复用卡
     - **范围决策（2026-10-27）**：用户指示覆盖原「queue-card 不做」备注
     - **队列容错（2026-10-27）**：`_enqueue_fifo` 整体 fail-open；`feishu.queue_card.enabled` 默认 true（代码 DEFAULTS；overlay 曾显式配置，已按 hygiene 删）；guide submit `_submit_on_loop` 失败 → `coro.close()` + 失败卡（禁假「已排队」）。**操作者鉴权暂不做**（注释说明；靠「由 xx …」显示名，同审批卡思路）
-- [x] **C13** · 源 §7.24–7.26 · progress / approval / english / **recap** explainer · **已落地** · 飞书底座（C04/C10/C11）已齐
+- [x] **C13** · 源 §7.24–7.26 · progress / approval / english / **recap** / **plain** explainer · **已落地** · 飞书底座（C04/C10/C11）已齐
   - **统一基建**：单一 `owner.explainers` 块 + `owner/explainers/`（config/llm/registry）；`register_kind` 可扩。详见「§ 二次开发可复用基建 §4」与 `owner/docs/c13-explainers.md`
   - **统一约定（已敲定，代码已做）**：单一 `owner.explainers` 块 + 共享取模 helper；禁止各 kind 各写 provider/model。详见上方「§ 二次开发可复用基建 §4」
   - **配置迁移**：旧顶层 `progress_explainer` / `approval_explainer` / `english_explainer` → `explainers.{progress,approval,english,recap}`；`call_llm(task=…_explainer)` 长 task 名保留
   - **输入预算**：共用 64k（`max_input_chars`）；按辅助模型 **≥256k** 上下文设计；`clip_input` 保尾截断
-  - **输出帽**：progress/approval/english 读 `merged.get("max_output_chars")`（模块默认 900/800/1000；overlay 曾补同值 H03 #3，后按 hygiene 删，现以 DEFAULTS 为准）；recap 仍 350。**仅 `max_output_chars` 可配**，`max_tokens`/`_MAX_TOKENS` 仍硬编码（2026-10-28 文档澄清）
+  - **输出帽**：progress/approval/english 读 `merged.get("max_output_chars")`（模块默认 900/800/1000；overlay 曾补同值 H03 #3，后按 hygiene 删，现以 DEFAULTS 为准）；recap 仍 350；plain 1500（整段四分节输出，非仅正文）。**仅 `max_output_chars` 可配**，`max_tokens`/`_MAX_TOKENS` 仍硬编码（2026-10-28 文档澄清）
   - **告警前缀 = notice 匹配键**：默认 `💡 [stream-guard]` 须与 overlay `feishu_card.notice_titles` + `owner/feishu/auto_card.py` 内置表 + C13 各 kind 的 PREFIX 三处同步；`💡 [output-guard]` 有可见串但不在 `notice_titles`（见 `owner/docs/c13-explainers.md`）
   - **kind · recap**
     - 入口：按需 `/recap`（第四 kind）；notice `📋 系统提示：`；正文落 `messages`（`role=notice`）作审计，不入主会话模型；watermark 只管自动门控
@@ -595,8 +598,17 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **kind · approval**：审批卡发出前 2–3 句事实解说；飞书冻结卡保留 C13 命令说明附录（send 写入 `_approval_state.body_text` → `build_resolved_card`，2026-11-03）
   - **kind · progress**：沉默期进度旁白；飞书 notice 蓝标题 **「🧭 当前进度」**（原「进度旁白」，`auto_card._DEFAULT_NOTICE_RULES`）；`stream_guard.snapshot.tripped` 时让位；活动戳中文映射 `owner/explainers/progress/activity_i18n.py`（当前进度卡底栏/`_fact_line`/`busy`/长跑心跳的 `current_tool` 复用官方 `display.verb.*`→如 terminal=`正在运行命令`；无工具时译 `last_activity_desc`：精确+模板+裸 tool id；未命中原文；en UI 透传句子仍映射裸 tool id，2026-11-05）；**clarify/审批等待期暂停**：查 `clarify_gateway.has_pending` / `approval.has_blocking_approval`（非事件回放，回调被重绑也有效），整段跳过且不消耗 `max_per_turn`、静默计时冻结并在门消失时重起算，`pause_while_awaiting_user` 可关；测 `tests/owner/test_c13_explainers.py::test_progress_tick_silent_while_awaiting_user_and_resets_after`
   - **kind · english**：`display.language=zh` 且终局整段英文 → 侧路中文解说；不改原文
-  - **旁白中文门**：共享 `call_explainer_llm` 在期望中文时，对输出跑 `looks_like_non_chinese_output`（复用 `english/detect.looks_like_english_reply` + 短旁白 latin 回落）；命中则带纠偏 nudge 重试 **1** 次；仍非中文 → 打日志 + fail-open 发最后一次文本。english kind 只门控**译文旁白**，不改被解说的英文原文。`require_chinese` 可在 kind cfg 覆盖；progress/approval 默认跟 `display.language`（2026-11-02）。测：`tests/owner/test_c13_explainers.py`（含 retry / fail-open）
-  - **旁白落盘（notice）**：recap/progress/english 正文落同表 `messages`（`role=notice` + `display_kind`）；helper `owner/explainers/persist.py`（`persist_notice`，fail-open；`owner_provider_name` 事后 UPDATE 补列）；trigger：recap `manual`/`auto`、progress `tick`、english `reply`；送模 / 导出 / TUI 一律排除 `role=notice`；设计稿 `owner/docs/design/explainer-notice-persist/README.md`；测 `tests/owner/test_c13_notice_persist.py`；**需软重启 gateway 后生效**（2026-11-05）
+  - **kind · plain**（2026-12-08）：手动 `/plain`（第五 kind）；notice `🗣️ 系统提示：` → 飞书 notice 卡标题「🗣️ 人话版」`template=green`（辅助解读，非告警）；不改原文、侧路补发
+    - **只做手动、无自动触发**：本机 `state.db` 实测近 2 月非周报场景「要求人话版」需求 0 次；L1 启发式对「看不懂」与「技术追问」两组样本**全部维度零区分度**（多个维度反向），自动触发只会是噪音。`registry` 不注册 auto 块。
+    - **与 recap 的分工**：recap 压平全对话产出进度条文案；plain 取**本轮完整证据链**（提问 / 工具调用 / 工具真实返回 / 推理 / 终局回复），一次调用同时做「主动审查 + 人话改写」。证据链是主动审查的前提——无工具返回支撑的断言才抓得出幻觉与未兑现。
+    - **方向**：与 shuorenhua / humanizer 的减法（删套话）相反，plain 做加法（补口径、补背景、补决策依据）；原文留给读者看细节，人话版只讲架构 / 逻辑 / 决策。
+    - **输出四分节**：判断 / 发现问题 / 正文 / 自审。正文要点化 3–5 条（控长度的主要手段）；发现问题按五类标签展示——【幻觉】【猜测】【错误】【矛盾】【未兑现】，识别到即全展示。
+    - **长度档位**：`/plain oneliner`（正文 ≤150 字）/ `/plain engineer`（≤450，默认）；别名 `short|brief|1|一句话|简` 归 oneliner；未知档位回提示而非静默忽略。整段输出帽 `max_output_chars=1500`（四分节全文，非仅正文）。
+    - **超长重试**：正文超档位 cap 时追加一次 corrective turn（`max_tokens` 1800→1400，把实际字数摆进提示词）；重试未变短则保留首版（fail-open），以 `max_output_chars` 为硬兜底。
+    - **turn 边界**：`turn_bounds` 锚定「最新一条有文本的 assistant 回复」再回溯真实用户轮，而非以末尾索引为终点——末尾若有未回答的用户消息、命令自身或侧路 notice，旧口径会得到空轮次并取错提问。实现 `owner/explainers/plain/context.py`。
+    - **手动不与 recap 互斥**：手动 `/plain` 与 recap 自动门互不干扰；自动形态下的互斥策略待定。
+  - **旁白中文门**：共享 `call_explainer_llm` 在期望中文时，对输出跑 `looks_like_non_chinese_output`（复用 `english/detect.looks_like_english_reply` + 短旁白 latin 回落）；命中则带纠偏 nudge 重试 **1** 次；仍非中文 → 打日志 + fail-open 发最后一次文本。english kind 只门控**译文旁白**，不改被解说的英文原文。`require_chinese` 可在 kind cfg 覆盖；progress/approval 默认跟 `display.language`（2026-11-02）；english / recap / plain 恒为中文（`_should_enforce_chinese` 白名单）。测：`tests/owner/test_c13_explainers.py`（含 retry / fail-open）
+  - **旁白落盘（notice）**：recap/progress/english/plain 正文落同表 `messages`（`role=notice` + `display_kind`）；helper `owner/explainers/persist.py`（`persist_notice`，fail-open；`owner_provider_name` 事后 UPDATE 补列；kind 须在 `NOTICE_KINDS` 白名单内，否则直接返回 None）；trigger：recap `manual`/`auto`、progress `tick`、english `reply`、plain `manual`；送模 / 导出 / TUI 一律排除 `role=notice`；设计稿 `owner/docs/design/explainer-notice-persist/README.md`；测 `tests/owner/test_c13_notice_persist.py`；**需软重启 gateway 后生效**（2026-11-05）
 - [x] **C14** · 源 §14 · output_guard + stream_guard · **优先级：P1**（阶段一 · 完整版）
   - helper：`owner/output_guard/`（`transform_llm_output`）+ `owner/stream_guard/`（`on_stream_delta`；S1/S2/S3，S3=`is_repetition_dominated`）
   - 注册：`owner/owner-extensions` `register()` + `plugin.yaml` hooks

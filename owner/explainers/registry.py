@@ -122,6 +122,19 @@ def _ensure_builtins() -> None:
                 "chats": {},
             },
         )
+    if "plain" not in _KINDS:
+        # Manual only (/plain). No auto block: measured 0 plain-language
+        # requests in two months of non-report turns, so auto would be noise.
+        register_kind(
+            "plain",
+            defaults={
+                "enabled": False,
+                # Whole sectioned output (判断/发现问题/正文/自审), not just the body.
+                "max_output_chars": 1500,
+                "platforms": {},
+                "chats": {},
+            },
+        )
 
 
 _ensure_builtins()

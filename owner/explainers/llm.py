@@ -78,13 +78,13 @@ def clean_output(text: str, *, max_chars: int = _MAX_OUTPUT_CHARS_DEFAULT) -> Op
 
 
 def _should_enforce_chinese(kind: str, cfg: Optional[dict[str, Any]]) -> bool:
-    """english/recap always want 中文旁白; progress/approval follow display.language."""
+    """english/recap/plain always want 中文旁白; progress/approval follow display.language."""
     merged = cfg if isinstance(cfg, dict) else {}
     if "require_chinese" in merged:
         from owner.explainers.common import coerce_bool
 
         return coerce_bool(merged.get("require_chinese"), True)
-    if kind in ("english", "recap"):
+    if kind in ("english", "recap", "plain"):
         return True
     try:
         from owner.explainers.common import display_language_is_chinese

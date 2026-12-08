@@ -16,7 +16,7 @@ from typing import Any, Optional
 logger = logging.getLogger(__name__)
 
 NOTICE_ROLE = "notice"
-NOTICE_KINDS = frozenset({"recap", "progress", "english"})
+NOTICE_KINDS = frozenset({"recap", "progress", "english", "plain"})
 
 
 def _normalize_provider_slug(provider: Optional[str]) -> Optional[str]:

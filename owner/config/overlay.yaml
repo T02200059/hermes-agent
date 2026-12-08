@@ -148,6 +148,14 @@ explainers:
       idle_seconds: 180
       # OR with turns: latest visible assistant reply length; 0 = off
       min_assistant_chars: 800
+  # 手动 only（/plain），无 auto 块：近 2 月非周报场景「要求人话版」需求实测 0 次，
+  # 启发式检测器对「看不懂」vs「技术追问」的判别力为零（全部维度零区分度），
+  # 自动触发只会是噪音。level 可在命令里覆盖：/plain oneliner | /plain engineer。
+  plain:
+    enabled: true
+    platforms:
+      feishu: true
+      telegram: false
 
 # ── C06 LDAP（API identity 门；仓内默认关）──────────────────────────────────
 # 连接字段可进仓；勿写密码。启用：enabled:true 或 HERMES_LDAP_ENABLED=1。
