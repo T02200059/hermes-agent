@@ -20,7 +20,9 @@
 - **输入默认**：共用 `explainers.max_input_chars: 64000`（各 kind 可覆盖）。
 - 截断策略：优先保留**尾部**（近轮对话 / 近证据）；见 `owner.explainers.common.clip_input`。
 - **recap 超预算混合兜底（2026-11-17）**：仅当可见 User/Agent 正文超过当前 `max_input_chars`（默认 64k）、即将/已经尾部截断时启用。prompt 带上同一 compression 链最近一条 `display_kind=recap` 作为被省略前半段的说明，再加上截断后的近期原文；找不到旧回顾则仍走纯尾部截断。不沿 session_reset 链，不用 watermark 正文，进度卡不算回顾。flatten 仍跳过 notice，避免回顾套回顾。超预算路径上每 3 次混合后做 1 次不依赖旧回顾的纯尾部校准。不到预算时行为不变。自动回顾的 180 秒闲置与触发门槛不改。设计稿 `design/recap-hybrid-fallback/hybrid.md`；测 `tests/owner/test_c13_recap_hybrid.py`。
-- 输出帽（已落地）：progress `max_tokens=400` / `max_output_chars=900`；approval `400` / `800`；english `450` / `1000`；recap `260` / `max_output_chars=350`（硬截断 +「…」；提示词要求 ≤220 汉字的进度文案，避免半句被砍）；plain `1800`（重试 `1400`）/ `max_output_chars=1500`（**整段四分节输出**，非仅正文）。**仅 `max_output_chars` 可经 yaml/registry 配置**；各 kind 的 `max_tokens` / `_MAX_TOKENS` **仍硬编码**（改码才动）。共享 `call_explainer_llm` 默认 `max_tokens=400`、`clean_output` 默认 1000。
+- 输出帽（已落地）：progress `max_tokens=400` / `max_output_chars=900`；approval `400` / `800`；english `450` / `1000`；recap `260` / `max_output_chars=350`（硬截断 +「…」；提示词要求 ≤220 汉字的进度文案，避免半句被砍）；plain `max_tokens=32000` / `max_output_chars=1500`（**整段四分节输出**，非仅正文）。**仅 `max_output_chars` 可经 yaml/registry 配置**；各 kind 的 `max_tokens` / `_MAX_TOKENS` **仍硬编码**（改码才动）。共享 `call_explainer_llm` 默认 `max_tokens=400`、`clean_output` 默认 1000。
+- **plain 预算只做上限、绝不配给 reasoning（2026-12-08）**：辅助模型是推理模型，completion 预算先被 `reasoning_content` 吃掉，且 reasoning 长度随机——同一份 37k 证据两次跑出 13.3k 与 22.0k 字 reasoning。预算一旦"紧到能当限制用"，正文就被饿死：`finish_reason=length` + content 为空 → `_invoke_llm` 返回 `None` → **notice 不是变短，而是整个消失**（实测 1800 全空；4000 在两个最大 turn 上仍空；自适应预算同样被 22k reasoning 打穿）。故 `max_tokens` 定为 32000 的天花板，长度只在提示词层控制（每条要点上限 + 总 cap + 禁项清单），`max_output_chars` 仍是硬兜底。同理 plain 单方面把超时下限抬到 **180s**（两个最大 turn 实测 19.9s / 29.5s，共用 30s 默认会砍断）；**该下限只作用于 plain**——recap / progress / english 是自动路径，3 分钟挂起会拖住后台线程。
+- **recap 投递顺序门（2026-12-08）**：`on_session_end` 在 agent turn **内部**触发（`agent/turn_finalizer.py`），早于网关投递最终回复；recap 从 daemon 线程往同一 event loop 投递，与最终发送纯竞争、无顺序保证——辅助模型够快时回顾卡必然抢在 agent end 消息前面（实测回顾卡先到 3.5s，agent 终态消息还撞了一次 SSL EOF 重试）。**落库顺序 ≠ 飞书到达顺序**（DB 里 assistant 先于 recap 是对的）。修法：平台层 `gateway/platforms/base.py` 在本轮投递完成处（主路径 + `finally` 兜底）打 `(platform, chat_id)` 标记，`owner/explainers/recap/delivery_gate.py` 提供 `mark_turn_delivered` / `wait_for_turn_delivery`，`recap/auto.py` 发 notice 前等该标记（上限 `explainers.recap.auto.delivery_wait_seconds`，默认 30s，超时 fail-open）。标记按 `(platform, chat_id)` 而非 session_id 索引——平台层知道 chat、hook 只知道 session id，两者无共享键；`since` 用 hook 时刻而非当前时刻，否则生成期间已完成的投递永远等不到。异常/提前返回路径靠 `finally` 兜底标记，recap 等的是「投递已完成」而非「投递成功」。**仅在网关进程内等待**（`_GATEWAY_REF is not None`），CLI / 脚本 / 单测不等。测 `tests/owner/test_c13_recap_delivery_gate.py`。
 - **plain 证据链截断**：与共用 `clip_input` 的保尾策略不同，plain 逐项保头尾（`context._clip_middle`）——单个 12k `web_search` 返回不能挤掉其余证据。单项帽：工具返回 4000 / 工具调用 800 / 推理 1500 / 提问 2000，拼装后再整体按 `max_input_chars` 保尾截断。
 - **recap / progress / english / plain 落盘（2026-11-05）**：send 成功后写入 `messages`（`role=notice`，`display_kind`=kind）；渠道记 `owner_provider_name` + `display_metadata`；送模 / 导出 / TUI 一律排除 notice。helper `owner/explainers/persist.py`（`persist_notice`，fail-open）；kind 须在 `NOTICE_KINDS` 白名单内，否则 `persist_notice` 直接返回 `None`。trigger：recap `manual`/`auto`、progress `tick`、english `reply`、plain `manual`。设计稿 `design/explainer-notice-persist/`。watermark 仍只管 recap 门控。
 - **recap 文案取向（2026-11-05）**：进度/完成度/下一步；禁止文件名、表 id、测试条数等变更清单式罗列；硬帽仍 350。
@@ -120,14 +122,20 @@ explainers:
 
 **档位**：
 
-| 写法 | 正文上限 | 取向 |
-|---|---|---|
-| `/plain oneliner`（别名 `short` / `brief` / `1` / `一句话` / `简`） | 150 字 | 只给结论和最关键的一两个理由 |
-| `/plain engineer`（默认） | 450 字 | 结论 + 关键决策 + 为什么这么选 + 取舍和遗留风险 |
+| 写法 | 正文上限 | 单条要点上限 | 取向 |
+|---|---|---|---|
+| `/plain oneliner`（别名 `short` / `brief` / `1` / `一句话` / `简`） | 150 字 | 25 字 | 只给结论和最关键的一两个理由 |
+| `/plain engineer`（默认） | 450 字 | 40 字 | 结论 + 关键决策 + 为什么这么选 + 取舍和遗留风险 |
 
 未知档位返回提示文案而非静默回落默认档。
 
-**超长重试**：正文超档位 cap 时追加一次 corrective turn（`max_tokens` 1800→1400，把实际字数摆进提示词），重试更短才采用；未变短则保留首版（fail-open），以 `max_output_chars` 硬兜底。
+**单条要点上限是控复杂度的主要手段（2026-12-08）**：只限条数时，模型会把每条写成 100+ 字段落（实测 engineer 档单条最长 188 字），「要点」退化成段落。实测两次真实 `/plain` 正文 645 / 518 字（超 cap 43% / 15%），单条 79–159 字。prompt 同时删掉了自相矛盾的旧条款（「关键代码/命令可原样引用一行」「数字保留原值」「术语保留原词并补解释」——这三条直接导致啰嗦）。
+
+**禁项清单 + 硬校验**：正文**绝对禁止**提交哈希、完整命令行、文件路径 / `file:line` / 函数名、逐个文件或 skill 的枚举清单；需要指代时用自然语言（「一次 rebase」「一个未推送的提交」「几个 skill 的文档」）。`explain.py` 用三条正则（哈希 / 长反引号片段 / `file:line`）做命中检测，命中即触发重试。
+
+**超长 / 泄漏重试**：正文超档位 cap **或**命中禁项时追加一次 corrective turn（把实际字数与命中的禁项一并摆进提示词，nudge 按「先删标识符 → 再删枚举 → 再删细节 → 仍超就并条」的顺序给删减方向），重试更优才采用；判据是 `(禁项数, 字数)` 字典序——**禁项优先于长度**，更短但仍泄漏哈希的版本更差。未改善则保留首版（fail-open），以 `max_output_chars` 硬兜底。
+
+**A/B 实测（deepseek-flash，5 个真实 turn）**：正文均值 207 → 137 字，最长要点均值 103 → 33 字，禁项 6 → **0**（有禁项的 turn 3/5 → 0/5），触发重试 2/5 → 0/5；落地版复测正文均值 109、最长要点均值 25、禁项 0/5，且未过度压缩（术语内联解释与取舍仍在）。
 
 **turn 边界**：`turn_bounds` 锚定「最新一条有文本的 assistant 回复」再回溯真实用户轮，**而非**以末尾索引为终点——末尾若是未回答的用户消息、命令自身或侧路 notice，旧口径会得到空轮次并把提问取错。实现 `owner/explainers/plain/context.py`。
 
@@ -146,8 +154,8 @@ register_kind("summary", defaults={"enabled": False, "platforms": {}})
 ## 模块
 
 - 共享：`owner/explainers/{common,config,llm,registry,persist,__init__}.py`（`persist.py` = notice 落盘 helper）
-- kind：`owner/explainers/{progress,approval,english,recap,plain}/`
-- 胶水：`gateway/run_turn.py`（progress）、`plugins/platforms/feishu/adapter.py`（approval 嵌卡）、`owner/owner-extensions/__init__.py`（progress/english hooks + `/recap` + `/plain`）
+- kind：`owner/explainers/{progress,approval,english,recap,plain}/`；recap 额外含 `delivery_gate.py`（投递顺序门）
+- 胶水：`gateway/run_turn.py`（progress）、`plugins/platforms/feishu/adapter.py`（approval 嵌卡）、`gateway/platforms/base.py`（recap 投递标记，2 处 `[owner]`）、`owner/owner-extensions/__init__.py`（progress/english hooks + `/recap` + `/plain`）
 
 ## 兼容
 
@@ -158,8 +166,10 @@ register_kind("summary", defaults={"enabled": False, "platforms": {}})
 
 ```bash
 cd ~/.hermes/hermes-agent          # 分支 v2
-PYTHONPATH=. python -m pytest tests/owner/test_c13_explainers.py tests/owner/test_c13_notice_persist.py tests/owner/test_c13_recap_auto.py tests/owner/test_c11_auto_card.py -q
+PYTHONPATH=. python -m pytest tests/owner/test_c13_explainers.py tests/owner/test_c13_notice_persist.py tests/owner/test_c13_recap_auto.py tests/owner/test_c13_recap_delivery_gate.py tests/owner/test_c13_plain_explain.py tests/owner/test_c11_auto_card.py -q
 ```
+
+改了跨文件契约常量（如 `NOTICE_KINDS`）必须跑测试：pre-commit lefthook 只跑 lint + move shims + owner marker check，**不跑 pytest**。
 
 ## 旁白中文门（输出语言）
 
