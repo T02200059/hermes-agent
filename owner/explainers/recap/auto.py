@@ -54,6 +54,11 @@ _AUTO_DEFAULTS: dict[str, Any] = {
     "min_assistant_chars": MIN_ASSISTANT_CHARS_FOR_AUTO_RECAP,
 }
 
+# Upper bound on how long a recap notice waits for the turn's final reply to be delivered
+# (explainers.recap.auto.delivery_wait_seconds). Bounded + fail-open: a turn whose delivery never
+# reports a mark delays the notice, never drops it.
+DEFAULT_DELIVERY_WAIT_S = 30.0
+
 # Synthetic / control prefixes — not real user main turns (align C15 guard).
 _SYNTHETIC_PREFIXES = (
     "[ASYNC DELEGATION",
@@ -783,6 +788,25 @@ def run_auto_recap(
     body = format_delivery(text or "")
     if not body:
         return None
+
+    # on_session_end 在 agent turn 内部触发，早于网关投递最终回复；不等投递标记就发，
+    # 回顾卡会抢在 agent end 消息前面到达（辅助模型够快时必然发生）。since 用 hook 时刻
+    # 而非当前时刻：投递可能已在生成期间完成，用当前时刻会永远等不到新标记。
+    # 只在网关进程内等待：标记由平台层打，CLI / 脚本 / 单测没有 _GATEWAY_REF，等不到也不该等。
+    with _REF_LOCK:
+        _in_gateway = _GATEWAY_REF is not None
+    if ended_at is not None and _in_gateway:
+        try:
+            from owner.explainers.recap.delivery_gate import wait_for_turn_delivery
+
+            wait_for_turn_delivery(
+                plat,
+                chat_id,
+                since=float(ended_at),
+                timeout=float(auto_cfg.get("delivery_wait_seconds", DEFAULT_DELIVERY_WAIT_S)),
+            )
+        except Exception:
+            logger.debug("recap_auto delivery wait failed", exc_info=True)
 
     if not _send_notice(
         plat, chat_id, body, cfg,

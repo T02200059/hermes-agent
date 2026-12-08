@@ -4451,6 +4451,15 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
                     anything_sent=delivery_attempted or _tts_caption_delivered,
                     record_delivery=_record_delivery)
             await self._release_turn_marker(event)
+            # [owner] C13 recap：本轮投递已完成（最终文本 + 附件，或已流式/空回复故无需再发）。
+            # on_session_end 在 agent turn 内部触发，早于此处，recap notice 必须等这个标记，
+            # 否则回顾卡会抢在 agent end 消息前面到达。纯标记、绝不抛错、无 owner 插件时为 no-op。
+            try:
+                from owner.explainers.recap.delivery_gate import mark_turn_delivered
+
+                mark_turn_delivered(getattr(event.source, "platform", None), event.source.chat_id)
+            except Exception:
+                pass
             processing_ok = delivery_succeeded if delivery_attempted else not bool(response)
             # Clean up the per-turn streaming-TTS flag.
             self._streaming_tts_completed_turns.discard(self._streaming_tts_turn_key(
@@ -4488,6 +4497,15 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
                 raise
         finally:
             await self._release_turn_marker(event)
+            # [owner] C13 recap：兜底标记。本轮处理无论成功、异常还是提前返回都到此为止，
+            # recap 等的是「投递已完成」而非「投递成功」——没有这个兜底，异常路径会让
+            # 回顾卡白等到超时才发。
+            try:
+                from owner.explainers.recap.delivery_gate import mark_turn_delivered
+
+                mark_turn_delivered(getattr(event.source, "platform", None), event.source.chat_id)
+            except Exception:
+                pass
             event._turn_marker_handoff = False  # a later run of this object clears its own marker
             # Stop typing BEFORE the post-delivery callback: a stuck callback must not keep it alive.
             await self._stop_typing_refresh(event.source.chat_id, typing_task, metadata=_typing_metadata, event=event)

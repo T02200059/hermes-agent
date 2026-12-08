@@ -1,8 +1,8 @@
 """[owner] plain — LLM call (active review + rewrite). Never raises; never writes session.
 
-One call does both jobs (review + rewrite); an over-length body triggers exactly
-one corrective retry. Two calls would double latency for a manual command, and
-the retry only fires when the length cap is actually missed.
+One call does both jobs (review + rewrite); a body that is over-length or leaks a forbidden
+identifier triggers exactly one corrective retry. Two calls would double latency for a manual
+command, and the retry only fires when the first body actually misses the bar.
 """
 
 from __future__ import annotations
@@ -17,12 +17,60 @@ from owner.explainers.plain import prompt as prompt_mod
 
 logger = logging.getLogger("hermes.owner.explainers.plain")
 
-_MAX_TOKENS = 1800
-# The corrective retry gets a tighter budget — a smaller ceiling is itself a hint.
-_RETRY_MAX_TOKENS = 1400
+# The auxiliary model is a reasoning model: it spends completion tokens on reasoning_content before
+# any content appears, and that reasoning is long and stochastic — the same 37k-char evidence produced
+# 13.3k and 22.0k chars of reasoning on two consecutive runs. A budget tight enough to act as a
+# "limit" therefore starves the body, and an empty content makes _invoke_llm return None, so the
+# notice does not come out short — it does not come out at all. So this is a ceiling, not a limit:
+# reasoning is never rationed. Length is controlled where it belongs, in the prompt (per-bullet and
+# total caps, forbidden identifiers) plus the max_output_chars backstop.
+_MAX_TOKENS = 32000
+
+# Same reasoning: a long audit must not be cut off mid-thought. Measured 19.9s and 29.5s on the two
+# largest real turns, and a reasoning run of 22k chars takes longer still — the shared explainer
+# default of 30s would already have killed the second one. 3 min is headroom, not a target; a normal
+# call still returns in seconds. This floor is plain-only on purpose: recap / progress / english are
+# automatic paths, where a 3-minute hang would stall a background thread.
+_MIN_TIMEOUT_MS = 180000
+
+
+def _with_timeout_floor(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Return *cfg* with a timeout that survives a long reasoning run (never lowers an explicit one)."""
+    out = dict(cfg)
+    try:
+        current = int(out.get("timeout_ms") or out.get("explainer_timeout_ms") or 0)
+    except (TypeError, ValueError):
+        current = 0
+    if current < _MIN_TIMEOUT_MS:
+        out["timeout_ms"] = _MIN_TIMEOUT_MS
+    return out
+
 
 _BODY_RE = re.compile(r"正文：\s*\n(.*?)(?:\n\s*自审：|\Z)", re.DOTALL)
 _VERDICT_RE = re.compile(r"判断：\s*(需要翻译|不需要翻译)")
+
+# Forbidden in the body: the whole point is that the reader keeps the original for the details.
+# Each pattern targets a concrete leak observed in real output.
+_HASH_RE = re.compile(r"\b(?=[0-9a-f]{7,40}\b)[0-9a-f]*[a-f][0-9a-f]*\b")
+_LONG_CODE_RE = re.compile(r"`[^`\n]{12,}`")
+_FILELINE_RE = re.compile(r"\b[\w./-]+\.(?:py|ts|tsx|js|md|ya?ml|json|sh):\d+")
+
+
+def forbidden_hits(body: str) -> list[str]:
+    """Concrete forbidden fragments in *body* (commit hashes, long code spans, file:line)."""
+    text = body or ""
+    hits: list[str] = []
+    hits.extend(_HASH_RE.findall(text))
+    hits.extend(m.strip("`") for m in _LONG_CODE_RE.findall(text))
+    hits.extend(_FILELINE_RE.findall(text))
+    # De-duplicate, keep order.
+    seen: set[str] = set()
+    out: list[str] = []
+    for h in hits:
+        if h not in seen:
+            seen.add(h)
+            out.append(h)
+    return out
 
 
 def body_text(output: str) -> str:
@@ -51,12 +99,13 @@ def explain(
 ) -> Optional[str]:
     """Run review + rewrite. Returns the model's sectioned output, or None.
 
-    Retries once when the body exceeds the level cap. A retry that still
-    exceeds is returned as-is (fail-open) — the notice is more useful long than
-    missing, and ``max_output_chars`` is the hard backstop.
+    Retries once when the body exceeds the level cap or leaks a forbidden identifier. A retry that
+    still misses is returned as-is (fail-open) — the notice is more useful imperfect than missing,
+    and ``max_output_chars`` is the hard backstop.
     """
     try:
         merged = cfg if isinstance(cfg, dict) else load_kind_config("plain")
+        merged = _with_timeout_floor(merged if isinstance(merged, dict) else {})
         lv = level if level in prompt_mod.LEVELS else prompt_mod.DEFAULT_LEVEL
         cap = prompt_mod.cap_for(lv)
         messages = prompt_mod.build_messages(question, evidence, final, level=lv)
@@ -71,35 +120,57 @@ def explain(
             route_info=route_info,
         )
         if not text:
+            logger.warning(
+                "plain explainer returned no text (level=%s evidence=%s) — "
+                "the call failed or produced no content",
+                lv,
+                len(evidence or ""),
+            )
             return None
         # 「不需要翻译」has no body to measure.
         if not needs_rewrite(text):
             return text
 
         actual = len(body_text(text))
-        if actual <= cap:
+        hits = forbidden_hits(body_text(text))
+        if actual <= cap and not hits:
             return text
 
         logger.info(
-            "plain body over cap level=%s actual=%s cap=%s; corrective retry", lv, actual, cap
+            "plain body needs retry level=%s actual=%s cap=%s forbidden=%s",
+            lv,
+            actual,
+            cap,
+            hits[:6],
         )
         if isinstance(route_info, dict):
-            route_info["plain_retry"] = {"actual": actual, "cap": cap}
+            route_info["plain_retry"] = {"actual": actual, "cap": cap, "forbidden": hits[:6]}
+        # Same generous ceiling as the first call: the retry re-sends the same evidence and reasons
+        # over it again. A tighter ceiling here used to be the "hint" — it only starved the body.
         retry = llm_mod.call_explainer_llm(
             "plain",
-            prompt_mod.retry_messages(messages, actual, cap),
+            prompt_mod.retry_messages(
+                messages, actual, cap, per=prompt_mod.per_for(lv), hits=hits
+            ),
             cfg=merged,
-            max_tokens=_RETRY_MAX_TOKENS,
+            max_tokens=_MAX_TOKENS,
             max_output_chars=out_cap,
             route_info=route_info,
         )
         if not retry:
             return text
-        retry_len = len(body_text(retry))
-        if retry_len < actual:
+        retry_body = body_text(retry)
+        retry_len = len(retry_body)
+        retry_hits = forbidden_hits(retry_body)
+        # Forbidden tokens outrank length: a shorter body that still leaks a commit hash is worse.
+        if (len(retry_hits), retry_len) < (len(hits), actual):
             return retry
         logger.info(
-            "plain retry did not shorten (retry=%s actual=%s); keep first", retry_len, actual
+            "plain retry did not improve (forbidden %s->%s len %s->%s); keep first",
+            len(hits),
+            len(retry_hits),
+            actual,
+            retry_len,
         )
         return text
     except Exception as exc:
@@ -118,6 +189,9 @@ async def explain_async(
 ) -> Optional[str]:
     try:
         merged = cfg if isinstance(cfg, dict) else load_kind_config("plain")
+        # Floor the timeout here too: the outer wait_for must outlive the reasoning of BOTH calls
+        # (first call + one corrective retry), otherwise it cuts the thread off mid-audit.
+        merged = _with_timeout_floor(merged if isinstance(merged, dict) else {})
         timeout_s = llm_mod.resolve_explainer_call("plain", merged)["timeout_s"]
 
         import asyncio
