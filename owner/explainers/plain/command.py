@@ -66,6 +66,7 @@ async def handle_plain_command(
         "engineer",
         "-engineer",
         "default",
+        "-default",
     }:
         # Unknown arg that fell back to the default — say so instead of silently
         # ignoring it (engineer / default / empty are all legitimate).

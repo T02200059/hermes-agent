@@ -22,7 +22,6 @@ from owner.explainers.plain.prompt import (
     FINDING_TAGS,
     LEVELS,
     PREFIX,
-    cap_for,
     format_delivery,
     normalize_level,
 )
@@ -33,7 +32,6 @@ __all__ = [
     "LEVELS",
     "PREFIX",
     "build_turn_context",
-    "cap_for",
     "explain",
     "explain_async",
     "format_delivery",

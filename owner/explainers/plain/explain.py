@@ -1,8 +1,9 @@
 """[owner] plain — LLM call (active review + rewrite). Never raises; never writes session.
 
-One call does both jobs (review + rewrite); a body that is over-length or leaks a forbidden
-identifier triggers exactly one corrective retry. Two calls would double latency for a manual
-command, and the retry only fires when the first body actually misses the bar.
+One call does both jobs (review + rewrite); a body that leaks a forbidden identifier triggers
+exactly one corrective retry. Length is NOT enforced — 字数不是硬规则，长度跟着内容走;
+only identifier leaks are corrected. Two calls would double latency for a manual command, and
+the retry only fires when the first body actually leaks.
 """
 
 from __future__ import annotations
@@ -46,23 +47,42 @@ def _with_timeout_floor(cfg: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _max_tokens_for(cfg: dict[str, Any]) -> int:
+    """Ceiling override via kind config ``max_tokens``; defaults to the reasoning-safe 32000.
+
+    A lower configured ceiling is taken as-is — switching the auxiliary model to one with a
+    smaller max-output limit then works without a code change (an oversized ceiling would make
+    the API reject the call outright and the notice would always fail).
+    """
+    try:
+        value = int(cfg.get("max_tokens") or 0)
+    except (TypeError, ValueError):
+        value = 0
+    return value if value > 0 else _MAX_TOKENS
+
+
 _BODY_RE = re.compile(r"正文：\s*\n(.*?)(?:\n\s*自审：|\Z)", re.DOTALL)
 _VERDICT_RE = re.compile(r"判断：\s*(需要翻译|不需要翻译)")
 
 # Forbidden in the body: the whole point is that the reader keeps the original for the details.
-# Each pattern targets a concrete leak observed in real output.
-_HASH_RE = re.compile(r"\b(?=[0-9a-f]{7,40}\b)[0-9a-f]*[a-f][0-9a-f]*\b")
+# File paths / file:line are ALLOWED (2026-12-08 用户决定) — they help locate things and are not
+# architecture noise. Requires BOTH a hex letter (a-f) and a digit: commit hashes virtually always
+# mix digits and letters, while all-hex English words ("defaced") do not — this keeps ordinary
+# words out of the forbidden set.
+_HASH_RE = re.compile(r"\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*\d)[0-9a-f]*[a-f][0-9a-f]*\b")
 _LONG_CODE_RE = re.compile(r"`[^`\n]{12,}`")
-_FILELINE_RE = re.compile(r"\b[\w./-]+\.(?:py|ts|tsx|js|md|ya?ml|json|sh):\d+")
+# A backticked span that looks like a path (contains "/") is allowed content, not a leak.
+_PATHISH_RE = re.compile(r"/")
 
 
 def forbidden_hits(body: str) -> list[str]:
-    """Concrete forbidden fragments in *body* (commit hashes, long code spans, file:line)."""
+    """Concrete forbidden fragments in *body* (commit hashes, long non-path code spans)."""
     text = body or ""
     hits: list[str] = []
     hits.extend(_HASH_RE.findall(text))
-    hits.extend(m.strip("`") for m in _LONG_CODE_RE.findall(text))
-    hits.extend(_FILELINE_RE.findall(text))
+    hits.extend(
+        m.strip("`") for m in _LONG_CODE_RE.findall(text) if not _PATHISH_RE.search(m)
+    )
     # De-duplicate, keep order.
     seen: set[str] = set()
     out: list[str] = []
@@ -107,7 +127,6 @@ def explain(
         merged = cfg if isinstance(cfg, dict) else load_kind_config("plain")
         merged = _with_timeout_floor(merged if isinstance(merged, dict) else {})
         lv = level if level in prompt_mod.LEVELS else prompt_mod.DEFAULT_LEVEL
-        cap = prompt_mod.cap_for(lv)
         messages = prompt_mod.build_messages(question, evidence, final, level=lv)
         out_cap = int(merged.get("max_output_chars") or 1500)
 
@@ -115,7 +134,7 @@ def explain(
             "plain",
             messages,
             cfg=merged,
-            max_tokens=_MAX_TOKENS,
+            max_tokens=_max_tokens_for(merged),
             max_output_chars=out_cap,
             route_info=route_info,
         )
@@ -131,50 +150,49 @@ def explain(
         if not needs_rewrite(text):
             return text
 
+        # Length is a soft guide only (字数不是硬规则); identifier leaks are the one
+        # thing corrected mechanically.
         actual = len(body_text(text))
         hits = forbidden_hits(body_text(text))
-        if actual <= cap and not hits:
+        if not hits:
             return text
 
         logger.info(
-            "plain body needs retry level=%s actual=%s cap=%s forbidden=%s",
+            "plain body leaks identifiers level=%s actual=%s forbidden=%s",
             lv,
             actual,
-            cap,
             hits[:6],
         )
         if isinstance(route_info, dict):
-            route_info["plain_retry"] = {"actual": actual, "cap": cap, "forbidden": hits[:6]}
+            route_info["plain_retry"] = {"actual": actual, "forbidden": hits[:6]}
         # Same generous ceiling as the first call: the retry re-sends the same evidence and reasons
-        # over it again. A tighter ceiling here used to be the "hint" — it only starved the body.
+        # over it again.
         retry = llm_mod.call_explainer_llm(
             "plain",
-            prompt_mod.retry_messages(
-                messages, actual, cap, per=prompt_mod.per_for(lv), hits=hits
-            ),
+            prompt_mod.retry_messages(messages, hits=hits),
             cfg=merged,
-            max_tokens=_MAX_TOKENS,
+            max_tokens=_max_tokens_for(merged),
             max_output_chars=out_cap,
             route_info=route_info,
         )
         if not retry:
             return text
         retry_body = body_text(retry)
-        retry_len = len(retry_body)
         retry_hits = forbidden_hits(retry_body)
-        # Forbidden tokens outrank length: a shorter body that still leaks a commit hash is worse.
-        if (len(retry_hits), retry_len) < (len(hits), actual):
+        # Keep the retry only when it actually removes leaks; a rewrite that still leaks the same
+        # or more identifiers is churn, not improvement.
+        if len(retry_hits) < len(hits):
             return retry
         logger.info(
-            "plain retry did not improve (forbidden %s->%s len %s->%s); keep first",
+            "plain retry did not reduce leaks (forbidden %s->%s); keep first",
             len(hits),
             len(retry_hits),
-            actual,
-            retry_len,
         )
         return text
     except Exception as exc:
-        logger.debug("plain explain failed: %s", exc)
+        # Manual command: a swallowed failure is invisible to the user (they only see
+        # 「生成失败」), so log at warning with the stack, not debug.
+        logger.warning("plain explain failed: %s", exc, exc_info=True)
         return None
 
 

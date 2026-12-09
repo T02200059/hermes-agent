@@ -4,26 +4,26 @@ PREFIX 须与飞书 notice 卡规则（owner/feishu/auto_card._DEFAULT_NOTICE_RU
 
 档位
 ----
-``oneliner``  ≤150 字，只给结论和最关键的一两个理由
-``engineer``  ≤450 字，结论 + 关键决策 + 为什么这么选 + 取舍和遗留风险（默认）
+``oneliner``  结论一条为主 + 待你决策逐项短列，其余不展开
+``engineer``  结论 / 为什么 / 待你决策 三节齐全（默认）
 
-正文一律要点化（3–5 条），这是控长度的主要手段 —— 纯 prompt 说教控不住
-（离线验证四轮，0/12 达标），要点化强迫模型做取舍。
+正文分节（结论 / 为什么 / 待你决策），不再用 3–5 条混装要点池——决策项与
+事实要点竞争同一条数配额时必然丢项（实测丢过「人工批复候选」这个行动项）。
+字数不是硬规则：长度跟着内容走，硬校验只针对禁项泄漏（哈希 / 命令行 / 路径）。
 """
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 # 投递前缀：飞书 auto_card 按此前缀升为 notice 卡；不入主会话模型历史。
 PREFIX = "🗣️ 系统提示："
 
-# 档位 → (正文上限, 写作要求, 单条要点上限)
-# 单条上限是控复杂度的主要手段：只限条数时，模型会把每条写成 100+ 字的段落
-# （实测 engineer 档单条最长 188 字），「要点」退化成段落。
-LEVELS: dict[str, tuple[int, str, int]] = {
-    "oneliner": (150, "只给结论和最关键的一两个理由，不展开", 25),
-    "engineer": (450, "结论 + 关键决策 + 为什么这么选 + 取舍和遗留风险", 40),
+# 档位 → 结构 / 深度要求。字数不设硬上限：长度跟着内容走，只作写法引导。
+LEVELS: dict[str, str] = {
+    "oneliner": "结论一条为主 + 待你决策逐项短列，其余不展开",
+    "engineer": "结论 / 为什么 / 待你决策 三节齐全",
 }
 DEFAULT_LEVEL = "engineer"
 
@@ -54,6 +54,10 @@ AI 的推理过程、最终回复。用这些证据去查五类问题：
 **主动发现问题比翻译本身更有价值。** 找不到就写 `无`，不要为了凑数硬找。
 判断依据必须来自你看到的证据，不要凭常识编。
 
+**下笔前先过两道复查（误报比漏报更伤可信度）：**
+- 判【矛盾】前，逐字回查原文是否已有调和口径（如「75 张，其中 74 张属于 X」这类限定词）——原文已自洽的数字拆分不算矛盾；【矛盾】只用于同一事实在原文两处说法冲突
+- 断言「原文没说 / 没点明 X」前，必须在原文全文里确认确实没有相应表述——对原文内容本身的误判是审查最严重的失败
+
 ## 第二件事：翻译成人话
 
 方向是「加」不是「删」。常见去 AI 味工具删套话、删铺垫，你不做那个——你补解释、
@@ -70,23 +74,36 @@ AI 的推理过程、最终回复。用这些证据去查五类问题：
 只有上面五类严重问题列在这里。**常规问题（术语未解释、口径不清、抽象无指代）
 不要列在这里**，它们在正文里内联处理。没有就写 `无`。**不要在这里展开推理过程。**
 
-`正文：` **写成 3–5 条要点，每条一行，以 `- ` 开头。** 硬要求：
-- 每条**不超过 {per} 字**；总长 {cap} 字，{spec}
-- **每条只讲一件事**：做了什么 / 为什么这么选 / 取舍与遗留。三者分开成条，不要塞进同一条
+`正文：` **固定三个小节，没有内容的节整节省略。每项各占一行，不使用 Markdown
+列表符号（`- ` / `* ` / 编号）——卡片里会渲染成一排圆点；原文选项自带编号（A/B/C/D）时保留编号。**
+
+`结论：` 恰好 1 条：整轮最核心的一句话——发生了什么 + 最关键的结果与时间锚点。说清就停。
+
+`为什么：` 1–2 条：根因、机制、架构与取舍。**每条只讲一件事**，不要塞进同一条。
+
+`待你决策：` 原文里**请用户拍板的行动选项与提问**，逐项保留：
+- 选项可以压缩措辞，但**不许丢项、不许合并成概数**；不可逆的选项就地标注（如「清卡（不可逆）」）
+- 原文以提问收尾（如「先做 A 还是 B？」），就把这个问题带到末尾
+- 原文没有行动选项 / 提问，整节省略
+
+硬要求：
+- 长度跟着内容走：把该说的说清楚就停，不注水也不硬压。本轮档位 {level}：{spec}
 - **绝对禁止出现**（出现即算失败）：
   - 提交哈希、commit id（如 `a3cefd2`、`5569c9f`）
   - 完整命令行（如 `git pull --rebase`、`git rev-list --left-right --count ...`）
-  - 文件路径、文件名、`file:line`、函数名（如 `xy-user-onboarding/SKILL.md`）
+  - 函数名（如 `max_output_chars`）
   - 逐个文件 / skill / 模块的枚举清单
-  需要指代时用自然语言：「一次 rebase」「一个未推送的提交」「几个 skill 的文档」
+  需要指代时用自然语言：「一次 rebase」「一个未推送的提交」「几个 skill 的文档」。
+  **文件路径、文件名、`file:line` 允许出现**（2026-12-08 定）——帮助定位，不算实现细节噪音
 - **「发现问题：」段的内容不要重复进正文。** 那一段是审查报告，正文是替代性摘要。
   正文里只用一句话点出最严重的那个问题（如果它影响读者理解结论），其余留在审查段
 - 证据链里的原始数据（工具返回、SQL、diff 片段）**不要搬进正文**，正文只写结论和理由
-- 原文有几十条 bullet 时，**只留 3–5 条对理解整体最有价值的**，其余全部丢弃。
-  判断标准：这条细节影响读者理解"做了什么 / 为什么这么做"吗？不影响就删
-- 讲架构、逻辑、决策、取舍
+- 原文事实类 bullet 很多时，**只留对理解整体最有价值的**，其余全部丢弃。
+  判断标准：这条细节影响读者理解「发生了什么 / 为什么 / 接下来怎么办」吗？不影响就删——
+  `待你决策` 节不受本条约束，永远逐项保留
 - 术语**保留原词**并补一句解释，但解释必须压在同一条的字数内
-- 数字只保留**影响结论的**关键值（如「本地与远端一致」「落后 6 个提交」），不给哈希与计数细节
+- 数字只保留**影响结论的**关键值（如「本地与远端一致」「落后 6 个提交」），不给哈希与计数细节；
+  留下的每个关键数字**必须带口径**（和什么比 / 怎么算出来的），不许给一个没有参照物的裸数
 - 抽象表述换成有具体指代对象的说法
 - 不确定直接说不确定，**绝对不要编造解释**
 - 删掉元叙述（"侦察完成"、"现在所有修改都完成了"）和自我宣称
@@ -107,16 +124,13 @@ _USER = """【本轮用户提问】
 【AI 的最终回复（被翻译对象）】
 {final}"""
 
-# 重试用：报字数不够，必须给出**删什么**。只报字数时模型不知道砍哪，实测两轮重试
-# 只降 5–15% 仍超上限；列出禁项后它知道先删标识符，压缩才真正发生。
+# 重试用：只针对禁项泄漏。列出命中片段它才知道删哪、换成什么指代——笼统说「有禁项」删不到位。
 _RETRY_NUDGE = (
-    "上一版正文 {actual} 字，超了上限 {cap} 字{hits}。\n"
-    "逐条按下面顺序删到 {cap} 字以内：\n"
-    "1. 先删提交哈希、完整命令行、文件路径、file:line、函数名\n"
-    "2. 再删逐个文件 / skill / 模块的枚举，合并成「几个 skill」这类指代\n"
-    "3. 再删不影响「做了什么 / 为什么这么做」的细节\n"
-    "4. 仍超就把 5 条合并成 3 条\n"
-    "每条不超过 {per} 字。其余分段（判断 / 发现问题 / 自审）保持原样，不要重写。"
+    "正文出现了禁项{hits}。\n"
+    "处理方式：\n"
+    "1. 删掉列出的禁项，需要指代时用自然语言：「一次 rebase」「几个 skill 的文档」\n"
+    "2. 「待你决策」节的选项**不许删**\n"
+    "其余分段（判断 / 发现问题 / 正文三节结构 / 自审）保持原样，不要重写。"
 )
 
 
@@ -130,15 +144,6 @@ def normalize_level(raw: Optional[str]) -> str:
     return DEFAULT_LEVEL
 
 
-def cap_for(level: str) -> int:
-    return LEVELS.get(level, LEVELS[DEFAULT_LEVEL])[0]
-
-
-def per_for(level: str) -> int:
-    """Per-bullet ceiling — the control that actually keeps the body readable."""
-    return LEVELS.get(level, LEVELS[DEFAULT_LEVEL])[2]
-
-
 def build_messages(
     question: str,
     evidence: str,
@@ -147,8 +152,7 @@ def build_messages(
     level: str = DEFAULT_LEVEL,
 ) -> list[dict[str, str]]:
     lv = level if level in LEVELS else DEFAULT_LEVEL
-    cap, spec, per = LEVELS[lv]
-    system = _SYSTEM.format(cap=cap, spec=spec, per=per)
+    system = _SYSTEM.format(level=lv, spec=LEVELS[lv])
     user = _USER.format(
         question=(question or "").strip() or "（未取到本轮提问）",
         evidence=(evidence or "").strip() or "（本轮无工具调用）",
@@ -162,24 +166,51 @@ def build_messages(
 
 def retry_messages(
     base: list[dict[str, str]],
-    actual: int,
-    cap: int,
     *,
-    per: int = 40,
     hits: Optional[list[str]] = None,
 ) -> list[dict[str, str]]:
-    """Append a corrective turn for an over-length or forbidden-token body.
+    """Append a corrective turn for a body that leaks forbidden identifiers.
 
     *hits* are the concrete forbidden fragments found in the previous body; naming them
     is what makes the retry bite.
     """
-    hit_note = f"，且出现禁项：{'、'.join(hits[:6])}" if hits else ""
+    hit_note = f"：{'、'.join(hits[:6])}" if hits else "（未列出）"
     return list(base) + [
         {
             "role": "user",
-            "content": _RETRY_NUDGE.format(actual=actual, cap=cap, per=per, hits=hit_note),
+            "content": _RETRY_NUDGE.format(hits=hit_note),
         },
     ]
+
+
+_LIST_ITEM_RE = re.compile(r"^\s*(?:\d+\.|[-*])\s")
+
+
+def _spread_lines(text: str) -> str:
+    """Natural paragraphing for the Feishu card.
+
+    Feishu card markdown ({"tag": "markdown"}) collapses single newlines inside one
+    paragraph — plain lines without a list marker run together (实测：正文三节挤成一段).
+    A blank line is the only reliable block break. But逐行空行 too airy: markdown
+    ordered lists tolerate single newlines between items, so list items stay tight and
+    glued to their label line; only plain-text lines get separated by blank lines.
+    """
+    lines = [ln for ln in text.split("\n") if ln.strip()]
+    out: list[str] = []
+    for ln in lines:
+        if out:
+            prev = out[-1]
+            tight = (
+                # consecutive list items stay a tight list…
+                bool(_LIST_ITEM_RE.match(ln)) and bool(_LIST_ITEM_RE.match(prev))
+            ) or (
+                # …and a list glued to its "发现问题：" style label line
+                bool(_LIST_ITEM_RE.match(ln)) and prev.rstrip().endswith("：")
+            )
+            if not tight:
+                out.append("")
+        out.append(ln)
+    return "\n".join(out)
 
 
 def format_delivery(output: str, *, level: str = DEFAULT_LEVEL) -> str:
@@ -187,8 +218,15 @@ def format_delivery(output: str, *, level: str = DEFAULT_LEVEL) -> str:
 
     Keeps the model's own section labels (判断 / 发现问题 / 正文 / 自审) so the
     reader can see what was flagged vs what was rewritten. Empty → "".
+
+    A parsed「判断：需要翻译」line is stripped: the notice only exists because the
+    verdict was 需要翻译, so the line is delivery noise. 「判断：不需要翻译」stays —
+    there it is the informative content.
     """
     text = str(output or "").strip()
     if not text:
         return ""
-    return f"{PREFIX}{text}"
+    # Strip only when the verdict is 需要翻译; the regex cannot match the
+    # 不需要翻译 / unparsed cases, so those lines survive untouched.
+    text = re.sub(r"^判断：\s*需要翻译\s*\n+", "", text)
+    return f"{PREFIX}{_spread_lines(text)}"
