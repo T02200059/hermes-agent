@@ -589,7 +589,7 @@ def gateway_lifecycle_block(
     # scan below would read the scripts it names on this host.
     if hosted_scope() is not None or not _is_supervised_gateway_process():
         return None
-    # [owner-patch] remote-ssh exemption: restarting a gateway on ANOTHER host
+    # [owner] remote-ssh exemption: restarting a gateway on ANOTHER host
     # cannot SIGTERM this process (the SIGTERM only travels on the local
     # process tree), so remote `ssh <host> '...'` segments are dropped before
     # the scan. Any local segment — or ssh to localhost / this host — keeps
@@ -689,7 +689,7 @@ def self_repo_block(
     return _blocked_json(msg, "blocked")
 
 
-# ── [owner-patch] Remote-ssh lifecycle exemption ─────────────────────
+# ── [owner] Remote-ssh lifecycle exemption ─────────────────────
 # `ssh <remote-host> 'systemctl restart hermes-gateway'` restarts a gateway
 # that is NOT this process's supervisor: SIGTERM only travels down the local
 # process tree. The guard still fails closed for ssh to localhost / this host,

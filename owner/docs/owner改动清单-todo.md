@@ -11,7 +11,7 @@
 | 源仓 tip | `299e23205b66df082a2615aa1a4f3ed1edc69d25` |
 | v2 worktree | `/Users/yangtb/.hermes/hermes-agent`（主 worktree 检出分支 `v2`；`owner` 分支另在 `hermes-agent-owner`） |
 | v2 分支 tip（快照） | `cc2ed00a5b`（已双推 `origin`/`gitlab` 的 `v2`；SHA 随提交前进，以 `git log -1` 为准） |
-| v2 tip（官方 main 基点） | `3ba2b0787ed3a73ec3b08085ed0137f235209cf4` |
+| v2 tip（官方 main 基点） | `45e9584556a97f50a3cb6394a6e7f6afa97bb66a`（2026-11-26，`git merge-base v2 main` 实测值）；`gitlab/main` 仍停在 `3ba2b0787e`（2026-10-22），已滞后，**不再作基点** |
 | 规范 | 同目录 `二次开发规范.md` |
 | 实现顺序 | 同目录 `v2实现顺序.md` |
 | 背景说明 | 同目录 `v2背景说明.md` |
@@ -24,6 +24,69 @@
 勾选约定：`- [ ]` 未处理；`- [x]` 已结论（状态字段已填）。
 
 **子点记法（按功能点，不按日期流水）**：条目内子点以**功能点**命名（`- **功能点**：…`）；同一功能点的多次改动**并入同一条**、按子项分行，日期只作括注（`- **功能点（2026-11-04）**：…`）。**不**按「一行一次改动、以日期开头」流水记账；标签不写「补丁 / 复审修 / 热修 / follow-up / 核实」这类过程词。依据：`二次开发规范.md` §6.2。
+
+## 合并影响标记（main → v2 · 2026-12-09）
+
+> 基点：`git merge-base v2 main` = `45e9584556`（2026-11-26）；main 领先 7,911 commits / 11,995 files。
+> 裁决底稿：`plans/2026-12-09_核心侵入文件-条目映射.md`（124 文件 · 我方 +3,467 −413 · 文档正文提及 48/124 · 带条目号标记 85/124 · 另有 35 个文件有标记但无条目号）。
+> 本节只标注**受本次合并结构性影响**的条目，不改动条目结构与勾选状态。
+
+### D1 · 飞书 / QQ 已移出 core
+
+上游 `cad3ea20c7`（feishu）、`449a353522`（qqbot）于 2026-11-28 把两个平台整体抽出为官方插件 `NousResearch/hermes-official-plugins` @ `a2cd37a6`（`plugin-catalog/{feishu,qqbot}.yaml`，v2.0.1），并提供 `hermes_cli/left_core_migration/` 迁移路径。
+
+| 文件 | 我方改动 | 归属条目 |
+|---|---|---|
+| `plugins/platforms/feishu/adapter.py` | +878 −76（74 处 `[owner]` 标记） | C04、C05、C11、C11-bot-menu、C11-clarify、C12-at-all、C12-feishu-guide、C12-merge-forward-recv、C12-queue-card、C12-upload-guard、C13、C25、C26-feishu-picker、C27-resume-card |
+| `plugins/platforms/qqbot/adapter.py` | +61 −2 | B15、O3-O8 |
+| `plugins/platforms/feishu/adapter_synthetic_events.py` | +24 | C05 |
+| `tools/feishu_doc_tool.py` | +5 −28 | C12-doc-ocr |
+| `tests/gateway/test_feishu.py` | +50 −10 | C12-at-all |
+| `tests/gateway/test_feishu_approval_buttons.py` | +9 −2 | C04 |
+| `tests/gateway/test_feishu_ws_multiplex_isolation.py` | +17 −2 | — |
+| `tests/tools/test_mcp_trust_approval_scope.py` | +5 −1 | C01 |
+
+in-tree 副本不自足：合并后 `plugins/platforms/feishu/` 只剩 `adapter.py` + `adapter_synthetic_events.py`，缺 13 个文件（含 `plugin.yaml`、`cards/`、`feishu_comment.py`）；`plugins/platforms/qqbot/` 缺 11 个文件（含 `constants.py`、`keyboards.py`）。`plugin.yaml` 缺失会使 `Platform._scan_bundled_plugin_platforms` 的平台发现直接失效。
+待决：迁官方插件 + `owner/` patch 重放（推荐）｜回填 in-tree 保持分叉。
+
+### D2 · 命中上游旧模块名的导入（14 文件 / 18 处）
+
+上游 `hermes_agent/compat/moves.py` 由 3 条扩到 90 条。生产走非严格别名转发，**测试装严格 finder，旧名直接抛 `ImportError: X has moved: import Y`**。
+
+| 文件 | 旧模块名 → 新模块名 |
+|---|---|
+| `owner/approval/skill_manage_gate.py` | `tools.approval` → `approval.gate`；`tools.approval_context` → `approval.context`；`tools.environments.base` → `terminal_backends.environment`；`tools.interrupt` → `tools.context` |
+| `owner/approval/skill_script_approval.py` | `tools.approval` → `approval.gate` |
+| `owner/feishu/clarify_card.py` | `tools.clarify_gateway` → `approval.clarify_gateway` |
+| `owner/feishu/skill_approval_card.py` | `tools.approval` → `approval.gate` |
+| `owner/i18n/approval_reasons.py` | `tools.approval` → `approval.gate`；`tools.approval_detection` → `approval.detection.patterns` |
+| `tests/agent/test_run_agent.py` | `tools.mcp_tool` → `tools.mcp.connection` |
+| `tests/gateway/test_feishu.py` | `tools.url_safety` → `utils.url_safety` |
+| `tests/owner/test_b17_feishu_clarify_timeout_stop.py` | `tools.clarify_gateway` → `approval.clarify_gateway` |
+| `tests/owner/test_h02_cli_read_choice.py` | `tools.approval_prompt` → `approval.prompt` |
+| `tests/owner/test_permanent_policy.py` | `tools.approval` → `approval.gate` |
+| `tests/owner/test_skill_manage_gate.py` | `tools.approval_context` → `approval.context` |
+| `tests/owner/test_skill_script_approval.py` | `tools.approval_context` → `approval.context` |
+| `tests/tools/test_mcp_trust_approval_scope.py` | `tools.approval_context` → `approval.context` |
+| `tests/tools/test_terminal_scope_multiplex.py` | `tools.terminal_scope` → `terminal_backends.terminal_scope` |
+
+### D3 · 上游 shim 化、我方定制须移植（3 文件 / +114 −10）
+
+| 文件 | 我方改动 | 归属条目 | 上游新位置 |
+|---|---|---|---|
+| `tools/approval.py` | +52 −4 | C01、C09 | `approval/gate.py`（88,374 B） |
+| `tools/clarify_gateway.py` | +43 −5 | B17、C11 | `approval/clarify_gateway.py`（13,839 B） |
+| `tools/terminal_scope.py` | +19 −1 | —（无 `[owner]` 标记） | `terminal_backends/terminal_scope.py`（16,030 B） |
+
+上游用 `scripts/move/generate_shims.py` 把这三个文件替换为 1.6–1.7 KB 的转发 shim。文本合并会把定制落进 shim 之后的旧模块体，实测产生 `SyntaxError: expected 'except' or 'finally' block`，必须人工移植到新位置。
+
+### 标记归属缺口（35 文件）
+
+`[owner]` 标记能解析出条目号的只有 85/124；另有 35 个文件只有裸 `[owner]`（无条目号），冲突裁决时无法直接回溯到 C/B 条目。`[owner-patch]` 旧拼写已于 2026-12-09 全量归一为 `[owner]`（`tools/code_execution_lifecycle.py`、`tools/terminal_tool_guards.py`、`owner/scripts/cron-health-check.py`），`owner/validation/check_owner_markers.py` 仍兼容旧拼写以便 merge 复活的旧行可见。完全无标记的 4 项均非代码文件，无需补标记：`plugins/model-providers/damodel/plugin.yaml`（新文件，已有 `author: owner`）、`plugins/owner-extensions`（符号链接）、`uv.lock`（锁文件）、`website/docs/user-guide/features/vision.md`（上游已删除）。逐文件清单见裁决底稿。
+
+### 合并后将失效的路径引用
+
+本文档 10 个路径 / 28 处引用在合并后失效，逐条对照见裁决底稿末节。其中 4 处已就地补注上游新位置：`tests/tools/test_clarify_gateway.py`（B17）、`tools/approval_prompt.py`（C10b / H02，2 处）、`tools/feishu_drive_tool.py`（C12 / 整改，2 处）、`website/docs/user-guide/features/vision.md`（C32）。
 
 ## § 二次开发可复用基建（后续 AI 优先看）
 
@@ -337,7 +400,7 @@ explainers:
 | | O7 | `/stop` stale 分支 cancel 孤儿 run | `gateway/run_turn.py` | 见 O 段表 |
 | | O8 | 出站 DeepSeek BOS/EOS scrub | `gateway/platforms/base.py` 等 | 见 O 段表 |
 | B15 残留 | B15 | `_rebuild_http_client`：重连前关旧 httpx、`platform_http_client()` 新建、清 token | `plugins/platforms/qqbot/adapter.py` | `tests/gateway/test_qqbot_ws_liveness.py` +2 |
-| B17 官方半边 | B17 | `CLARIFY_STOP_SENTINEL`（= `CANCELLED`）；entry 消失 / 空 event → CANCELLED，真超时仍 `None` | `tools/clarify_tool.py`、`tools/clarify_gateway.py` | `tests/tools/test_clarify_gateway.py`（StopSentinel 组） |
+| B17 官方半边 | B17 | `CLARIFY_STOP_SENTINEL`（= `CANCELLED`）；entry 消失 / 空 event → CANCELLED，真超时仍 `None` | `tools/clarify_tool.py`、`tools/clarify_gateway.py` | `tests/tools/test_clarify_gateway.py`（StopSentinel 组；上游已迁至 `tests/approval/test_clarify_gateway.py`） |
 | B17 飞书半边 | B17 | 飞书真超时补发提示 + 返回 CANCELLED 停转；文案走 `gateway.clarify_timeout_notice` + `display_language()`（2026-10-27 i18n harden） | `owner/clarify/feishu_timeout_stop.py`；`gateway/run_turn_runner.py`；`locales/{zh,en}.yaml` | `tests/owner/test_b17_feishu_clarify_timeout_stop.py` |
 
 O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
@@ -471,7 +534,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 
 - [x] **C10b** · 审批卡「标记原因」description 展示中文（保留英文键与术语） · **已落地**（2026-11-16）
   - helper：`owner/i18n/approval_reasons.py`（`REASON_ZH` / `translate_reason` / 漂移用 `collect_static_detector_descriptions`）
-  - 胶水：`gateway/platforms/base.py::_format_exec_approval`；`gateway/run.py::_format_exec_approval_fallback`；`tools/approval_prompt.py::_ask_human`（CLI header only）
+  - 胶水：`gateway/platforms/base.py::_format_exec_approval`；`gateway/run.py::_format_exec_approval_fallback`；`tools/approval_prompt.py::_ask_human`（CLI header only；上游已迁至 `approval/prompt.py`）
   - 设计：`owner/docs/design/approval-reason-i18n/README.md`
   - 测：`tests/owner/test_approval_reason_i18n.py`
   - 约束：英文 description 仍是 allowlist/pattern 键；`ExecApprovalPrompt.description` / smart-approve / 检测器原文不改
@@ -564,7 +627,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
       5. DM/群聊 env-fallback client（`resolve_client`；drive 薄接）
       6. 工具侧 `om_` 合并转发再读（`read_merge_forward_as_text` + `offset`/`mf_limit`；renderer 复用 C12-merge-forward-recv）
     - helper：`owner/feishu/client_utils.py`（原 `tools/feishu_client_utils` 迁入 owner）
-    - 胶水（0b1e269dc0 审查整改后）：`tools/feishu_doc_tool.py` 回上游字面，仅 handler 3 行薄委托 + 顶部标记（`# [owner] C12-doc-ocr`）；schema 扩展与 handler 编排全在 `owner/feishu/doc_tool.py`（post-registration `dynamic_schema_overrides`）；`tools/feishu_drive_tool.py` 回上游字面，env fallback 走 `owner/feishu/drive_tool_patch.py` 运行时改绑 `get_client`（见 C37）
+    - 胶水（0b1e269dc0 审查整改后）：`tools/feishu_doc_tool.py` 回上游字面，仅 handler 3 行薄委托 + 顶部标记（`# [owner] C12-doc-ocr`）；schema 扩展与 handler 编排全在 `owner/feishu/doc_tool.py`（post-registration `dynamic_schema_overrides`）；`tools/feishu_drive_tool.py` 回上游字面（上游已随飞书插件移出 core，无 core 对应），env fallback 走 `owner/feishu/drive_tool_patch.py` 运行时改绑 `get_client`（见 C37）
     - 测：`tests/owner/test_c12_feishu_doc_enhancements.py`、`tests/owner/test_c12_feishu_doc_tool_thin.py`（官方文件字面/行为/幂等守卫）
     - 验证：`python -m pytest tests/owner/test_c12_feishu_doc_enhancements.py -q`
     - 影响面：`feishu_doc_read` 全能力；drive 仅 client fallback；不含 memory-approval（queue 状态卡见 **C12-queue-card**）
@@ -702,7 +765,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 
 - [x] **H01** · **官方 test 污染梳理** · 审计见 WorkBuddy `tests-pollution-audit-2026-10-23.md`；优先项已修：`73fa8f53e3`…`de3dc9ecff`（#1/#2/#5/#6/#7 R1/#10 等）。#7 仅守卫登记第一步；网络守卫等后置。
 - [x] **文案硬编码 ⚠️→💡（审批门等）** · 2026-10-28 · 飞书/多平台 `_EA_HEADER`、`gateway/run` 审批回落、`tools/approval` 模型侧、owner 飞书告警/queue/media/skill、C13 `stream-guard` notice 匹配键与 overlay 同步为 💡；cron 失败告警同改。刻意未动：agent 轮次诊断刷屏、CI/doctor/Slack emoji map、setup allowlist print。
-- [x] **H02** · CLI approval `input()` 超时僵尸 reader · 仅无 callback 且非 PT 路径。落地：`owner/approval/cli_read_choice.py`（POSIX TTY + 原装 `input` → `select`+`os.read`；否则回落官方 daemon `input()`）；`tools/approval_prompt.py` `_read_choice` 薄委托。gateway/飞书/QQ/微信与正常 TUI **无感**。测：`tests/owner/test_h02_cli_read_choice.py`。
+- [x] **H02** · CLI approval `input()` 超时僵尸 reader · 仅无 callback 且非 PT 路径。落地：`owner/approval/cli_read_choice.py`（POSIX TTY + 原装 `input` → `select`+`os.read`；否则回落官方 daemon `input()`）；`tools/approval_prompt.py` `_read_choice` 薄委托（上游已迁至 `approval/prompt.py`）。gateway/飞书/QQ/微信与正常 TUI **无感**。测：`tests/owner/test_h02_cli_read_choice.py`。
 - [x] **H03** · **审核遗留（2026-10-30 核实收口）** · 勿再当「漏做」：
   1. ~~C14 `stream_guard.DEFAULTS["action"]=warn_only`~~ → **已改** `interrupt`（与 overlay 完整版对齐；缺 overlay 不再 fail-open）。测：`test_stream_guard_defaults_action_interrupt`；`warn_only` 仍可显式配置。
   2. ~~`[owner-patch P2-3]` 旧拼写~~ → **已落地**：`# [owner] P2-3: …`
@@ -763,7 +826,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 - [x] **C32** · 图像路由 `prefer-native` 档位（2026-11-12）· **优先级：P1** · **已落地** · tip `14d4eccc6c`
   - **根因**：`auto` 下只要显式配了 `auxiliary.vision`，`decide_image_input_mode` 就无条件返回 `text`（维护者 2026-08-28 决策：命名的视觉后端即 de-facto 路由），主模型原生视觉被旁路；而官方 `providers.md` 又承诺 `model.supports_vision: true` 是单旋钮 —— 两者冲突，实测 `auto + supports_vision + aux 显式 = text`。根子是 `auxiliary.vision` 一键背三职（入站路由开关 / `vision_analyze` 后端 / 文本模型兜底描述器），无法表达「主模型能看图就用主模型，不能看再用 aux」。
   - **策略**：**不动** `auto` / `native` / `text` 既有语义（保上游可合并），新增第四档 `prefer-native`：先查主模型 `supports_vision`，`True` → `native`，否则 → `text`（走 `auxiliary.vision` 描述器）；显式 aux 后端在该档只作 fallback。
-  - **落地**：`agent/image_routing.py`（`_VALID_MODES` 加档位、`decide_image_input_mode` 新增分支并前移 `extra`、模块 docstring）；`website/docs/user-guide/features/vision.md` 路由表补 `prefer-native` 行。
+  - **落地**：`agent/image_routing.py`（`_VALID_MODES` 加档位、`decide_image_input_mode` 新增分支并前移 `extra`、模块 docstring）；`website/docs/user-guide/features/vision.md` 路由表补 `prefer-native` 行（上游已迁至 `apps/docs/content/en/user-guide/features/vision.md`）。
   - **测**：`tests/agent/test_image_routing.py`（`_coerce_mode` 认可新档位；主模型支持→native、不支持→text），该文件 53 passed。
   - **配置**：本机与 node010 `config.yaml` → `agent.image_input_mode: prefer-native`；`auxiliary.vision` 保持 `deepseek/deepseek-v4-flash` 非空，作文本模型兜底。
   - **生效**：需重启 gateway；旧进程不认识新档位会回落 `auto`（即 `text`）。cron 等子进程启动时即读到新代码。
@@ -808,7 +871,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **流程教训（审查结论，留档）**：三个"落地即坏"（recap kwargs 误配 / queue patch 注册期死锁 / resume 卡空 ack）共性根因是单测用自造 kwargs/mock 未对接真实官方调用点——hook/patch 类功能应补真实调用点契约测试。
 - [x] **C37** · `0b1e269dc0` 结构性违规整改：feishu 官方工具文件回上游字面（2026-11-19）· **已落地** · tip `b39336057a`
   - **违规**：`0b1e269dc0` 把官方 `tools/feishu_doc_tool.py` 从上游 70 行原地重写为 247 行（schema 15-95 行加 7 参数、handler 98-235 行编排内联），`tools/feishu_drive_tool.py` 亦内联 `resolve_client` + 错误文案改写——违反 §2.1「官方 schema 字面不动、扩展走运行时 patch」。
-  - **整改**：① `tools/feishu_doc_tool.py` 回上游字面，仅保留 handler 3 行薄委托（函数内 import `owner.feishu.doc_tool.handle_feishu_doc_read`）+ 顶部 2 行标记，`git diff main --numstat` = **5 插入 / 28 删除**；② schema 扩展（7 参数 + C33 嵌入式表格描述句）收进 `owner/feishu/doc_tool.py::SCHEMA_OVERRIDES`，`apply_patch()` 经 `registry.get_entry().dynamic_schema_overrides` 整键替换（`get_definitions` 浅合并，官方静态 schema 零改动），幂等、entry 缺失 fail-open；③ handler 编排（om_ 分页/wiki/文件夹/bitable/sheet/docx OCR）原样迁 `handle_feishu_doc_read`；④ `tools/feishu_drive_tool.py` 回上游字面（0 diff），env fallback 改 `owner/feishu/drive_tool_patch.py` 运行时改绑模块局部 `get_client`（唯一行为损失：无 client 错误文案回退上游短句，纯 cosmetic）。
+  - **整改**：① `tools/feishu_doc_tool.py` 回上游字面，仅保留 handler 3 行薄委托（函数内 import `owner.feishu.doc_tool.handle_feishu_doc_read`）+ 顶部 2 行标记，`git diff main --numstat` = **5 插入 / 28 删除**；② schema 扩展（7 参数 + C33 嵌入式表格描述句）收进 `owner/feishu/doc_tool.py::SCHEMA_OVERRIDES`，`apply_patch()` 经 `registry.get_entry().dynamic_schema_overrides` 整键替换（`get_definitions` 浅合并，官方静态 schema 零改动），幂等、entry 缺失 fail-open；③ handler 编排（om_ 分页/wiki/文件夹/bitable/sheet/docx OCR）原样迁 `handle_feishu_doc_read`；④ `tools/feishu_drive_tool.py` 回上游字面（上游已随飞书插件移出 core，无 core 对应）（0 diff），env fallback 改 `owner/feishu/drive_tool_patch.py` 运行时改绑模块局部 `get_client`（唯一行为损失：无 client 错误文案回退上游短句，纯 cosmetic）。
   - **接线时序**：gateway 启动 `discover_plugins()` 先于 `model_tools` 导入工具栈（`run_startup.py::_start_register_plugins_relay_hooks`），register() 时 entry 常不存在 → `apply_patch` 对轻模块 `tools.feishu_doc_tool` force-import 触发注册（`feishu_lark` 只 import json/threading，无 queue_cancel_patch 式死锁风险），非 defer 线程模式。
   - **测**：新增 `tests/owner/test_c12_feishu_doc_tool_thin.py` 9 条（上游字面护栏含注册 entry schema 等值断言、官方源无扩展字面、委托透传 args/kwargs、apply 后 `get_definitions` 出全 7 参数、双 apply 幂等、drive 改绑单次包裹/注入优先/无 client 报错）。
   - **验收**：c12 feishu 三套件 125 passed（116 + 守卫 9）；`tests/owner` + `tests/tools` 合并全量 552 failed / 10484 passed——经 stash 基线复跑证明 552 项失败在 HEAD 原文件上逐条复现（沙箱文件系统/子进程/缺 `mcp`·`jsonschema`·`fal_client` 可选依赖/网络类），**当前态相对基线零新增失败**，且基线多出的 5 条失败恰为本守卫对旧 247 行文件的正确拒绝。`tests/owner` 子集 0 失败。

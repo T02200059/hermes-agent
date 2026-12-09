@@ -52,3 +52,10 @@ tests/owner/test_scan_gaps.py|
 owner/docs/二次开发规范.md|owner/progress_explainer/
 owner/docs/二次开发规范.md|owner/tools/
 owner/docs/owner改动清单-todo.md|owner/config/patch_feishu_profile.yaml
+
+# ── 上游新位置前向引用（2026-12-09 登记）──
+# owner改动清单-todo.md 的「合并影响标记」章节与路径补注引用了 main 侧新位置，
+# 这些路径在 v2 树中尚不存在、main→v2 合并后才生效。合并落地后应删除对应行。
+owner/docs/owner改动清单-todo.md|hermes_cli/left_core_migration/
+owner/docs/owner改动清单-todo.md|tests/approval/test_clarify_gateway.py
+owner/docs/owner改动清单-todo.md|apps/docs/content/en/user-guide/features/vision.md
