@@ -2962,12 +2962,6 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
         self._webhook_anomaly_counts.pop(remote_ip, None)
 
     # --- Inbound processing pipeline ---
-    def _resolve_channel_prompt(self, chat_id: str, parent_id: str | None = None) -> str | None:
-        """Honour ``channel_prompts: {<chat_id>: "<prompt>"}`` in PlatformConfig.extra (as Discord/Slack do)."""
-        from gateway.platforms.base import resolve_channel_prompt
-        extra = getattr(getattr(self, "config", None), "extra", None) or {}  # tests build bare adapters
-        return resolve_channel_prompt(extra, chat_id, parent_id)
-
     async def _process_inbound_message(
         self, *, data: Any, message: Any, sender_id: Any, chat_type: str, message_id: str, is_bot: bool = False,
     ) -> None:
@@ -3060,7 +3054,6 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
             message_id=message_id, media_urls=media_urls, media_types=media_types,
             media_text_inlined=media_text_inlined,
             reply_to_message_id=reply_to_message_id, reply_to_text=reply_to_text,
-            channel_prompt=self._resolve_channel_prompt(chat_id, thread_id or None),
             timestamp=datetime.now(),
         )
         await self._dispatch_inbound_event(normalized)
@@ -3746,11 +3739,6 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
             message_id=message_id,
         )
 
-        if is_dm:
-            _channel_prompt = self._resolve_channel_prompt(open_id, src_chat_id)
-        else:
-            _channel_prompt = self._resolve_channel_prompt(src_chat_id, thread_id or None)
-
         try:
             resolved_message_type = MessageType(str(message_type or "text"))
         except ValueError:
@@ -3798,7 +3786,6 @@ class FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlat
             media_text_inlined=media_text_inlined,
             reply_to_message_id=reply_to_message_id,
             reply_to_text=reply_to_text,
-            channel_prompt=_channel_prompt,
             timestamp=datetime.now(),
         )
         logger.info(
