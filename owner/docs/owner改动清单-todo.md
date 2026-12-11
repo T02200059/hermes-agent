@@ -30,6 +30,8 @@
 > 基点：`git merge-base v2 main` = `45e9584556`（2026-11-26）；main 领先 7,911 commits / 11,995 files。
 > 裁决底稿：`plans/2026-12-09_核心侵入文件-条目映射.md`（124 文件 · 我方 +3,467 −413 · 文档正文提及 48/124 · 带条目号标记 85/124 · 另有 35 个文件有标记但无条目号）。
 > 本节只标注**受本次合并结构性影响**的条目，不改动条目结构与勾选状态。
+>
+> **D1 已决策 A1（迁官方插件，2026-12-11）**。影响：本节涉及飞书 / QQ in-tree 适配器的条目，落地形态改为「官方插件 + `OwnerCardsMixin` + patch 层」，不再回填 in-tree 副本。详见 `plans/2026-12-09_main合并到v2_计划.md` 第四节 A 与第十节「A1 卡片需求可行性」。
 
 ### D1 · 飞书 / QQ 已移出 core
 
@@ -47,7 +49,8 @@
 | `tests/tools/test_mcp_trust_approval_scope.py` | +5 −1 | C01 |
 
 in-tree 副本不自足：合并后 `plugins/platforms/feishu/` 只剩 `adapter.py` + `adapter_synthetic_events.py`，缺 13 个文件（含 `plugin.yaml`、`cards/`、`feishu_comment.py`）；`plugins/platforms/qqbot/` 缺 11 个文件（含 `constants.py`、`keyboards.py`）。`plugin.yaml` 缺失会使 `Platform._scan_bundled_plugin_platforms` 的平台发现直接失效。
-待决：迁官方插件 + `owner/` patch 重放（推荐）｜回填 in-tree 保持分叉。
+待决：~~迁官方插件 + `owner/` patch 重放（推荐）｜回填 in-tree 保持分叉。~~
+**已裁决（2026-12-11）：迁官方插件（A1）+ `owner/` patch 重放。** 卡片部分以 `OwnerCardsMixin` 平行组合官方 `FeishuChoiceCardsMixin`（**`OwnerCardsMixin` 尚未创建**，全仓 0 命中，属待迁形态；当前分派在 `owner/feishu/card_action.py:82-163`），路由键 `hermes_model_picker` / `hermes_feishu_guide` / `hermes_queue_card` 与官方零冲突（resume 走 `hermes_action: "resume_select"`，**无** `hermes_resume_select` 键，2026-12-11 复核）；不采用 in-tree 回填。
 
 ### D2 · 命中上游旧模块名的导入（14 文件 / 18 处）
 
@@ -76,13 +79,32 @@ in-tree 副本不自足：合并后 `plugins/platforms/feishu/` 只剩 `adapter.
 |---|---|---|---|
 | `tools/approval.py` | +52 −4 | C01、C09 | `approval/gate.py`（88,374 B） |
 | `tools/clarify_gateway.py` | +43 −5 | B17、C11 | `approval/clarify_gateway.py`（13,839 B） |
-| `tools/terminal_scope.py` | +19 −1 | —（无 `[owner]` 标记） | `terminal_backends/terminal_scope.py`（16,030 B） |
+| `tools/terminal_scope.py` | +19 −1 | B39（`97fba0ea99` 补 2 处 `[owner]`） | `terminal_backends/terminal_scope.py`（16,030 B） |
 
 上游用 `scripts/move/generate_shims.py` 把这三个文件替换为 1.6–1.7 KB 的转发 shim。文本合并会把定制落进 shim 之后的旧模块体，实测产生 `SyntaxError: expected 'except' or 'finally' block`，必须人工移植到新位置。
 
 ### 标记归属缺口（35 文件）
 
-`[owner]` 标记能解析出条目号的只有 85/124；另有 35 个文件只有裸 `[owner]`（无条目号），冲突裁决时无法直接回溯到 C/B 条目。`[owner-patch]` 旧拼写已于 2026-12-09 全量归一为 `[owner]`（`tools/code_execution_lifecycle.py`、`tools/terminal_tool_guards.py`、`owner/scripts/cron-health-check.py`），`owner/validation/check_owner_markers.py` 仍兼容旧拼写以便 merge 复活的旧行可见。完全无标记的 4 项均非代码文件，无需补标记：`plugins/model-providers/damodel/plugin.yaml`（新文件，已有 `author: owner`）、`plugins/owner-extensions`（符号链接）、`uv.lock`（锁文件）、`website/docs/user-guide/features/vision.md`（上游已删除）。逐文件清单见裁决底稿。
+`[owner]` 标记能解析出条目号的 86/124；另有 34 个文件只有裸 `[owner]`（无条目号），冲突裁决时无法直接回溯到 C/B 条目。底稿原记 85/35 —— 差别来自 `tools/terminal_scope.py`：D3 表格曾误注「无 `[owner]` 标记」，实有 2 处，2026-12-11 补 **B39** 后已归入条目号侧。`[owner-patch]` 旧拼写已于 2026-12-09 全量归一为 `[owner]`（`tools/code_execution_lifecycle.py`、`tools/terminal_tool_guards.py`、`owner/scripts/cron-health-check.py`，未入库），`owner/validation/check_owner_markers.py` 仍兼容旧拼写以便 merge 复活的旧行可见。完全无标记的 4 项均非代码文件，无需补标记：`plugins/model-providers/damodel/plugin.yaml`（新文件，已有 `author: owner`）、`plugins/owner-extensions`（符号链接）、`uv.lock`（锁文件）、`website/docs/user-guide/features/vision.md`（上游已删除）。逐文件清单见裁决底稿。
+
+**裸标记归属对照**（2026-12-11 复核 52 处 `[owner]` 原文后的定性；补标记号即可回溯，无需新增条目）：
+
+| 归属 | 文件（处数） |
+|---|---|
+| C10 / C10b / C10d（展示层 i18n、`💡` 前缀） | `cron/scheduler_failure_copy.py`(4)、`cron/scheduler_delivery.py`(1)、`gateway/session_ingress.py`(3)、`gateway/platforms/base_exec_approval.py`(1)、`agent/display.py`(2)、`gateway/run_busy.py`(1) |
+| C17（checkpoint 预测式快照 / 重定向判定） | `agent/tool_dispatch_helpers.py`(2)、`agent/tool_executor.py`(1) |
+| C34（远端 ssh 生命周期豁免） | `tools/terminal_tool_guards.py`(2)、`tools/code_execution_lifecycle.py`(1) |
+| C01（overlay 挂 `config['owner']`） | `hermes_cli/config.py`(3) |
+| C26（deepseek 退役 alias） | `hermes_cli/model_normalize.py`(1) |
+| C30（shutdown 取证按 cgroup scope） | `gateway/shutdown_forensics.py`(2) |
+| C31（网关上线通知带 profile 名） | `gateway/run_notifications.py`(1) |
+| C32（`prefer-native` 图像路由） | `agent/image_routing.py`(3) |
+| image-hub（§yaml 整合 ⑤，尚无 C 号） | `tools/image_generation_tool.py`(4)、`agent/image_gen_provider.py`(1) |
+| C36 审查批细项 | `pm/store.py`(1，PEP 706 fallback) |
+| **B39（本条新补）** | `gateway/runtime_footer.py`(1)、`tools/terminal_scope.py`(2) |
+| 无需（纯 `⚠️→💡` 前缀或非标记） | `gateway/run_housekeeping_disk.py`、`gateway/session_stall.py`、`gateway/slash_commands_status.py`、`gateway/slash_commands_model.py`、`gateway/run_inbound_unauthorized.py`、`plugins/platforms/{discord,telegram,slack,matrix,whatsapp_cloud}/adapter.py`；`apps/desktop/src/api/canonical-protocol.ts` 的 `[owner, model payload]` 是 payload 形状注释，非标记 |
+
+**image-hub 缺口**：该能力包（`owner/image_hub/`、`agent/image_gen_provider.py`、`tools/image_generation_tool.py`）只在 §yaml 整合 ⑤ 与 C36 里以 commit 形式出现，**尚未分到 C 号**；下次改动前先定编号，避免继续散落裸标记。
 
 ### 合并后将失效的路径引用
 
@@ -244,6 +266,8 @@ explainers:
 >
 > **对照基准**：v2 `56ab1b6d86`（= 官方 main `3ba2b0787e` + 2 个 docs）· 2026-10-23 完成 38/38 结论；随后本树落地 **O3–O8**、**B15 残留**、**B17 官方半边**（fork 自用、不提上游），B 段状态已回写。
 
+> **状态口径（2026-12-11 明确）**：`官方已修` 只表示「该缺陷在 v2 代码上已不复现」，**不**等于 upstream 修过；其中 O3–O8、B15 残留、B17 两半是本树补丁（见 §「v2 已落地官方 fix」），其余字段按各条提示语判断来源。
+
 ### Provider / 模型切换
 
 - [x] **B01** · 源 §2.2.1 · credential pool `_seed_from_env` 不校验 key 格式（`ghp_` 误入 copilot 等） · **验证状态：部分**
@@ -262,13 +286,13 @@ explainers:
 ### 审批 / 安全
 
 - [x] **B07** · 源 §3.7 · CR-001~006 安全加固（path-token `\\n`、cron allowlist mtime 等） · **验证状态：部分**
-  - 对照更新：CR-001 经 **O1** 实测为 no-op（`_PATH_TOKEN_STOP` 已含 `\s`，再加 `\n\r` 无差）——不再当缺陷。仍存设计面：CR-004（`gateway/run.py:362` raw-text 平台集；**O2** 判定不改）。已修：CR-003、CR-005。纯 owner：CR-002、CR-006。
+  - 对照更新：CR-001 经 **O1** 实测为 no-op（`_PATH_TOKEN_STOP` 已含 `\s`，再加 `\n\r` 无差）——不再当缺陷。仍存设计面：CR-004（`gateway/run.py:349` `_GATEWAY_RAW_TEXT_PLATFORMS`；**O2** 判定不改）。已修：CR-003、CR-005。纯 owner：CR-002、CR-006。
 - [x] **B08** · 源 §3.8 · SSRF（非 http scheme）+ Feishu user_name sanitize · **验证状态：部分**
   - SSRF 官方已修且更强：`tools/url_safety.is_safe_url` 拒非 http(s) + 私网/元数据 + 重定向逐跳校验，`provider_media.save_url` 全 hop 校验。user_name sanitize 属 owner 自建 inbound context（`owner/feishu/inbound_context.py`），v2 无该块。
 - [x] **B09** · 源 §3.10 · QQ DM 审批按钮鉴权（`dm` vs `c2c`） · **验证状态：官方已修**
   - owner：`gateway/platforms/qqbot/adapter.py:1216` 把 `{"c2c","dm"}` 同等处理。v2：`plugins/platforms/qqbot/adapter.py::_is_authorized_interaction_for_session` 同判据，含「approval 键来自 build_source(dm)、update-prompt 来自 scene(c2c)」注释。
 - [x] **B10** · 源 §3.12 · `_mask_quoted_newlines` 命令替换绕过硬黑名单；queue token 未 retire · **验证状态：部分**
-  - mask 半边官方已修：v2 `_mask_quoted_newlines_span` 递归进入 `$(...)` / 反引号。queue token retire 属 `owner/patches/queue_cancel_patch.py`，v2 无对应模块。
+  - mask 半边官方已修：v2 `_mask_quoted_newlines_span` 递归进入 `$(...)` / 反引号。queue token retire 由 `owner/patches/queue_cancel_patch.py`（v2 已入库，C12-queue-card 载体）承担，`_prune_stale_tokens`（`:193`，调用点 `:190`）在跑 —— 该半边已覆盖，原先「v2 无对应模块」的判断作废。
 - [x] **B11** · 源 §3.13 · 审批历史挖掘依赖英文文案，i18n 后漏检（应改结构标记） · **验证状态：已修（与 C10 同批）**
   - helper：`owner/approval/approval_history_policy.py`（status/outcome → catalog 片段 → 英+中兜底；`sql_like_anchors` 与判定同源）
   - 胶水：`hermes_cli/approvals_suggest.py` `_blocked_tool_call_ids`（owner 不可用时回落 `_BLOCK_MARKERS`）
@@ -300,7 +324,7 @@ explainers:
 - [x] **B20** · 源 §7.11 · `/memory` `/skills` 不能 mid-turn · **验证状态：官方已修**
   - owner：二者加入 `GATEWAY_KNOWN_COMMANDS` + guard 豁免。v2：`memory` 为 gateway 命令（非 cli_only）、`skills` 带 `gateway_config_gate` 故入 `GATEWAY_KNOWN_COMMANDS`；`should_bypass_active_session` 对任何 `resolve_command` 命中即放行。
 - [x] **B21** · 源 §7.12 · gateway restart 未清 `__pycache__` 致 ImportError · **验证状态：官方已修**
-  - owner：restart watcher 内 `find … __pycache__` + Python 侧遍历清理。v2：改为启动时 `_sweep_stale_bytecode_if_checkout_changed()`（`hermes_cli/main.py:3477`）按 checkout 指纹扫一次，覆盖同一失效面（restart 也是新进程启动）。
+  - owner：restart watcher 内 `find … __pycache__` + Python 侧遍历清理。v2：改为启动时 `_sweep_stale_bytecode_if_checkout_changed()`（定义在 `hermes_cli/main_web_build.py:92`，调用点 `hermes_cli/main.py:3255`）按 checkout 指纹扫一次，覆盖同一失效面（restart 也是新进程启动）。
 - [x] **B22** · 源 §7.15 · Codex Responses reasoning 后空 `assistant content` 被严格网关拒 · **验证状态：官方已修**
   - owner：`codex_responses_adapter.py` 有 tool_calls 则跳空、否则发空格占位。v2 同一处理：`follower = " " if fallback == "" else fallback`，且注释明确「strict providers reject "" with 400」。
 - [x] **B23** · 源 §7.19 · lifecycle guard 遇二进制路径 `embedded null byte` 崩溃 · **验证状态：官方已修**
@@ -308,7 +332,7 @@ explainers:
 - [x] **B24** · 源 §7.21 · 出站 `message_id` 不落库 / 难撤回编辑 · **验证状态：官方已修**
   - owner：`delivery_ledger` 加 `platform_message_id` 列 + `mark_delivered(oid, message_id)`。v2 本树已用 **O6**：CREATE+ALTER 落列 + `mark_delivered(oid, message_id)` + `platform_message_id_for()`。
 - [x] **B25** · 源 §7.22 · Skills 索引 LRU 命中不按磁盘 manifest 复验（手动落盘 skill 不可见） · **验证状态：官方已修**
-  - owner：缓存值带 manifest，命中时重建比对。v2：manifest 直接进 `cache_key`（`agent/prompt_builder.py:1405` `files` 元素），磁盘一变即 miss 重建。
+  - owner：缓存值带 manifest，命中时重建比对。v2：manifest 直接进 `cache_key`（`agent/prompt_builder.py:1392` `files` 元素），磁盘一变即 miss 重建。
 - [x] **B26** · 源 §7.23 · `/stop` 打在 runner 构造窗口留下孤儿轮次占租约 · **验证状态：官方已修**
   - owner：`gateway/run.py::track_agent` stale 分支 5 行委托 + `owner/patches/stop_orphan_run.py`。v2 本树已用 **O7**：stale 分支 `_cancel_stale_run()`（`request_hard_interrupt`，按 session_key+generation 去重）。
 - [x] **B27** · 源 §7.27 · 出站 DeepSeek BOS/EOS 可见泄漏 · **验证状态：官方已修**（终局）；interim 见 **C08**
@@ -321,33 +345,43 @@ explainers:
 - [x] **B29** · 源 §8.3 · delegate_task batch ACP 变量 NameError · **验证状态：官方已修**
   - owner：fallback 只用 `t.get("acp_command")` / `creds.get(...)`。v2 `delegate_tool.py` 已改 `override_acp_command` + `creds.get("command")`，无越界局部变量引用。
 - [x] **B30** · 源 §8.5 · read_file UTF-8 边界误判 binary · **验证状态：官方已修**
-  - owner：运行时 patch 剥尾部 U+FFFD。v2 原生 `_is_likely_binary_bytes`（`tools/file_operations.py:445`）：允许末尾一个不完整多字节序列，中部非法仍判 binary（#80308），read 路径已用它。
+  - owner：运行时 patch 剥尾部 U+FFFD。v2 原生 `_is_likely_binary_bytes`（`tools/file_operations.py:468`）：允许末尾一个不完整多字节序列，中部非法仍判 binary（#80308），read 路径已用它。
 - [x] **B31** · 源 §13.1 · Windows 透明度档位过激 · **验证状态：官方已修**
   - owner：`translucency.cjs` `opacityForIntensity(intensity, isWindows)`，macOS 逐字节不变、Windows 走缓曲线。v2 换成全局二次曲线 `1-0.7*ratio^2`（`apps/shared/src/translucency.ts:386`）：5% 档位落到 0.998（原 0.965），可读区间不再挤在头几个百分点，Windows「几乎半透明」症状消失。差异仅在曲线族（非平台感知、macOS 取值随之改变），不再是缺陷。
 - [x] **B32** · 源 §16.7 · output_guard 复读判据 O(n²) 拖住长回复 · **验证状态：不适用(纯 owner)**
   - owner：`owner/output_guard/__init__.py` 线性扫描替代 `(\S+)( \1){5,}` 正则。v2 的 `agent/repetition_guard.py` 是另一套算法（倍增窗口），无该正则。
 
+- [x] **B39** · 源漏记 · footer 路径拼成 `~/.hermes/~/.hermes`（`~` 未展开） · **验证状态：已修（本树自建）**
+  - `97fba0ea99`（2026-11-02）：`gateway/runtime_footer.py:36` 改「先 `expanduser` 再 `abspath`」，字面 `~` 不再被拼成 `~/.hermes/~/.hermes`
+  - `tools/terminal_scope.py:132,145`：增 `_is_ssh_remote_tilde_cwd`，本地/容器 cwd 展开 `~`、ssh 远端保留远端原样（与 C34 的远端豁免同源判据）
+  - 测：`tests/gateway/test_runtime_footer.py`、`tests/tools/test_terminal_scope_multiplex.py`
+
+- [x] **B40** · 源漏记 · 飞书 webhook 无体量/速率上限（DoS 面） · **验证状态：已修（本树自建）**
+  - `plugins/platforms/feishu/adapter.py:165` `_FEISHU_WEBHOOK_MAX_BODY_BYTES = 1 MB`；`:184 _read_limited_feishu_webhook_body`（`readexactly(max+1)`，超限抛 `payload too large`）；`:3211` 接线
+  - 配套常量：60s 滑窗 × 120 req/IP（`:166-167`）、跟踪键上限 4096（`:168`）、体读取超时 30s（`:169`）、连续错误 25 次起 WARNING（`:170-171`）
+  - **无专项用例**（准入侧由 `tests/gateway/test_feishu_bot_admission.py` 覆盖相邻路径），补测试登记为待办
+
 ### API Server / LDAP 门（安全修复向）
 
-- [x] **B33** · 源 §15.3 · seen 缓存状态机权限提升 · **验证状态：不适用(纯 owner)**（官方无 LDAP 则「不适用」或「仍需自研」）
-  - 官方无 §15 identity/seen 模块。v2 只有社区 `dashboard-auth-ldap` 插件（Web 面板登录），与我们的 API Server 准入面不同；重放时随 C06 一起带。
-- [x] **B34** · 源 §15.8 · `enforce=seen` fail-closed · **验证状态：不适用(纯 owner)**
-  - 同上：v2 无 `enforce=seen` 语义（`grep seen` 只命中无关的 room event_seq）。
+- [x] **B33** · 源 §15.3 · seen 缓存状态机权限提升 · **验证状态：已落地（C06）**
+  - 官方无 §15 identity/seen 模块；v2 已由 **C06** 补齐：`owner/gateway/ldap_auth.py`（seen 集 + state 文件 HMAC）、`owner/gateway/identity_routing.py`，并在 `gateway/platforms/api_server.py:840,4192-4213` 挂中间件。**不再「不适用」**。
+- [x] **B34** · 源 §15.8 · `enforce=seen` fail-closed · **验证状态：已落地（C06）**
+  - 同 B33：`owner/gateway/ldap_auth.py:499-536` 有 enforce 白名单，`enforce=seen` 走「seen 视作 always + fail-closed」。
 - [x] **B35** · 源 §15.9 · 带密码但无法验证时默认 fail-open 过宽 · **验证状态：不适用(纯 owner)**
   - 同上，官方无该判定分支。
-- [x] **B36** · 源 §15.10 · 认证门在路由之后可被白名单/错配绕过 · **验证状态：不适用(纯 owner)**
-  - 同上，v2 无 `identity_routes` / 门前移逻辑；重放 C06 时一并实现。
+- [x] **B36** · 源 §15.10 · 认证门在路由之后可被白名单/错配绕过 · **验证状态：已落地（C06）**
+  - 同 B33：门前移已落地 —— `api_server.py:4192 _make_identity_routing_middleware` 在路由前执行。
 
 ### 标记为「多半纯 owner / merge 债」（仍要填状态）
 
-- [x] **B37** · 源 §7.7 · `_owner_import` 不缓存瞬时 ImportError · **验证状态：不适用(纯 owner)**
-  - `_owner_import` 是我们写在官方文件里的 helper（`plugins/platforms/feishu/adapter.py:175`、`gateway/platforms/api_server.py:217`），v2 无此符号；重放时直接带改好的版本。
+- [x] **B37** · 源 §7.7 · `_owner_import` 不缓存瞬时 ImportError · **验证状态：部分（api_server 已有 / feishu adapter 无）**
+  - v2 `gateway/platforms/api_server.py:769-781` 已有 `_owner_import`，且失败时把 ImportError 结果缓存为 `None`（不重试）；`plugins/platforms/feishu/adapter.py` 侧因 A1 插件化已无同名符号，随迁插件时带。
 - [x] **B38** · 源 §7.13 / §7.17 · merge 后死代码与 display resolution wiring 恢复 · **验证状态：不适用(纯 owner)**（重放时再验）
-  - merge 债条目：v2 无 `resolve_display_setting_for_source`（per-chat display override 属 C18），无 `_append_inbound_context` 同名接线，无从对照；随 C18 重放时验。
+  - `_append_inbound_context` **已接线**（`gateway/run_inbound.py:1835` + `owner/gateway/inbound_context.py:29`，测 `tests/owner/test_c04_feishu_base.py`）；`resolve_display_setting_for_source` 全仓 0 命中，per-chat display override 属 C18 且用户拍板不做 → 仅此一项不重放。
 
-**Bug 段合计：38 条。**
+**Bug 段合计：40 条。**
 
-**结论分布**：官方已修 23 · 部分 5 · 仍存在/需自研 2 · 不适用(纯 owner) 8。（O3–O8 后本批：B15 部分→官方已修；B17 仍存在→部分。B11 已与 C10 同批落地；仍剩硬挂/可选 B12。）
+**结论分布**：官方已修 23 · 部分 5（B01/B07/B08/B10/B37）· 已落地 C06 3（B33/B34/B36）· 已修 4（B11/B17/B39/B40）· 已核实·暂不实施 1（B12）· 不适用(纯 owner) 4（B04/B32/B35/B38）= 40。
 
 ---
 
@@ -400,7 +434,7 @@ explainers:
 | | O7 | `/stop` stale 分支 cancel 孤儿 run | `gateway/run_turn.py` | 见 O 段表 |
 | | O8 | 出站 DeepSeek BOS/EOS scrub | `gateway/platforms/base.py` 等 | 见 O 段表 |
 | B15 残留 | B15 | `_rebuild_http_client`：重连前关旧 httpx、`platform_http_client()` 新建、清 token | `plugins/platforms/qqbot/adapter.py` | `tests/gateway/test_qqbot_ws_liveness.py` +2 |
-| B17 官方半边 | B17 | `CLARIFY_STOP_SENTINEL`（= `CANCELLED`）；entry 消失 / 空 event → CANCELLED，真超时仍 `None` | `tools/clarify_tool.py`、`tools/clarify_gateway.py` | `tests/tools/test_clarify_gateway.py`（StopSentinel 组；上游已迁至 `tests/approval/test_clarify_gateway.py`） |
+| B17 官方半边 | B17 | `CLARIFY_STOP_SENTINEL`（= `CANCELLED`）；entry 消失 / 空 event → CANCELLED，真超时仍 `None` | `tools/clarify_tool.py`、`tools/clarify_gateway.py` | `tests/tools/test_clarify_gateway.py`（StopSentinel 组；合并后上游位置为 `tests/approval/test_clarify_gateway.py`，v2 当前树尚未引入该 approval 测试目录） |
 | B17 飞书半边 | B17 | 飞书真超时补发提示 + 返回 CANCELLED 停转；文案走 `gateway.clarify_timeout_notice` + `display_language()`（2026-10-27 i18n harden） | `owner/clarify/feishu_timeout_stop.py`；`gateway/run_turn_runner.py`；`locales/{zh,en}.yaml` | `tests/owner/test_b17_feishu_clarify_timeout_stop.py` |
 
 O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
@@ -514,6 +548,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - skill 脚本：`owner/approval/skill_script_approval.py`；`approvals.skill_script_allowlist`；胶水 `tools/approval.py` + `tools/skills_tool.py`
   - skill_manage 门：`owner/approval/skill_manage_gate.py` + `owner/owner-extensions/skill_manage_bridge/`；卡 `owner/feishu/skill_approval_card.py`
   - 配置：`feishu.skill_approval`（**主读** `overlay.yaml`；`patch_feishu_profile.yaml` 已于 2026-12-03 真退役（摘 loader 回落 + 删文件与软链）；默认 enabled:false）
+  - **活键缺口（2026-12-11 复核）**：`owner/approval/skill_script_approval.py:138` 读 `config.owner.approvals.skill_script_allowlist`，但 `owner/config/overlay.yaml` **无** `approvals:` 段 → 白名单实际为空，脚本不会有任何自动放行（fail-safe 方向，但「自动审批」处于休眠态）。要启用须先补活键
   - 适配：超时补丁挂 `tools.approval_context._get_approval_timeout`；发卡走 `send_card`；adapter `_on_card_action_trigger` 薄分支
   - 设计：`owner/docs/design/skill-approval/README.md`
   - 测：`tests/owner/test_skill_script_approval.py` / `test_skill_manage_gate.py`
@@ -534,7 +569,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 
 - [x] **C10b** · 审批卡「标记原因」description 展示中文（保留英文键与术语） · **已落地**（2026-11-16）
   - helper：`owner/i18n/approval_reasons.py`（`REASON_ZH` / `translate_reason` / 漂移用 `collect_static_detector_descriptions`）
-  - 胶水：`gateway/platforms/base.py::_format_exec_approval`；`gateway/run.py::_format_exec_approval_fallback`；`tools/approval_prompt.py::_ask_human`（CLI header only；上游已迁至 `approval/prompt.py`）
+  - 胶水：`gateway/platforms/base.py::_format_exec_approval`；`gateway/run.py::_format_exec_approval_fallback`；`tools/approval_prompt.py::_ask_human`（CLI header only；合并后上游位置为 `approval/prompt.py`，v2 当前树仍为 `tools/approval_prompt.py`）
   - 设计：`owner/docs/design/approval-reason-i18n/README.md`
   - 测：`tests/owner/test_approval_reason_i18n.py`
   - 约束：英文 description 仍是 allowlist/pattern 键；`ExecApprovalPrompt.description` / smart-approve / 检测器原文不改
@@ -562,7 +597,8 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - helper：`owner/feishu/auto_card.py` / `agent_end.py` / `card_sender.py`
   - 配置：`owner/config/overlay.yaml` → `feishu_card.auto_card_threshold` / `auto_card_enabled`（split_* 与 notice_titles 曾配，已按 hygiene 删——默认表在 `auto_card._DEFAULT_NOTICE_RULES`）
   - 胶水：`plugins/platforms/feishu/adapter.py`（`send` try_auto_card / `send_card` / early-typing）；`gateway/run_turn.py`（`try_auto_card_on_end` + progress bubble 标记）
-  - **notice 卡规则**（`_DEFAULT_NOTICE_RULES`：前缀 → 标题 → 模板色）：recap 规则标题色 `template=orange`（橘黄；`yellow` 偏浅黄，2026-11-04）；plain 规则 `template=green`（辅助解读非告警，告警用 orange，2026-12-08）；前缀字面须与 overlay `notice_titles` 及 C13 各 kind 的 PREFIX 三处一致，否则旁白/告警不会升格为 notice 卡
+  - **卡片路由总分派**：`owner/feishu/card_action.py:82-163` 是 owner 卡片路由键的唯一分派表（model_picker / feishu_guide / queue / resume_select / skill_approval_gate / degenerate_* / clarify_id）；新增卡片必须在此登记，否则点击无响应
+  - **notice 卡规则**（`_DEFAULT_NOTICE_RULES`：前缀 → 标题 → 模板色）：recap 规则标题色 `template=orange`（橘黄；`yellow` 偏浅黄，2026-11-04）；plain 规则 `template=green`（辅助解读非告警，告警用 orange，2026-12-08）；前缀字面须与 C13 各 kind 的 PREFIX 一致，否则旁白/告警不会升格为 notice 卡（`overlay.yaml` 的 `notice_titles` 已按 hygiene 删除，现只余 `_DEFAULT_NOTICE_RULES` 单点，2026-12-11 复核）
   - 说明：`owner/docs/c11-feishu-auto-card-base.md`
   - 测：`tests/owner/test_c11_auto_card.py`（含 `recap["template"] == "orange"` 断言）、`tests/owner/test_feishu_agent_end_media.py`
   - 依赖：C04 已落地；卡发送复用官方 `_feishu_send_with_retry` / `_finalize_send_result`
@@ -577,7 +613,8 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - `owner/feishu/bot_menu.py`；adapter 注册/委托 + p2p/inbound cache warm；`overlay.yaml` → `feishu.bot_menu*`
   - 测：`tests/owner/test_owner_feishu_bot_menu_cold_cache.py`；说明：`owner/docs/c11-bot-menu.md`
 - [x] **C11-clarify** · 源 §4.5 · Feishu clarify 交互卡 · **优先级：P1**（阶段三）· **已落地**
-  - `owner/feishu/clarify_card.py` + `owner/clarify/gateway_helpers.py`；adapter `send_clarify` / `retire_clarify_card` / card-action `clarify_id` 分支
+  - 三入口已由上游 `FeishuChoiceCardsMixin` 托管（`plugins/platforms/feishu/adapter_choice_cards.py:45,96,139`）；owner 侧只剩 `owner/feishu/card_action.py:89-96` 的 `clarify_id` 分支 + 薄委托，与 `owner/clarify/gateway_helpers.py`（`has_pending` 等）
+  - **死代码（2026-12-11 复核）**：`owner/feishu/clarify_card.py` 的 `send_clarify` / `retire_clarify_card` / `handle_clarify_card_action` 已无调用方，仅 `patch_message_via_rest` 被 `owner/patches/queue_cancel_patch.py:824` 使用
   - 测：`tests/owner/test_c11_clarify_card.py`；说明：`owner/docs/c11-clarify.md`
 - [x] **C26-feishu-picker** · 源 §4.9 · Feishu `/providers` 模型切换交互卡 · **优先级：P1**（阶段三）· **已落地**
   - `owner/feishu/model_picker.py`；adapter `send_model_picker_card` / `_handle_model_picker_action` / `_model_picker_state`
@@ -603,7 +640,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
     - 测：`tests/owner/test_c12_upload_guard.py`
     - 验证：`python -m pytest tests/owner/test_c12_upload_guard.py -q`
     - 影响面：仅出站图/文件上传失败可见性；不改上传 API 成功路径、不改入站媒体、不改限值以外策略
-  - [ ] **C12-memory-approval** · 源 §4.10 · memory 写入飞书审批卡（依赖 C04）· **忽略（不做）** · 用户拍板不做；现网保持 `memory.write_approval=false`，不打开
+  - [x] **C12-memory-approval** · 源 §4.10 · memory 写入飞书审批卡（依赖 C04）· **忽略（不做）** · 用户拍板不做；现网保持 `memory.write_approval=false`，不打开
   - [x] **C12-feishu-guide** · 源 §4.12 · 菜单点了真出引导卡（依赖 bot-menu 桩）· **优先级：P1** · **已落地**
     - 意图：bot 菜单 / `/feishu-guide` 弹出两步引导卡（选 queue/steer/goal/subgoal/background → 填表单），合成斜杠命令注入会话；菜单有卡则直发，勿只走 fail-open
     - helper：`owner/feishu/steer_card.py`（建卡 / 回调 / `_route_guide_command` 重建 dm source 防 p2p 键失配）+ `owner/commands/feishu_guide.py`
@@ -649,7 +686,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **配置迁移**：旧顶层 `progress_explainer` / `approval_explainer` / `english_explainer` → `explainers.{progress,approval,english,recap}`；`call_llm(task=…_explainer)` 长 task 名保留
   - **输入预算**：共用 64k（`max_input_chars`）；按辅助模型 **≥256k** 上下文设计；`clip_input` 保尾截断
   - **输出帽**：progress/approval/english 读 `merged.get("max_output_chars")`（模块默认 900/800/1000；overlay 曾补同值 H03 #3，后按 hygiene 删，现以 DEFAULTS 为准）；recap 仍 350；plain 1500（整段四分节输出，非仅正文）。**仅 `max_output_chars` 可配**，`max_tokens`/`_MAX_TOKENS` 仍硬编码（2026-10-28 文档澄清）；plain 的 `max_tokens` 是 32000 天花板而非限制（不配给 reasoning，见 `kind · plain`）
-  - **告警前缀 = notice 匹配键**：默认 `💡 [stream-guard]` 须与 overlay `feishu_card.notice_titles` + `owner/feishu/auto_card.py` 内置表 + C13 各 kind 的 PREFIX 三处同步；`💡 [output-guard]` 有可见串但不在 `notice_titles`（见 `owner/docs/c13-explainers.md`）
+  - **告警前缀 = notice 匹配键**：默认 `💡 [stream-guard]` 须与 `owner/feishu/auto_card.py` 内置表 + C13 各 kind 的 PREFIX 两处同步（overlay `feishu_card.notice_titles` 已删，不再是同步点）；`💡 [output-guard]` 有可见串但不在 `notice_titles`（见 `owner/docs/c13-explainers.md`）
   - **kind · recap**
     - 入口：按需 `/recap`（第四 kind）；notice `📋 系统提示：`；正文落 `messages`（`role=notice`）作审计，不入主会话模型；watermark 只管自动门控
     - 自动触发：本轮耗时 ≥ `min_turn_seconds`（默认 180，用户消息 → `on_session_end`）**或** 末条助手可见字数 ≥ `min_assistant_chars`（默认 800，按 Unicode 字符计；`0` 关闭）。有新主回合才发（watermark 防刷）；**不再**用「用户回合数 ≥ 3」单独触发，也**不再**在结束后空等下一条输入。配置 `explainers.recap.auto`；判定逻辑 `owner/explainers/recap/gate.py`。旧键 `idle_seconds` 仅作 `min_turn_seconds` 回退，语义不再是空等（2026-11-17）
@@ -714,7 +751,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - 依赖核验：无硬依赖未做定制；硬依赖 = 官方 CheckpointManager + 已落地 C01 `patch_config`；LLM（auxiliary `task=approval`）与 `_owner_warn_callback` 为软依赖 fail-open
   - **预测失败 / 静态为空的告警与兜底（2026-10-27）**：`agent_init` 挂 `_owner_warn_callback=_emit_warning`；预测失败回落 `_emit_warning`；静态为空且 `_is_destructive_command` → cwd 窄兜底快照（跳过 home/`/`，`ensure_checkpoint` 返回 False 不算成功）；静态+LLM 皆空时只读命令降 `logger.debug`，破坏性才用户可见 warn
   - **相对路径基准 + 快照根收窄（2026-11-08 · tip `b757e421b2`）**：`static_parser.effective_cwd` 消费命令开头的 `cd` 链，相对预测路径按**生效目录**解析（原来一律按 session cwd：`cd /data/... && python x.py > out.txt` 在 cwd=`/root` 时被算到 home，触发"预测路径均被安全过滤"误报并弹卡）。`_root_is_blacklisted` 把 `/dev /proc /sys /tmp /var/cache /mnt`、`.git`/`__pycache__`/`node_modules`/`.venv`、Hermes 自身 `cache|tmp|logs|sandboxes|checkpoints` 排除出快照根；落在 home/root 的**非破坏性**写入与黑名单命中降 `logger.debug`，只有破坏性命令弹卡。根因数据：`agent.log` 10/30–11/06 该类 warn 406 条（≈ 同期 terminal 调用的 1/3），`cd` 开头占大头。
-  - **oversize 过滤修复（2026-11-08 · tip `b757e421b2`）**：`tools/checkpoint_manager._drop_oversize_from_index` 的 `git rm --cached` 加 `-f` —— 热文件（浏览器缓存/活动 DB）在 `add -A` 与 `rm` 之间仍在变化时，git 以 `staged content different from both the file and the HEAD` 拒绝删除，`max_file_size_mb: 10` 因此失效（`/tmp` 快照里进了 1.7GB blob，store 涨到 1.9GB）。
+  - **oversize 过滤修复（2026-11-08 · tip `b757e421b2`）**：`agent/checkpoints/manager.py::_drop_oversize_from_index`（`git rm --cached -r -f`，`:286`；`-f` 说明见 `:280`）的 `git rm --cached` 加 `-f` —— 热文件（浏览器缓存/活动 DB）在 `add -A` 与 `rm` 之间仍在变化时，git 以 `staged content different from both the file and the HEAD` 拒绝删除，`max_file_size_mb: 10` 因此失效（`/tmp` 快照里进了 1.7GB blob，store 涨到 1.9GB）。
   - **heredoc 比较误判降噪（2026-11-09）**：`static_parser.strip_heredoc_bodies` + 收紧 `_REDIRECT_OVERWRITE`（排除 `>=`）；`_command_looks_destructive` 先剥 heredoc 再调官方启发式， 避免 Python `n>=maxn` / `printed>0` 被当成 shell 重定向而发飞书 tip；home/`/` 过滤与真 `echo > file` tip 保留。 测：`tests/owner/test_checkpoint_predictor.py`（heredoc 比较 / 外壳重定向 / 不弹 tip）。
   - **store 运维（2026-11-08）**：node010 跑 `hermes checkpoints prune -f`：311 → 13 个项目，删 19 orphan + 279 stale，回收 525MB。`config.yaml` 打开 `checkpoints.auto_prune: true`（此前网关 housekeeping 不 prune、`git gc` 从不执行，`.gc-pending` 长期悬挂；每拍一次即丢一个最旧快照，`/rollback` 实际只剩一拍）。测：`tests/owner/test_checkpoint_predictor.py`（新增 cd 前缀 / 黑名单 / 降噪 8 例）。
 - [x] **C18** · 源 §9.1 · per-chat display overrides · **优先级：P1** · **忽略（不做）**（2026-10-27 用户拍板）
@@ -732,9 +769,6 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - 测：`tests/owner/test_providers_command.py`、`tests/owner/test_provider_models_cache_ttl.py`
   - **deepseek-v4-flash alias（2026-11-04）**：`owner/providers/deepseek_aliases.py` — 原生 DeepSeek 上把已下架公开 id `deepseek-v4-flash` 折到 `deepseek-flash`（`GET /v1/models` 现仅 `deepseek-flash`/`deepseek-v4-pro`；wire 仍接受旧 id）。`hermes_cli/model_normalize.py` 薄胶水 update `_DEEPSEEK_RETIRED_ALIASES`。damodel 等聚合商 id 不动。测：`tests/owner/test_deepseek_aliases.py`。
   - **listing tighten（2026-11-04）**：`owner/providers/listing_filters.py` — 剔除 Alibaba Coding Plan、按量只留优先 `alibaba-cn`；`allow_ambient_anthropic_listing()→False` 挡住 Claude Code 钥匙串假阳性；`_finalize_picker_rows` 薄胶水。测：`tests/owner/test_listing_filters.py`。
-- [x] **C26-feishu-picker** · 源 §4.9 飞书半边 · `/providers` 交互卡（provider→model→确认）· **优先级：P1**（阶段三）· **已落地**
-  - `owner/feishu/model_picker.py`；adapter `_model_picker_state` / `send_model_picker_card` / card-action `hermes_model_picker`
-  - 测：`tests/owner/test_c26_model_picker.py`；说明：`owner/docs/c26-model-picker.md`
 - [x] **C21** · 源 §2.4–2.6 / §2.9 · 模型杂项 · **优先级：P1** · **忽略（不做）**（2026-10-27 用户拍板：MiniMax/Kimi 不要；其余官方/C10/C26 已覆盖或现网无感；§2.6 Qwen debris 若飞书再出现截断 thinking 再单开）
 
 ### P2 暂缓
@@ -749,6 +783,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **开户 skill 对齐（归属 C05 O5，非 C23 整包迁仓）**：westcloud `xy-user-onboarding` 已与开户内核对齐（allowlist + home channel；同 fleet-add.md §5 / D1）；skill 仍在仓外 skills 树
   - 开户 allowlist + home channel：收集 ou 时同步写 **目标 + Hub** `FEISHU_ALLOWED_USERS` 与目标 `FEISHU_HOME_CHANNEL`（同 fleet-add.md §2）
 - [ ] **C24** · 源 §12 / §16.8–16.16 · 治理标记、T2-11~20 换码债、全量 `[owner]` 铺开 · **优先级：P2**（v2 **不做**「官方测全绿」与全量标记战役；H03 #4 仅轻量补了本轮相对上游官方运行时 hunk 标记，不算 C24 收口）
+  - **现状（2026-12-11 复核）**：治理标记工具链（`check_owner_markers.py` + `marker_debt.txt` + `anchors.yaml` / `fix_fingerprints.yaml` / `scan_gaps_allowlist.txt`）与 T2-11 换码债**均已落地**；未勾选的剩余面只有「全量铺标」与「官方测全绿」两项**明确不做**，勿读作未开工
 - [x] **C25** · 源 §4.7–4.8 · 编辑上限轮转 / progress dedup / 中文摘要等体验项 · **优先级：P2**（`/providers` 已归 **C26**）
   - 编辑上限轮转：`classify_edit_failure`（Feishu 230072/230075 → rotate 动作判定，`owner/gateway/turn_helpers.py`）+ `run_turn_progress` rotate/drain 分支
   - progress dedup：`append_dedup_counter` 防 ``` 污染；薄胶水 `_append_progress_repeat_count`
@@ -771,18 +806,20 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   2. ~~`[owner-patch P2-3]` 旧拼写~~ → **已落地**：`# [owner] P2-3: …`
   3. ~~C13 三 kind 输出帽硬编码~~ → **已落地**：读 overlay `max_output_chars`（见 C13 条）
   4. **标记纪律**：~~本轮未批量扫~~ → **轻量已补**（相对 `upstream/main...HEAD` 官方运行时缺标 12 文件补 `# [owner]`；`owner/validation/` 的 Check 8 后来迁回、见 § 落地记录；C24 全量 inventory 不迁；`tests/owner/*` 整文件属 owner 域跳过；其余官方 test 改动本轮不铺标）
-  5. `owner/validation/` 现状：`check_owner_markers.py`（Check 8 的 v2 精简版，挂 lefthook）+ `marker_debt.txt`（只缩不减的标记债务）；**无** `inventory.yaml` / `samples/` —— Check 7 逐文件断言不迁，覆盖职责归 `tests/owner/` 能力包守卫。C24 不再需要全量 inventory。
+  5. `owner/validation/` 现状：`check_owner_markers.py`（Check 8 的 v2 精简版，挂 lefthook，325 行）+ `marker_debt.txt`（只缩不减的标记债务）+ `anchors.yaml`（`owner/sync/classifier.py::_check_d2` 的 D2 红线锚点）+ `fix_fingerprints.yaml`（已提前修复缺陷的指纹库，FingerprintDetector）+ `scan_gaps_allowlist.txt`（`scan_gaps.py` 豁免登记，同样只缩不减）；**无** `inventory.yaml` / `samples/` —— Check 7 逐文件断言不迁，覆盖职责归 `tests/owner/` 能力包守卫。C24 不再需要全量 inventory。
   6. ~~C02 `/model` → wire `custom` 归因~~ → **已核实并修**（见 C02「已核实并落地」：`custom:<slug>` 剥前缀）
 - **限流（暂不做）**：本清单 **无独立限流定制项**（C 段无 RPM/TPM/throttle/客户端主动限流条目）。最接近已消化项：
   - **B18**（已勾）/ 源 §7.9 — 429 配额耗尽当 transient 静默重试 → 本树用 **O5** 天/周配额墙单向降为 billing
   - 官方自带：`agent/rate_limit_tracker.py`、pairing `_rate_limits`、渠道 flood 等（非 owner 待做）
   - 若日后从源补录「客户端主动限流 / RPM·TPM 闸」等 → **暂时不做**，勿塞进阶段一～三
 
+- [x] **H04** · **工具链登记（非产品面）** · `owner/sync/` 上游合并编排包 12 模块（`e10d7688ab`，2026-12-04 移植；仅被入库脚本 `owner/scripts/upstream_sync.py` 与 `upstream_sync_cron.sh` 调用，v2 无测试）；**不**并入 C 段产品条目，详见 `语义对账-todo.md` E3、`owner/docs/hermes-upstream-sync-prd.md`、`owner/docs/upstream-sync-kanban.md`。另 `owner/scripts/` 有 35 项未入库脚本（`scan_gaps.py --untracked`，2026-12-02 用户拍板临时脚本先不管）。
+
 ---
 
 ## § 明确不做 / 已退役（勿再做）
 
-来源：源清单 **附录 D** 等。
+来源：源清单 **附录 D** 等。本节是「勿再做」登记册：`C20` / `C21` / `C22` / `C12-memory-approval` 在上方 P1 段已各有正条目（含拍板理由），此处只作反向登记，**不重复计条目数**。
 
 - [x] Mixture-of-Agents 去 OpenRouter 硬绑定（旧 §18.2）— 已退役
 - [x] Qdrant 记忆召回（旧 §9.2/§17.21）— 被 OpenViking 取代
@@ -790,11 +827,11 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 - [x] `hermes_mon` 性能监控（旧 §13.1）
 - [x] memory_propose 批量提案（旧 §4.5/§17.5）
 - [x] Copilot PAT 拒绝策略（旧 §4.1）
-- [x] 频道级 `channel_prompts`（旧 §5.1）
+- [x] 频道级 `channel_prompts`（旧 §5.1） — **已删除（2026-12-11 用户拍板）**：`36bfe3a449` 给飞书接的这套已整体摘除 —— `plugins/platforms/feishu/adapter.py` 的 `_resolve_channel_prompt` 定义与 3 处调用、`adapter_synthetic_events.py` 1 处传参、`tests/gateway/` 下为其专写的 channel-prompts 用例文件整份删除。**注意**：官方 `gateway/platforms/base.py::resolve_channel_prompt` 基础设施**保留不动**（Discord / Telegram / Slack 与 `config_defaults` 的 `channel_prompts` 键都在用），退役范围仅限飞书接入
 - [x] 用官方 `multiplex_profiles` **替换** node010 Linux 用户舰队隔离 — **明确不做**
 - [x] 把「官方测试套件全绿」当 v2 目标 — **明确不做**
 - [x] 推倒 `owner/` 换魔法 patch 框架 — **明确不做**（减负靠能力包 + 短名单）
-- [x] owner 金钱估价 / `token_cost_estimate.py` / 依赖 estimated_cost 的 owner 定制 — **明确不做**（C02 瘦身：保留 token **数量**落盘，废弃算钱）
+- [x] owner 金钱估价 / `token_cost_estimate.py` / 依赖 estimated_cost 的 owner 定制 — **明确不做**（C02 瘦身：保留 token **数量**落盘，废弃算钱）。**已删除（2026-12-11 用户拍板）**：该脚本（`owner/scripts/` 下 9.0 KB，未入库、无运行时引用）已移入废纸篓；三处文档表述（`v2实现顺序.md` §127、`v2背景说明.md` §111/§137）保持「废弃」口径不变
 - [x] **C12-memory-approval** · memory 写入飞书审批卡 / 打开 `memory.write_approval` — **明确不做**（用户拍板；现网保持 `memory.write_approval=false`）
 - [x] **C22** · TUI skin / ruolin（源 §6.1–6.2）— **明确不做**（用户拍板；仅皮肤引擎与 ruolin 系列，不迁）
 - [x] **C20** · Semantic Audit Gate（源 §3.9）— **明确不做**（用户拍板；人在环审批已覆盖主线，不迁语义审计门）
@@ -826,7 +863,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
 - [x] **C32** · 图像路由 `prefer-native` 档位（2026-11-12）· **优先级：P1** · **已落地** · tip `14d4eccc6c`
   - **根因**：`auto` 下只要显式配了 `auxiliary.vision`，`decide_image_input_mode` 就无条件返回 `text`（维护者 2026-08-28 决策：命名的视觉后端即 de-facto 路由），主模型原生视觉被旁路；而官方 `providers.md` 又承诺 `model.supports_vision: true` 是单旋钮 —— 两者冲突，实测 `auto + supports_vision + aux 显式 = text`。根子是 `auxiliary.vision` 一键背三职（入站路由开关 / `vision_analyze` 后端 / 文本模型兜底描述器），无法表达「主模型能看图就用主模型，不能看再用 aux」。
   - **策略**：**不动** `auto` / `native` / `text` 既有语义（保上游可合并），新增第四档 `prefer-native`：先查主模型 `supports_vision`，`True` → `native`，否则 → `text`（走 `auxiliary.vision` 描述器）；显式 aux 后端在该档只作 fallback。
-  - **落地**：`agent/image_routing.py`（`_VALID_MODES` 加档位、`decide_image_input_mode` 新增分支并前移 `extra`、模块 docstring）；`website/docs/user-guide/features/vision.md` 路由表补 `prefer-native` 行（上游已迁至 `apps/docs/content/en/user-guide/features/vision.md`）。
+  - **落地**：`agent/image_routing.py`（`_VALID_MODES` 加档位、`decide_image_input_mode` 新增分支并前移 `extra`、模块 docstring）；`website/docs/user-guide/features/vision.md` 路由表补 `prefer-native` 行（v2 当前树实测 `website/docs/user-guide/features/vision.md:214`；合并后上游位置为 `apps/docs/content/en/user-guide/features/vision.md`，该目录 v2 尚未引入）。
   - **测**：`tests/agent/test_image_routing.py`（`_coerce_mode` 认可新档位；主模型支持→native、不支持→text），该文件 53 passed。
   - **配置**：本机与 node010 `config.yaml` → `agent.image_input_mode: prefer-native`；`auxiliary.vision` 保持 `deepseek/deepseek-v4-flash` 非空，作文本模型兜底。
   - **生效**：需重启 gateway；旧进程不认识新档位会回落 `auto`（即 `text`）。cron 等子进程启动时即读到新代码。
@@ -841,7 +878,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **根因**：生命周期守卫按**文本**匹配 `systemctl restart` / `launchctl` / `hermes gateway …`，无法区分作用于哪台机器。`ssh node010 '<命令>'` 重启的是另一台主机的网关，SIGTERM 只沿本地进程树下传，本进程不会被杀；execute_code 里 `subprocess.run(["ssh", …])` 同理 —— 两者都是纯误报，2026-11-19 实际卡住了 node010 主网关的重启操作。
   - **策略**：**先解析、后剥离、再扫描**，不做"见 ssh 就放行"。① terminal：按 `;`/`&&`/`||`/`|`/换行分段（引号内不切），识别 `sudo/env/timeout/nice/stdbuf/nohup/time/command/exec` 包装与 ssh 带值选项，远端段从扫描目标里剥掉，剩余本地段照原样过 `scan_gateway_lifecycle`；② execute_code：用 AST 找出 argv 全为字面量的 `subprocess.*` / `os.system|popen` 调用，判定远端 ssh 后把调用 span 用空格抹掉（保留行号），其余代码照扫。
   - **仍拦（fail-closed）**：ssh 目标为本机（hostname/短名/loopback/unspecified IP）、`ProxyCommand`/`LocalCommand`（本地执行）、`| bash` 等本地 shell 消费远端输出、同一命令行/同一 cell 里残留的本地生命周期调用、argv 含变量或 f-string 的调用。
-  - **落地**：`tools/terminal_tool_guards.py`（`_split_shell_segments`、`_strip_command_wrappers`、`_ssh_target_host`、`_remote_ssh_host`、`_command_without_remote_ssh_segments`、`code_without_remote_ssh_calls`；`gateway_lifecycle_block` 改为扫 `scan_command`）；`tools/code_execution_tool.py`（`scan_code = code_without_remote_ssh_calls(code)` 薄挂，host-kill 判定同步改用 `scan_code`）。
+  - **落地**：`tools/terminal_tool_guards.py`（`_split_shell_segments`、`_strip_command_wrappers`、`_ssh_target_host`、`_remote_ssh_host`、`_command_without_remote_ssh_segments`、`code_without_remote_ssh_calls`；`gateway_lifecycle_block` 改为扫 `scan_command`）；`tools/code_execution_lifecycle.py:144-146`（扫描前 `code = code_without_remote_ssh_calls(code)` 抹掉远端调用 span，异常时 fail-open 保留原判定）。**注**：`tools/code_execution_tool.py` 内无 `scan_code`，此前记错落地文件（2026-12-11 复核）。
   - **测**：`tests/tools/test_remote_ssh_lifecycle_exemption.py` 13 passed（7 条命令侧 + 6 条源码侧，含本机/ProxyCommand/管道/mixed/非字面量反例）；同批 `test_launchctl_guard_diagnostic.py`、`test_execute_code_lifecycle_guard_deadline.py` 4 passed。
   - **生效**：需重启 gateway（运行中的进程仍持有旧函数）；cron / 子进程启动即生效。
 - [x] **C35** · 飞书 queue 状态卡按钮操作者鉴权（2026-11-19）· **优先级：P0（安全审查）** · **已落地**
@@ -876,7 +913,7 @@ O3–O8 代码 commit：`acbc2074c5`。B15/B17 见本批随后 commit。
   - **测**：新增 `tests/owner/test_c12_feishu_doc_tool_thin.py` 9 条（上游字面护栏含注册 entry schema 等值断言、官方源无扩展字面、委托透传 args/kwargs、apply 后 `get_definitions` 出全 7 参数、双 apply 幂等、drive 改绑单次包裹/注入优先/无 client 报错）。
   - **验收**：c12 feishu 三套件 125 passed（116 + 守卫 9）；`tests/owner` + `tests/tools` 合并全量 552 failed / 10484 passed——经 stash 基线复跑证明 552 项失败在 HEAD 原文件上逐条复现（沙箱文件系统/子进程/缺 `mcp`·`jsonschema`·`fal_client` 可选依赖/网络类），**当前态相对基线零新增失败**，且基线多出的 5 条失败恰为本守卫对旧 247 行文件的正确拒绝。`tests/owner` 子集 0 失败。
 - [x] **C38** · 审查三项政策性开放项收口（2026-11-20）· **已落地** · tips `dadb5a6175`/`6b5c77f269`/`f33a47cec9`
-  - **① Check 8 标记校验迁回**（`6b5c77f269`）：源仓 `merge_health_check.py` Check 8 的 v2 精简重写 `owner/validation/check_owner_markers.py`（280 行；inventory 逐文件断言**不迁**，由能力包守卫测试替代）。基线=本地 main merge-base；只查相对基线已修改的官方文件（非 owner/、非 tests/owner/、非 *.md）；生成物内置豁免（uv.lock 等 13 名+2 模式）；债务登记 `marker_debt.txt` 只能收缩（stale 判红）；`--staged` 查 index（~1.7s）挂 lefthook pre-commit，`--all` 全量人工/CI；无 main/非 git 仓 fail-open。10 项临时 git 仓测试（tests/owner/validation/）。
+  - **① Check 8 标记校验迁回**（`6b5c77f269`）：源仓 `merge_health_check.py` Check 8 的 v2 精简重写 `owner/validation/check_owner_markers.py`（325 行；inventory 逐文件断言**不迁**，由能力包守卫测试替代）。基线=本地 main merge-base；只查相对基线已修改的官方文件（非 owner/、非 tests/owner/、非 *.md）；生成物内置豁免（uv.lock 等 13 名+2 模式）；债务登记 `marker_debt.txt` 只能收缩（stale 判红）；`--staged` 查 index（~1.7s）挂 lefthook pre-commit，`--all` 全量人工/CI；无 main/非 git 仓 fail-open。10 项临时 git 仓测试（tests/owner/validation/）。
   - **② Check 8 首跑清账**（`dadb5a6175`）：补 102 处遗漏标记（tui.yaml 16 文件 64 处——⚠→💡/❕ 图标偏好改动当年未标；官方测试 22 文件 37 处；tui_gateway/session_history.py 1 处），顺带清 6 处既有 lint 债（sorted→min、% 格式化、未用变量×3、未用解包×2）。`--all` 对 161 个改动官方文件全绿（160 查验 160 带标，uv.lock 豁免），债务登记 0 条。注意 lefthook 的 marker job 查的是 index 全量偏离文件——补标与 checker 落地的提交顺序必须先标记后接线（本批已按此序）。
   - **③ 规范两处口径拍板**（`f33a47cec9`）：§2.2.1 locale 分工——**新增 owner 键进 bundled**（en+zh 真译、其余语言英占位、zh-hant 繁体真译），**改上游已有键译文走 overlay**，旧「一律走 overlay」作废（test_i18n 一致性保护价值经 2026-11-19 实证）；§5 前缀表收编 `test(owner)`/`chore(owner)`、`fix(官方模块)` 改 `fix(<官方模块>)`（scope 填实际模块名）、`fix(v2)` 冻结认可仅限 O/B 历史段、禁造新 scope、`perf:` 并入 chore。
   - **遗留（环境性预存，与本批无关）**：`tests/cron/test_due_scan_save_failure.py` 的 home_io_guard（读真实 `~/.hermes/manifest.json`）与 `tests/gateway/test_native_http_auth.py` 的真实网卡绑定两条，干净 HEAD 同样红，待测试隔离专项。

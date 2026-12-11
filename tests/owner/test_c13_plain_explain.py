@@ -110,7 +110,7 @@ def test_retry_gets_the_same_generous_budget():
 
 
 def test_forbidden_hits_detects_concrete_leaks():
-    hits = E.forbidden_hits("提交 a3cefd2，跑 `git pull --rebase`，见 owner/explain.py:42")
+    hits = E.forbidden_hits("提交 a3cefd2，跑 `git pull --rebase`，见 owner/explainers/plain/explain.py:42")
     assert "a3cefd2" in hits
     assert any("git pull --rebase" in h for h in hits)
     # File paths / file:line are allowed (2026-12-08) — they help the reader locate things.
