@@ -12,6 +12,8 @@ MAX_QUESTIONS = 5  # independent questions per call
 MAX_CHOICE_CHARS = 8000
 # Applied to the first choice here (not per-surface) so every adapter renders it identically.
 RECOMMENDED_LABEL = "(Recommended)"
+# [owner] B17: cleanup-path stop marker (= approval.clarify_gateway.CANCELLED)
+CLARIFY_STOP_SENTINEL = "\x00cancelled"
 _UNAVAILABLE = "Clarify tool is not available in this execution context."
 _SHAPE = "Pass questions=[{question, choices?, multi_select?}]; a single question is a one-entry array."
 

@@ -265,6 +265,15 @@ def _credential_pool_is_usable(provider: str, *, raw_pool_present: bool = False,
         from agent.credential_pool import load_pool
         pool = load_pool(provider)
         if pool.has_credentials():
+            # [owner] C02 — treat a pool of all-expired OAuth entries as unusable (complements main _oauth_expiry)
+            try:
+                from owner.providers.credential_helpers import is_token_expired
+
+                entries = list(pool.entries())
+                if entries and all(is_token_expired(getattr(pe, "expires_at", None)) for pe in entries):
+                    return False
+            except Exception:
+                pass
             return not _oauth_expiry(pool.entries()) and (for_picker or pool.has_available())
     except Exception:
         pass
@@ -343,8 +352,14 @@ def _prefetch_provider_models_parallel(provider_slugs: list[str]) -> None:
         list(executor.map(_fetch_one, stale_slugs))
 
 
-def _any_env(env_vars, read_env=os.environ.get) -> bool:
-    return any(read_env(ev) for ev in env_vars)
+def _any_env(env_vars, read_env=os.environ.get, provider: str = "") -> bool:
+    # [owner] C02 — prefix-aware env credential check (official ∪ owner prefixes)
+    try:
+        from owner.providers.credential_helpers import has_valid_env_credential
+
+        return has_valid_env_credential(env_vars, provider, read_env=read_env)
+    except Exception:
+        return any(read_env(ev) for ev in env_vars)
 
 
 def _skip(seen: set, excluded: set, *keys: str) -> bool:
@@ -396,7 +411,21 @@ def _auth_store_has_provider(*keys: str) -> bool:
         from hermes_cli.auth import _load_auth_store
         store = _load_auth_store()
         providers_store = store.get("providers", {})
-        return bool(store and any(k in providers_store for k in keys))
+        if not store:
+            return False
+        # [owner] C02 — skip expired OAuth entries (fail-open on import/parse errors)
+        try:
+            from owner.providers.credential_helpers import is_token_expired
+        except Exception:
+            return any(k in providers_store for k in keys)
+        for k in keys:
+            entry = providers_store.get(k)
+            if not entry:
+                continue
+            if isinstance(entry, dict) and is_token_expired(entry.get("expires_at")):
+                continue
+            return True
+        return False
     except Exception as exc:
         logger.debug("Auth store check failed for %s: %s", keys[0] if keys else "", exc)
         return False
@@ -436,11 +465,11 @@ def _overlay_has_env_creds(pid: str, hermes_slug: str, overlay, read_env) -> boo
         except Exception as exc:
             logger.debug("Vertex credential check failed: %s", exc)
     elif overlay.extra_env_vars:
-        has_creds = _any_env(overlay.extra_env_vars, read_env)
+        has_creds = _any_env(overlay.extra_env_vars, read_env, provider=hermes_slug)  # [owner] C02
     if not has_creds and overlay.auth_type == "api_key":
         for key in (pid, hermes_slug):
             pcfg = PROVIDER_REGISTRY.get(key)
-            if pcfg and pcfg.api_key_env_vars and _any_env(pcfg.api_key_env_vars, read_env):
+            if pcfg and pcfg.api_key_env_vars and _any_env(pcfg.api_key_env_vars, read_env, provider=key):
                 return True
     if not has_creds and hermes_slug == "openrouter" and read_env("OPENAI_API_KEY"):
         from hermes_cli.runtime_provider_backends import openrouter_usage_key
@@ -1022,16 +1051,22 @@ def _overlay_has_creds(b: _PickerBuild, pid: str, hermes_slug: str, overlay) -> 
         except Exception as exc:
             logger.debug("Credential pool check failed for %s: %s", hermes_slug, exc)
     if not has_creds and hermes_slug == "anthropic":
-        # The pool gates anthropic behind is_provider_explicitly_configured() (aux tasks must not
-        # consume Claude Code tokens); the picker is discovery-oriented, so read the files directly.
+        # [owner] C26 — ambient Claude Code keychain must not surface anthropic unless opted in.
         try:
-            from agent.anthropic_credentials import read_claude_code_credentials, read_hermes_oauth_credentials
-            hermes_creds = read_hermes_oauth_credentials()
-            cc_creds = read_claude_code_credentials()
-            if (hermes_creds and hermes_creds.get("accessToken")) or (cc_creds and cc_creds.get("accessToken")):
-                has_creds = True
-        except Exception as exc:
-            logger.debug("Anthropic external creds check failed: %s", exc)
+            from owner.providers.listing_filters import allow_ambient_anthropic_listing
+
+            _allow_ambient = bool(allow_ambient_anthropic_listing())
+        except Exception:
+            _allow_ambient = True
+        if _allow_ambient:
+            try:
+                from agent.anthropic_credentials import read_claude_code_credentials, read_hermes_oauth_credentials
+                hermes_creds = read_hermes_oauth_credentials()
+                cc_creds = read_claude_code_credentials()
+                if (hermes_creds and hermes_creds.get("accessToken")) or (cc_creds and cc_creds.get("accessToken")):
+                    has_creds = True
+            except Exception as exc:
+                logger.debug("Anthropic external creds check failed: %s", exc)
     return has_creds
 
 
@@ -1087,7 +1122,8 @@ def _lap_canonical_rows(b: _PickerBuild) -> None:
         has_creds = False
         if cp_config and cp_config.api_key_env_vars:
             from hermes_cli.model_switch import _scoped_key_env
-            lit = {ev for ev in cp_config.api_key_env_vars if _scoped_key_env(ev)}
+            # [owner] C02 — prefix-aware env check (preserving main's _scoped_key_env)
+            lit = {ev for ev in cp_config.api_key_env_vars if _any_env((ev,), _scoped_key_env, provider=cp.slug)}
             has_creds = bool(lit)
             # A regional "-cn" twin lit only by key vars shared with its non-CN sibling is a
             # phantom row: hide it unless it is the current provider, and only when it has a
@@ -1476,6 +1512,19 @@ def _finalize_picker_rows(results: list, user_providers, current_model: str) -> 
                     r for r in results
                     if str(r.get("provider_id", "")).strip().lower() not in disabled
                     and str(r.get("slug", "")).strip().lower() not in disabled]
+    except Exception:
+        pass
+
+    # [owner] C26 — Alibaba paygo dedupe / drop coding-plan; keep current provider.
+    try:
+        from owner.providers.listing_filters import filter_authenticated_provider_rows
+
+        current_slug = ""
+        for row in results:
+            if row.get("is_current"):
+                current_slug = str(row.get("slug") or "")
+                break
+        results = filter_authenticated_provider_rows(results, current_provider=current_slug)
     except Exception:
         pass
 

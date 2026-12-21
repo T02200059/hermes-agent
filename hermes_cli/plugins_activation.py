@@ -250,12 +250,17 @@ def go_live_outcome(name: str) -> tuple[Optional[dict[str, Any]], bool]:
 def _go_live(name: str) -> tuple[Optional[dict[str, Any]], bool]:
     from hermes_cli.plugins_activation_live import connect_plugin_mcp, live_notice, plugin_skills
     try:
-        from hermes_cli.plugins import _join_background_discovery, get_plugin_manager
+        # [owner] O3: use TimedLock so stuck discovery cannot hang go-live
+        from hermes_cli.plugins import _TimedLock, _join_background_discovery, get_plugin_manager
+
         _join_background_discovery()
         manager = get_plugin_manager()
         # Other forced passes (a reload-plugins verb, the dashboard) do not take the go-live lock, so the
         # reads share the discovery lock with the pass that produced them.
-        with manager._discovery_lock:
+        with _TimedLock(manager._discovery_lock) as got_lock:
+            if not got_lock:
+                logger.debug("plugin go-live for %r skipped: discovery lock still held", name)
+                return None
             manager.discover_and_load(force=True)
             activation = find_activation(activation_summaries(manager), name)
             blocked = None if activation else find_activation(dependency_blocked_summaries(manager), name)

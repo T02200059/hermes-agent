@@ -1046,13 +1046,16 @@ def _begin_tool_execution(agent, ref: _ToolCallRef, display_index: int | None) -
         if function_name in {"write_file", "patch"}:
             _ensure_file_checkpoint(agent, function_name, function_args, effective_task_id)
         elif function_name == "terminal":
-            command = function_args.get("command", "")
-            if _is_destructive_command(command):
-                from terminal_backends.workspace_paths import container_backend_for_task
-                if container_backend_for_task(effective_task_id or "default") is None:
-                    from agent.runtime_cwd import scope_terminal_cwd
-                    cwd = function_args.get("workdir") or scope_terminal_cwd() or os.getcwd()
-                    agent._checkpoint_mgr.ensure_checkpoint(cwd, f"before terminal: {command[:60]}")
+            # [owner] checkpoint: terminal 预测式快照 (委托 owner/checkpoint_predictor)
+            from terminal_backends.workspace_paths import container_backend_for_task
+
+            if container_backend_for_task(effective_task_id or "default") is None:
+                from agent.runtime_cwd import scope_terminal_cwd
+                from owner.checkpoint_predictor import predict_and_checkpoint
+
+                command = function_args.get("command", "")
+                cwd = function_args.get("workdir") or scope_terminal_cwd() or os.getcwd()
+                predict_and_checkpoint(command, cwd, agent)
 
 
 def _emit_tool_complete_and_risk(agent, ref: _ToolCallRef, result, risk_metadata, blocked: bool) -> None:

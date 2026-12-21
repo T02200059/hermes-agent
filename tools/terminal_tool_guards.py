@@ -588,6 +588,10 @@ def gateway_lifecycle_block(
     # scan below would read the scripts it names on this host.
     if hosted_scope() is not None or not _is_supervised_gateway_process():
         return None
+    # [owner] C34: remote-ssh lifecycle exemption (delegated to owner/security/remote_ssh_exemption.py)
+    scan_command = _command_without_remote_ssh_segments(command)
+    if scan_command is None:
+        return None
     from cron.lifecycle_guard import (
         _MAX_REFERENCED_SCRIPT_BYTES,
         HOST_INTERPRETER_KILL_REJECTION,
@@ -599,7 +603,7 @@ def gateway_lifecycle_block(
     # Keep the specific launchctl diagnostic when this optional pre-scan fits the
     # budget. The full fail-closed guard below still runs when it does not, so
     # oversized roots never reach shlex here.
-    if lifecycle_scan_root_within_budget(command) and contains_launchctl_submit_command(command):
+    if lifecycle_scan_root_within_budget(scan_command) and contains_launchctl_submit_command(scan_command):
         return _blocked_json(
             "Blocked: launchctl submit/bootstrap is restricted inside a supervised "
             "gateway regardless of the job label, to prevent indirect gateway "
@@ -618,7 +622,7 @@ def gateway_lifecycle_block(
         env=env,
     )
     unsafe, refusal = scan_gateway_lifecycle(
-        command,
+        scan_command,
         cwd=guard_cwd,
         # Local backend only: the command shares this process's PID namespace, and the probe above
         # proved this process IS the supervised gateway (#149944).
@@ -639,7 +643,7 @@ def gateway_lifecycle_block(
     if unsafe:
         # Name the ownership-scoped route for image-name kills: the intent is almost always "stop
         # MY background job", and re-rolling the same over-broad spelling is what takes the gateway down.
-        if lifecycle_scan_root_within_budget(command) and contains_host_interpreter_kill(command):
+        if lifecycle_scan_root_within_budget(scan_command) and contains_host_interpreter_kill(scan_command):
             return _blocked_json(HOST_INTERPRETER_KILL_REJECTION, "error")
         return _blocked_json(
             "Blocked: command or referenced script cannot restart, stop, or "
@@ -678,6 +682,25 @@ def self_repo_block(
         return None
     logger.warning("Blocked self-repo git mutation (command: %s)", _safe_command_preview(command))
     return _blocked_json(msg or "Blocked self-repo git mutation.", "blocked")
+
+
+# [owner] C34: thin delegation to owner/security/remote_ssh_exemption.py
+def _command_without_remote_ssh_segments(command: str) -> Optional[str]:
+    try:
+        from owner.security.remote_ssh_exemption import command_without_remote_ssh_segments
+
+        return command_without_remote_ssh_segments(command)
+    except Exception:
+        return command
+
+
+def code_without_remote_ssh_calls(code: str) -> str:
+    try:
+        from owner.security.remote_ssh_exemption import code_without_remote_ssh_calls as _owner_fn
+
+        return _owner_fn(code)
+    except Exception:
+        return code
 
 
 def locked_skill_block(*, command: str, cwd: str, workdir: Optional[str], session_key: str) -> Optional[str]:

@@ -84,6 +84,28 @@ class PluginToolOverrideError(PermissionError):
 
 logger = logging.getLogger(__name__)
 
+# [owner] O3: bounded plugin-discovery lock & join timeouts (prevent hung plugin stalling startup/hooks)
+_DISCOVERY_LOCK_TIMEOUT_S = 15.0
+_DISCOVERY_JOIN_TIMEOUT_S = 30.0
+
+
+class _TimedLock:
+    """Context manager acquiring an RLock with a bounded timeout (fail-open on timeout)."""
+
+    def __init__(self, lock: threading.RLock, timeout: Optional[float] = None) -> None:
+        self._lock = lock
+        self._timeout = _DISCOVERY_LOCK_TIMEOUT_S if timeout is None else timeout
+        self.acquired = False
+
+    def __enter__(self) -> bool:
+        self.acquired = bool(self._lock.acquire(timeout=self._timeout))
+        return self.acquired
+
+    def __exit__(self, *exc_info) -> bool:
+        if self.acquired:
+            self._lock.release()
+        return False
+
 # ``HERMES_PLUGINS_DEBUG=1`` tees verbose discovery logs to stderr in addition to agent.log. Read
 # once at import; tests flip it mid-process via ``_install_plugin_debug_handler(force=True)``.
 _PLUGINS_DEBUG = env_var_enabled("HERMES_PLUGINS_DEBUG")
@@ -494,7 +516,15 @@ class PluginManager(PluginLoaderMixin, PluginDispatchMixin, PluginLedgerMixin):
             # deadline worker that cannot re-acquire the sweep's RLock; the flag is already set for the
             # whole sweep, so return where the locked re-entry used to. Every other caller still waits.
             return
-        with self._discovery_lock, _plugin_home_scope(self.owner_home):
+        # [owner] O3: timed lock acquire so a hung plugin import cannot stall startup
+        with _TimedLock(self._discovery_lock) as got_lock, _plugin_home_scope(self.owner_home):
+            if not got_lock:
+                logger.warning(
+                    "Plugin discovery lock still held after %.0fs — skipping this pass; the in-flight "
+                    "sweep will finish it",
+                    _DISCOVERY_LOCK_TIMEOUT_S,
+                )
+                return
             if self._discovered and not force:
                 return
             # ``on_plugin_loaded`` reports the plugins this sweep loads that the process did not have before
@@ -1005,7 +1035,14 @@ def discover_plugins(force: bool = False) -> None:
 
     if safe_worker_enabled():
         return
-    _join_background_discovery()
+    # [owner] O3: skip second incremental pass if background sweep outlived join
+    if not _join_background_discovery():
+        logger.warning(
+            "Background plugin discovery still running after %.0fs — not starting a second pass",
+            _DISCOVERY_JOIN_TIMEOUT_S,
+        )
+        if not force:
+            return
     get_plugin_manager().discover_and_load(force=force)
 
 
@@ -1040,14 +1077,17 @@ def start_background_plugin_discovery() -> None:
         _background_discovery_thread.start()
 
 
-def _join_background_discovery(timeout: float = 30.0) -> bool:
-    """Wait for an in-flight background discovery (no-op from its own thread or a plugin-load worker it
-    spawned — that worker's parent is blocked waiting on it). True when the wait timed out."""
+def _join_background_discovery(timeout: Optional[float] = None) -> bool:
+    """Wait for an in-flight background discovery.
+
+    [owner] O3: returns ``True`` when no live sweep remains to contend with;
+    ``False`` when the join expired with the thread still importing.
+    """
     t = _background_discovery_thread
     if t is None or not t.is_alive() or t is threading.current_thread() or in_plugin_load_worker():
-        return False
-    t.join(timeout=timeout)
-    return t.is_alive()
+        return True
+    t.join(timeout=_DISCOVERY_JOIN_TIMEOUT_S if timeout is None else timeout)
+    return not t.is_alive()
 
 
 def _plugin_toolset_keys_cache_path() -> Path:
@@ -1153,8 +1193,10 @@ def _delivery_manager() -> PluginManager:
     # must be joined first or a hook fired during startup sees a half-loaded registry. A scan still
     # running after one full join is hung (a plugin's register() blocked): later hooks stop waiting.
     if not _delivery_join_abandoned:
-        _delivery_join_abandoned = _join_background_discovery()
+        _delivery_join_abandoned = not _join_background_discovery()  # [owner] O3: True=healthy, invert for abandoned
     if not getattr(manager, "_discovered", True):
+        if not _join_background_discovery():
+            return manager
         manager.discover_and_load()
     return manager
 

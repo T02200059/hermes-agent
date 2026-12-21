@@ -568,7 +568,12 @@ def should_bypass_active_session(command_name: str | None) -> bool:
     """
     if not command_name:
         return False
-    return resolve_command(command_name) is not None or retired_command(command_name) is not None
+    # [owner] C12-feishu-guide: also bypass for plugin slash commands
+    return (
+        resolve_command(command_name) is not None
+        or retired_command(command_name) is not None
+        or is_gateway_known_command(command_name)
+    )
 
 
 def _resolve_config_gates() -> set[str]:

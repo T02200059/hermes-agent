@@ -83,7 +83,14 @@ _CLI_CHOICE_I18N = {
 
 
 def _read_choice(prompt: str, timeout_seconds: int) -> str | None:
-    """Read one answer on a daemon thread; None when the user never answered."""
+    """Read one answer; None when the user never answered."""
+    # [owner] H02: interruptible stdin via owner/approval/cli_read_choice.py
+    try:
+        from owner.approval.cli_read_choice import read_choice as _owner_read_choice
+
+        return _owner_read_choice(prompt, timeout_seconds)
+    except Exception:
+        pass
     result = {"choice": ""}
 
     def get_input():
@@ -157,6 +164,14 @@ def _ask_human(command: str, description: str, timeout_seconds: int, allow_perma
     os.environ["HERMES_SPINNER_PAUSE"] = "1"
     try:
         from agent.i18n import t
+        # [owner] approval reason display i18n (see owner/i18n/approval_reasons.py)
+        # CLI header only — approval_callback above keeps English for allowlist / structured events.
+        try:
+            from owner.i18n.approval_reasons import translate_reason
+
+            display_description = translate_reason(display_description) or display_description
+        except Exception:
+            pass
         # (prompt key, menu key) by menu shape: once/deny, full, or no [a]lways.
         shape = "smart_deny" if once_only else "long" if allow_permanent else "short"
         prompt_key, menu_key = f"approval.prompt_{shape}", f"approval.choose_{shape}"

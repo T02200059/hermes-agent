@@ -1746,7 +1746,7 @@ def provider_model_ids(provider: Optional[str], *, force_refresh: bool = False) 
 # degrades silently to a live fetch.
 # ---------------------------------------------------------------------------
 
-_PROVIDER_MODELS_CACHE_TTL = 3600  # 1h
+_PROVIDER_MODELS_CACHE_TTL = 86400  # 24h  # [owner] §2.11 was 3600
 # Stale-while-revalidate window: an expired same-credentials entry is served IMMEDIATELY while a
 # daemon thread refreshes the disk cache; beyond this bound the caller blocks on a live fetch.
 # Catalogs change on release timescales, so hour-old data beats stalling every picker surface.
@@ -1754,6 +1754,9 @@ _PROVIDER_MODELS_STALE_SERVE_MAX = 7 * 24 * 3600  # 7d
 # A curated fallback row is a placeholder for an outage, not a catalog: re-probe soon and never
 # serve it through the stale window.
 _PROVIDER_MODELS_FALLBACK_TTL = 60
+# [owner] C26 — the unchanged-catalog write-skip (§2.11) may stand only while the stored ``at``
+# tracks the incoming one within this window; beyond it the row must be rewritten so ``at`` moves.
+_PROVIDER_MODELS_SKIP_WRITE_MAX_AT_AGE = 60
 
 # Cache keys with a background SWR refresh in flight — dedupes concurrent refreshes.
 _swr_refresh_inflight: set = set()
@@ -1947,6 +1950,16 @@ def _save_provider_models_cache(data: dict) -> None:
         pass
 
 
+def _at_within_skip_write_window(existing_at: Any, entry_at: Any) -> bool:
+    """[owner] C26 — whether the §2.11 unchanged-catalog write-skip may keep the stored ``at``."""
+    def _numeric(value: Any) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    if not _numeric(existing_at) or not _numeric(entry_at):
+        return False
+    return abs(entry_at - existing_at) < _PROVIDER_MODELS_SKIP_WRITE_MAX_AT_AGE
+
+
 def _store_cache_entry(cache_key: str, entry: dict) -> None:
     """Write one row into the disk cache, re-reading it under the thread + cross-process locks: a slow
     fetch worker or another process must never write back the snapshot it loaded before fetching."""
@@ -1954,6 +1967,19 @@ def _store_cache_entry(cache_key: str, entry: dict) -> None:
 
     def write_row() -> None:
         cache = _load_provider_models_cache()
+        existing = cache.get(cache_key)
+        new_models = entry.get("models")
+        # [owner] §2.11 / C26 — skip disk write when catalog+fp unchanged and `at` within window
+        if (
+            isinstance(existing, dict)
+            and existing.get("fp") == entry.get("fp")
+            and isinstance(existing.get("models"), list)
+            and isinstance(new_models, list)
+            and set(existing["models"]) == set(new_models)
+            and bool(existing.get("fallback")) == bool(entry.get("fallback"))
+            and _at_within_skip_write_window(existing.get("at"), entry.get("at"))
+        ):
+            return
         cache[cache_key] = entry
         _save_provider_models_cache(cache)
 

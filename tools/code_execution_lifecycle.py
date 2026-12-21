@@ -138,6 +138,15 @@ def lifecycle_guard_rejection(code: str) -> Optional[str]:
         first_gateway_lifecycle_match,
     )
 
+    # [owner] remote-ssh exemption: a subprocess/os call that drives a gateway on ANOTHER
+    # host cannot SIGTERM this process, so blank those call spans before the text scan (mirrors
+    # tools/terminal_tool_guards.py). A local lifecycle call in the same cell still trips it.
+    from tools.terminal_tool_guards import code_without_remote_ssh_calls
+
+    try:
+        code = code_without_remote_ssh_calls(code)
+    except Exception:
+        pass
     if not contains_gateway_lifecycle_command(code) or _is_inert_python(code):
         return None
     if contains_host_interpreter_kill(code):

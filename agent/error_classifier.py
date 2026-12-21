@@ -1443,13 +1443,33 @@ def _status_429(c: _Ctx) -> Verdict:
         p in c.msg for p in ("usage_limit_reached",) + _USAGE_LIMIT_PATTERNS + _ACCOUNT_WALL_PATTERNS
     )
     explicit_rate_limit = any(p in c.msg for p in _RATE_LIMIT_PATTERNS)
-    if quota_wall and not explicit_rate_limit and not transient:
+    if quota_wall and not explicit_rate_limit and (
+        not transient
+        # [owner] O5: day/week window is a wall, not a wait (600s Retry-After cap never reaches it)
+        or _quota_window_exceeds_retry_horizon(c.msg, body, c.headers)
+    ):
         return _V_BILLING
     # Carry the reset window so the terminal copy can name it instead of "wait a minute" (#89401).
     reset = _rate_limit_reset_seconds(c.msg, body, c.headers)
     if reset:
         return _v(_R.rate_limit, **_ROTATE_FALLBACK, error_context={"reset_at": time.time() + reset})
     return _V_RATE_LIMIT
+
+
+# [owner] O5: demote day+/week usage-limit 429 to billing (retry loop caps at 600s)
+_LONG_QUOTA_WINDOW_RE = re.compile(
+    r"(?i)\breset(?:s|ting)?\s+(?:in|after)\s+"
+    r"(?:(?:\d+(?:\.\d+)?|an?)\s*)?(?:day|days|week|weeks|month|months)\b"
+)
+_LONG_QUOTA_WINDOW_SECONDS = 86_400.0
+
+
+def _quota_window_exceeds_retry_horizon(error_msg: str, body: dict, response_headers) -> bool:
+    """True when a usage-limit response names a reset a day or more out."""
+    if _LONG_QUOTA_WINDOW_RE.search(error_msg or ""):
+        return True
+    seconds = _rate_limit_reset_seconds(error_msg, body, response_headers)
+    return seconds is not None and seconds >= _LONG_QUOTA_WINDOW_SECONDS
 
 
 def _status_5xx(c: _Ctx) -> Verdict:
