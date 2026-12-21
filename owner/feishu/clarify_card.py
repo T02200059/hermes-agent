@@ -468,6 +468,47 @@ async def send_clarify(
     return result
 
 
+async def _patch_message_via_sdk(
+    adapter: Any,
+    message_id: str,
+    card: dict[str, Any],
+) -> Optional[bool]:
+    """优先走插件非阻塞 SDK ``im.v1.message.patch``（兼容飞书/Lark 域名、不阻塞事件循环）。
+
+    返回 ``None`` 表示插件 facade 或 SDK 客户端不可用（调用方可降级到 REST）。
+    """
+    client = getattr(adapter, "_client", None)
+    run_blocking = getattr(adapter, "_run_blocking", None)
+    if client is None or not callable(run_blocking):
+        return None
+    try:
+        from owner.plugin_bridge import plugin_module
+
+        facade = plugin_module("feishu", "adapter")
+        if facade is None:
+            return None
+        sdk_build = getattr(facade, "_sdk_build", None)
+        req_cls = getattr(facade, "PatchMessageRequest", None)
+        body_cls = getattr(facade, "PatchMessageRequestBody", None)
+        if not (callable(sdk_build) and req_cls is not None and body_cls is not None):
+            return None
+        body = sdk_build(body_cls, content=json.dumps(card, ensure_ascii=False))
+        request = sdk_build(req_cls, message_id=message_id, request_body=body)
+        response = await run_blocking(client.im.v1.message.patch, request)
+        checker = getattr(adapter, "_response_succeeded", None)
+        ok = bool(checker(response)) if callable(checker) else bool(getattr(response, "success", lambda: False)())
+        if not ok:
+            logger.debug(
+                "[Feishu card] SDK patch_message rejected message_id=%s code=%s",
+                message_id,
+                getattr(response, "code", None),
+            )
+        return ok
+    except Exception:
+        logger.debug("[Feishu card] SDK patch_message unavailable, falling back", exc_info=True)
+        return None
+
+
 async def retire_clarify_card(
     adapter: FeishuAdapter,
     clarify_id: str,
@@ -488,12 +529,14 @@ async def retire_clarify_card(
         return
 
     card = build_retired_clarify_card(question, choices, notice or "")
-    ok = await patch_message_via_rest(
-        app_id=adapter._app_id,
-        app_secret=adapter._app_secret,
-        message_id=message_id,
-        card=card,
-    )
+    ok = await _patch_message_via_sdk(adapter, message_id, card)
+    if ok is None:
+        ok = await patch_message_via_rest(
+            app_id=adapter._app_id,
+            app_secret=adapter._app_secret,
+            message_id=message_id,
+            card=card,
+        )
     logger.info(
         "[Feishu card] clarify retired clarify_id=%s message_id=%s ok=%s",
         clarify_id,
@@ -562,12 +605,48 @@ def handle_clarify_card_action(
     stored_choices: list = cached.get("choices") or []
 
     # [owner] C11-authz: 点击者必须是允许作答的人，且回调要落在发卡的会话里。
-    # 与审批卡共用 adapter._validate_card_action（allowlist/网关鉴权 + chat 校验 + 显示名）。
+    # 兼容插件版 cards.validate_card_action 与测试 mock 的 adapter._validate_card_action。
     # 未授权点击只回一个空响应，卡片保持原样。
-    checked = adapter._validate_card_action(
-        event=event, state=cached, label="clarify", ident=clarify_id)
+    validate_fn = getattr(adapter, "_validate_card_action", None)
+    if callable(validate_fn):
+        checked = validate_fn(event=event, state=cached, label="clarify", ident=clarify_id)
+    else:
+        from owner.plugin_bridge import plugin_module
+
+        cards_mod = plugin_module("feishu", "cards")
+        plugin_validate = getattr(cards_mod, "validate_card_action", None) if cards_mod else None
+        checked = (
+            plugin_validate(adapter, event=event, state=cached, label="clarify", ident=clarify_id)
+            if callable(plugin_validate)
+            else None
+        )
     if checked is None:
         return P2CardActionTriggerResponse()
+
+    # [owner] C11-authz: 补齐上游 clarify_refusal 发起人校验（非提问发起人弹 toast，不破坏卡片）。
+    if isinstance(checked, tuple) and len(checked) >= 5:
+        open_id, _chat_id, _user_name, user_id, union_id = checked[:5]
+        try:
+            from gateway.approval_actor import clarify_refusal, refusal_text
+            from owner.plugin_bridge import plugin_module
+
+            cards_mod = plugin_module("feishu", "cards")
+            op_refusal = getattr(cards_mod, "operator_refusal", None) if cards_mod else None
+            extra = getattr(getattr(adapter, "config", None), "extra", None)
+            if callable(op_refusal):
+                requester, _ = op_refusal(
+                    lambda actor: clarify_refusal(clarify_id, actor, extra=extra),
+                    open_id,
+                    user_id=user_id,
+                    union_id=union_id,
+                )
+                if requester:
+                    card_toast = getattr(adapter, "_card_toast", None)
+                    if callable(card_toast):
+                        return card_toast(refusal_text(requester))
+                    return P2CardActionTriggerResponse()
+        except Exception:
+            logger.debug("[Feishu] owner clarify_refusal check skipped", exc_info=True)
 
     # 等待已结束（超时、/new、被后续文本取代）时不再 resolve，直接给出灰色已超时卡。
     try:

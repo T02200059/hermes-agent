@@ -25,12 +25,11 @@ classification:
   d1_max_files: 20                    # D1: 总改动文件数阈值
   # D2: 锚点文件列表（v2 原生，见 owner/validation/anchors.yaml）
   d2_anchors_file: "owner/validation/anchors.yaml"
-  # D3: 重度侵入文件列表（v2 实态核验：8 个路径全部存在）
+  # D3: 重度侵入文件列表（A1 后飞书迁至官方插件，approval 迁至 approval/gate.py）
   d3_heavily_intruded_files:
     - "gateway/run.py"
-    - "plugins/platforms/feishu/adapter.py"
     - "agent/conversation_loop.py"
-    - "tools/approval.py"
+    - "approval/gate.py"
     - "gateway/platforms/base.py"
     - "tools/cronjob_tools.py"
     - "cron/jobs.py"

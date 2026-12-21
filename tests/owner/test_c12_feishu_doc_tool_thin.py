@@ -88,12 +88,11 @@ class TestOfficialDocToolStaysUpstream(unittest.TestCase):
         self.assertEqual(entry.schema, UPSTREAM_SCHEMA)
 
     def test_official_source_has_no_extension_literals(self):
+        """A1-8: 插件 feishu_doc_tool.py 保持纯上游字面，不内联 owner 扩展逻辑。"""
         src = _official_doc_source()
         for needle in FORBIDDEN_OFFICIAL_LITERALS:
             self.assertNotIn(needle, src, f"official feishu_doc_tool.py grew inline logic again: {needle!r}")
-        # the thin-delegate marker must be present (spec §2.2: one marker per modified hunk)
-        self.assertIn("# [owner] C12-doc-ocr", src)
-        self.assertIn("from owner.feishu.doc_tool import handle_feishu_doc_read", src)
+        self.assertNotIn("# [owner]", src, "plugin feishu_doc_tool.py must stay untouched upstream literal")
 
     def test_handler_delegates_args_and_kwargs_to_owner_impl(self):
         doc_mod = _plugin_tool_module("feishu_doc_tool")

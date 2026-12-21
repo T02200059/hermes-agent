@@ -185,12 +185,20 @@ def test_supervise_single_flight(monkeypatch):
 
 
 def test_adapter_glue_delegates_supervise():
-    from pathlib import Path
+    """A1-8: 运行期验证 adapter_patches.apply_ws_reconnect_patch() 挂接成功且幂等。"""
+    from owner.feishu import adapter_patches
+    from owner.plugin_bridge import feishu_adapter_class, plugin_module
 
-    from owner.plugin_bridge import feishu_module
+    adapter_cls = feishu_adapter_class()
+    adapter_mod = plugin_module("feishu", "adapter")
+    if adapter_cls is None or adapter_mod is None:
+        pytest.skip("feishu plugin not loaded in this test environment")
 
-    src = Path(feishu_module("adapter").__file__)
-    text = src.read_text(encoding="utf-8")
-    assert "supervise_websocket_thread as _owner_supervise" in text
-    assert "apply_ws_client_overrides" in text
-    assert "note_link_up" in text
+    assert adapter_patches.apply_ws_reconnect_patch() is True
+    assert getattr(adapter_cls, adapter_patches._SUPERVISE_ATTR, False) is True
+    assert getattr(adapter_cls, adapter_patches._LINK_UP_ATTR, False) is True
+    assert getattr(adapter_cls, adapter_patches._LINK_RETRY_ATTR, False) is True
+    assert getattr(adapter_cls, adapter_patches._DROP_ATTR, False) is True
+    assert getattr(adapter_mod, adapter_patches._WS_ENTRY_ATTR, False) is True
+    # 幂等
+    assert adapter_patches.apply_ws_reconnect_patch() is True

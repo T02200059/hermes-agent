@@ -429,6 +429,12 @@ def clear_session(session_key: str) -> None:
             entry.event.set()
     _forget_expired_rules(session_key)
     _release_permission_mode_dependents(session_key)
+    # [owner] C09: skill-script auto-approval viewed set must not survive session boundary
+    try:
+        from owner.approval.skill_script_approval import reset_session_skills_viewed
+        reset_session_skills_viewed(session_key)
+    except Exception:
+        pass
     # Session-persistent code kernels (local and remote) share this owner key and die at the same boundary so a
     # finished conversation cannot leak a live interpreter.
     for module, shutdown in (("tools.code_kernel", "shutdown_kernels_for_owner"),
@@ -629,6 +635,12 @@ def _persist_choice(session_key: str, choice: str, keys: list[str]) -> None:
     or was refused (managed install): such a grant stays out of the baseline, so the next check
     does not mistake it for an operator removal. A separate, earlier ``session`` answer is its
     own grant and is left alone."""
+    # [owner] C01: refuse minting permanent grants when policy disables Always
+    try:
+        from owner.approval.permanent_policy import sanitize_permanent_choice
+        choice = sanitize_permanent_choice(choice)
+    except Exception:
+        pass
     for key in keys:
         if choice == "session":
             approve_session(session_key, key)
@@ -689,7 +701,14 @@ def _read_permanent_allowlist() -> set:
     if config is None:
         from hermes_cli.config import load_config_readonly
         config = load_config_readonly()
-    return allowlist_of(config)
+    patterns = allowlist_of(config)
+    # [owner] C01: union overlay.yaml approvals.command_allowlist into memory
+    try:
+        from owner.approval.permanent_policy import merge_owner_command_allowlist
+        patterns = merge_owner_command_allowlist(patterns)
+    except Exception:
+        pass
+    return patterns
 
 
 # What ``command_allowlist`` held the last time this process synchronised with the
@@ -947,7 +966,7 @@ def _pending_result(spec, session_key: str, *, command: str, description: str,
         return {
             "approved": False, "pattern_key": pattern_key, "status": "approval_required",
             "command": command, "description": description,
-            "message": (f"⚠️ This action is potentially dangerous ({description}). "
+            "message": (f"💡 This action is potentially dangerous ({description}). "  # [owner]
                         f"Asking the user for approval.\n\n**Target:**\n```\n{command}\n```"),
         }
     body = body or f"**Command:**\n```\n{command}\n```"
@@ -955,7 +974,7 @@ def _pending_result(spec, session_key: str, *, command: str, description: str,
         "approved": False, "pattern_key": pattern_key, "status": "pending_approval",
         "approval_pending": True, "command": command, "description": description,
         "message": (
-            f"⚠️ {description}. Asking the user for approval.\n\n{body}\n\n"
+            f"💡 {description}. Asking the user for approval.\n\n{body}\n\n"  # [owner]
             f"STOP: do NOT re-run, rephrase, or re-issue this {spec.noun} — each "
             "variant sends the user ANOTHER approval card. Wait for the "
             "user's decision; if this turn must end, report that approval is pending."
@@ -1396,6 +1415,12 @@ def _ask_human(spec: _GateSpec, *, command: str, description: str,
     # Opt-in (approvals.shared_chat_always: false): a shared chat with request-scoped approvers grants
     # at most this chat's session, so no Always rule lets every later member's identical command through.
     allow_permanent = not one_shot and not ((is_gateway or is_ask) and _shared_chat_withholds_always())
+    # [owner] C01: gate Always via config.owner.approvals.allow_permanent
+    try:
+        from owner.approval.permanent_policy import gate_allow_permanent
+        allow_permanent = gate_allow_permanent(allow_permanent)
+    except Exception:
+        pass
     # Only a prompt smart review actually escalated says so. A plugin or file-write approval in Smart mode
     # never ran the review and is not in Manual mode either: no policy line rather than a false one.
     layer = ("smart_denied" if smart_denied else "one_run" if one_shot else "smart_escalated" if smart
@@ -1819,6 +1844,16 @@ def _command_guards(command: str, env_type: str, approval_callback, has_host_acc
         return _scan_incomplete_block(_NO_REVIEWER_BYPASS) if unread else _approved()
     if not unread and _command_matches_permanent_allowlist(command):
         return _allowlisted(command)
+    # [owner] C09: skill script auto-approval (after floors / scan-incomplete / allowlist)
+    if not unread:
+        try:
+            from owner.approval.skill_script_approval import is_skill_script_allowed
+            _allow = is_skill_script_allowed(command)
+            if _allow:
+                logger.info("Skill script auto-approved (%s): %s", _allow, command[:200])
+                return _approved()
+        except Exception:
+            pass
 
     approval_callback, is_cli, is_gateway, is_ask = _presence(approval_callback)
     # Outside CLI/gateway/ask flows we never block on approvals: each

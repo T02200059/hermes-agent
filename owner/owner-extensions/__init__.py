@@ -184,5 +184,17 @@ def register(ctx) -> None:
     except Exception:
         logger.warning("owner: gateway turn hooks failed", exc_info=True)
 
+    # [owner] A1-7: qqbot plugin B15 runtime patch (rebuild _http_client on reconnect).
+    # Idempotent, fail-open; no-op if qqbot plugin is not loaded.
+    try:
+        from owner.patches.qqbot_adapter_patches import apply_all as _apply_qqbot_patches
+
+        if _apply_qqbot_patches():
+            logger.debug("owner: qqbot plugin B15 patch applied")
+        else:
+            logger.debug("owner: qqbot plugin B15 patch deferred (plugin not loaded yet)")
+    except Exception:
+        logger.warning("owner: qqbot B15 patch failed", exc_info=True)
+
 
 

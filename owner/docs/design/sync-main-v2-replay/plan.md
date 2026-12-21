@@ -1,6 +1,6 @@
 # 基于新 main 开集成支、按层重放 v2 改动 —— 执行计划
 
-> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-21（审查补丁 + 执行进度）· 状态：**进行中 —— Phase 0 / 1 完成，Phase 2 做到 A1-5（功能提交 `6926c4b3bd`），下一步 A1-6**
+> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-21（Phase 2 收口 + DP2/DP5 拍板）· 状态：**进行中 —— Phase 0 / 1 / 2 全部完成（含 A1-6/7/8 + Clarify 方案 B + D3），DP2/DP5 已定，下一步进入 Phase 3 官方薄挂点重放**
 > 仓库：本机 `~/.hermes/hermes-agent`（`/Users/yangtb/.hermes/hermes-agent`）；remote：`upstream` = NousResearch/hermes-agent，`origin` = GitHub T02200059/hermes-agent，`gitlab` = 内网 gitlab.westhpc.net
 > 本文面向**没有任何前序对话上下文**的新会话：先读 §0.1（当前进度/断点/下一步），再按需读 §1 → §9。
 > **最新进度在集成支 worktree `~/worktrees/hermes-integrate-v2` 的本文件里；主工作区 `~/.hermes/hermes-agent`（v2）上的同一文件停在冻结 tag `be7d36d4d4`（Phase 0 前），不要以它为准。**
@@ -21,7 +21,7 @@
 - 集成 worktree：`~/worktrees/hermes-integrate-v2`，分支 `integrate/v2-on-main`；功能交付点 `6926c4b3bd`（A1-5），其后为进度记录 docs 提交（`ab2bd41ffc` 起，HEAD 以 `git rev-parse HEAD` / `git log c3af30393f..HEAD` 为准）。
 - 冻结 tag：`v2-pre-main-replay-20261221` → `be7d36d4d4`（v2 本地 HEAD；`origin/v2`/`gitlab/v2` 仍为 `c401cef87d`，均未 push，本地 v2 领先远端 2 个提交）。
 - 主工作区 `~/.hermes/hermes-agent` 仍在 v2、未被改动。
-- 已落地决策：**DP0 已同意**；**DP1 已定**（维持关闭插件自带 `channel_prompts`，落点 = `OwnerCardsMixin._resolve_channel_prompt` 恒返回 `None`）；**DP2 / DP3 / DP4 / DP5 未决**（DP5/DP2 须在 Phase 3.0 前定）。
+- 已落地决策：**DP0 已同意**；**DP1 已定**（维持关闭插件自带 `channel_prompts`，落点 = `OwnerCardsMixin._resolve_channel_prompt` 恒返回 `None`）；**DP2 已定**（接受 main 不展开 `~` 语义，不侵入 `terminal_backends/terminal_scope.py`，仅保留 `gateway/runtime_footer.py` 侧 `expanduser`）；**DP5 已定**（丢弃 B40 / 飞书 99992402 / clarify 会话级包装 / O4，退役 B11；保留 O3 / O5 互补 / C02 OAuth 静态过期互补）；**Phase 2 遗留语义已定**（Choice Picker 并行保留；Clarify 采用方案 B：单选走 owner 三态表单卡 + 补齐 `clarify_refusal` / 非阻塞 SDK patch，`multi_select` 回落插件）；**DP3 / DP4 未决**（Phase 5 收口时拍板）。
 
 **已完成（按提交序）**
 | 阶段 | 提交 | 内容 |
@@ -408,12 +408,13 @@ python3 owner/scripts/scan_gaps.py
 | 2 · A1-3 | 完成 | `175215ba27` | `owner/feishu/adapter_patches.py`：merge_forward 换 owner 渲染 + `_expand_merge_forward_text`；WS 守卫五件套运行期包装；动态核对 + 幂等通过 |
 | 2 · A1-4 | 完成 | `c41c0ba0f3` | `owner/feishu/owner_cards_mixin.py`（14 成员）；`OwnerFeishuAdapter` MRO 正确；12 类回调路由实测；bot menu 代理注册；DP1 `_resolve_channel_prompt→None` |
 | 2 · A1-5 | 完成 | `6926c4b3bd` | `send` auto-card、plain fallback、early-typing；`owner/patches/gateway_turn_hooks.py`（progress bubble 标记 / turn-end auto-card / Base 投递门控，延迟应用幂等）；动态核对通过 |
-| 2 · A1-6 | 未开始（**下一步**） | — | 无 in-tree 副本确认；`left_core_migration` 行为核对 |
-| 2 · A1-7 | 未开始 | — | QQ B15 `_http_client` 重建运行期 patch；O4 按 DP5 裁决 |
-| 2 · A1-8 | 未开始 | — | 最小守卫用例重写（含 ws 源码断言、doc_tool_thin literal 断言） |
-| 2 · D3 shim 迁移 | 未开始 | — | 三个 shim；`terminal_scope` 按 DP2 裁决 |
-| 3.0 丢弃/退役项预裁决 | 未开始 | — | DP5 / DP2，须先于 Phase 3 |
-| 3 官方薄挂点重放 | 未开始 | — | 156 官方文件九组；参考运行期 patch 先例；Check 8 标记 |
+| 2 · A1-6 | 完成 | 本批次 | 确认集成支无 in-tree 飞书/QQ 副本与 `tools/feishu_doc_tool.py`；核对 `left_core_migration`（fail-soft + 退避重试，预装插件时不联网），无需改核心代码，固化离线预装清单 |
+| 2 · A1-7 | 完成 | 本批次 | 新增 `owner/patches/qqbot_adapter_patches.py`（B15 重连前重建 `_http_client`，幂等 fail-open），接入 `owner-extensions`；O4 按 DP5 丢弃 |
+| 2 · Clarify 方案 B | 完成 | 本批次 | `OwnerCardsMixin` 补挂 `send_clarify`/`retire_clarify_card`/`_handle_clarify_card_action`（`multi_select` 回落插件）；`clarify_card.py` 补齐 `cards.validate_card_action` 兼容、`clarify_refusal` 发起人鉴权、非阻塞 SDK `im.v1.message.patch` |
+| 2 · A1-8 | 完成 | 本批次 | `test_feishu_ws_reconnect_guard.py` 改运行期断言；`test_c12_feishu_doc_tool_thin.py` 改纯上游插件字面断言；新增 `tests/owner/test_a1_plugin_patches.py`；更新 `owner/config/upstream_sync.yaml` |
+| 2 · D3 shim 迁移 | 完成 | 本批次 | `approval/gate.py`（C01/C09 6 处薄挂点）+ `approval/clarify_gateway.py`（B17 2 处，丢弃会话级包装）；`terminal_backends/terminal_scope.py` 按 DP2 不改；3 个旧 shim 与 main 字面一致 |
+| 3.0 丢弃/退役项预裁决 | 完成 | 本批次 | DP2 / DP5 与 §4.1 全部条目已带源码证据拍板 |
+| 3 官方薄挂点重放 | 未开始（**下一步**） | — | 156 官方文件九组；优先采用正规低侵入方案（评估 ConfigStore 统一 overlay、`api_server.py` 运行时 patch）；Check 8 标记 |
 | 4 bug fix 处置 + locale | 未开始 | — | §4.1 留痕 + 33 locale |
 | 5 整体验证与收口 | 未开始 | — | 合并全部完成后才跑固化清单全量；DP3 收口（push 不自动） |
 
@@ -439,7 +440,7 @@ python3 owner/scripts/scan_gaps.py
 |---|---|---|
 | DP0 | 同意执行 Phase 0（打 tag `v2-pre-main-replay-20261221` 于 `7e480bcf59`、建 worktree `~/worktrees/hermes-integrate-v2` 与集成支 `integrate/v2-on-main`） | 开工前确认 |
 | DP1 | 插件自带的飞书 `channel_prompts`：继续关闭，还是接受插件默认行为；若继续关闭，同时定关闭落点 | **已定（2026-12-21）：维持关闭**；落点为运行时 patch `FeishuAdapter._resolve_channel_prompt` 返回 `None`（PoC 已验证） |
-| DP2 | B39 `terminal_scope` 的 `~`：保留 v2 展开（本地 / 容器展开、ssh 远端保留），还是接受 main 的不展开语义，仅靠 footer 侧 `expanduser` | 待核对 hosted scope 场景后定（在 §3.0 裁决） |
+| DP2 | B39 `terminal_scope` 的 `~`：保留 v2 展开（本地 / 容器展开、ssh 远端保留），还是接受 main 的不展开语义，仅靠 footer 侧 `expanduser` | **已定（2026-12-21）：接受 main 不展开语义**，不改 `terminal_backends/terminal_scope.py`，仅保留 `gateway/runtime_footer.py` 侧 `expanduser` |
 | DP3 | 收口方式：集成支替换 `v2`，还是合回 `v2` | 验证通过后再定 |
 | DP4 | 是否把内网 `gitlab/main` 从 `3ba2b0787e` 快进到 `c3af30393f` | 与本次重放独立，用户决定 |
-| DP5 | B11、O4、clarify 会话级包装、飞书 99992402 等是否按 §4.1 退役/丢弃 | **Phase 3 开工前（§3.0）先定**，核对后确认 |
+| DP5 | B11、O4、clarify 会话级包装、飞书 99992402 等是否按 §4.1 退役/丢弃 | **已定（2026-12-21）**：丢弃 B40 / 99992402 / clarify 会话级包装 / O4，退役 B11；保留 O3 / O5 互补 / C02 OAuth 静态过期互补 |

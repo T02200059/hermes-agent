@@ -72,7 +72,8 @@ def wait_for_response(clarify_id: str, timeout: float) -> Optional[str]:
     with _lock:
         entry = _entries.get(clarify_id)
     if entry is None:
-        return None
+        # [owner] B17: vanished entry → CANCELLED (not inactivity None)
+        return CANCELLED
     try:
         from terminal_backends.environment import touch_activity_if_due
     except Exception:  # pragma: no cover - optional
@@ -82,9 +83,13 @@ def wait_for_response(clarify_id: str, timeout: float) -> Optional[str]:
     deadline = None if timeout is None or float(timeout) <= 0.0 else time.monotonic() + float(timeout)
     entry.wait_window = (started_at, None if deadline is None else started_at + float(timeout))
     activity_state = {"last_touch": time.monotonic(), "start": time.monotonic()}
+    resolved_by_event = False  # [owner] B17: distinguish event wakeup from timeout
     while True:
         remaining = 1.0 if deadline is None else deadline - time.monotonic()
-        if remaining <= 0 or entry.event.wait(timeout=min(1.0, remaining)):
+        if remaining <= 0:
+            break
+        if entry.event.wait(timeout=min(1.0, remaining)):
+            resolved_by_event = True
             break
         if is_interrupted():
             # /stop or gateway shutdown on this turn's thread: withdraw the prompt the way the
@@ -106,6 +111,9 @@ def wait_for_response(clarify_id: str, timeout: float) -> Optional[str]:
             ids.remove(clarify_id)
             if not ids:
                 _session_index.pop(entry.session_key, None)
+    # [owner] B17: event with no answer = cleanup → CANCELLED
+    if resolved_by_event and entry.response is None:
+        return CANCELLED
     return entry.response
 
 

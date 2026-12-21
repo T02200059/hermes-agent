@@ -220,6 +220,72 @@ class OwnerCardsMixin:
 
         return dispatch_queue_card_action(self, event=event, action_value=action_value, loop=loop)
 
+    # ── Clarify 三态表单卡（方案 B：单选走 owner 三态，开放式/multi_select 回落插件）──
+    async def send_clarify(
+        self,
+        chat_id: str,
+        question: str,
+        choices: Optional[list],
+        clarify_id: str,
+        session_key: str,
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> Any:
+        if not choices:
+            return await super().send_clarify(
+                chat_id=chat_id,
+                question=question,
+                choices=choices,
+                clarify_id=clarify_id,
+                session_key=session_key,
+                metadata=metadata,
+            )
+        try:
+            from approval.clarify_gateway import get_pending
+
+            entry = get_pending(clarify_id)
+            if entry is not None and getattr(entry, "multi_select", False):
+                return await super().send_clarify(
+                    chat_id=chat_id,
+                    question=question,
+                    choices=choices,
+                    clarify_id=clarify_id,
+                    session_key=session_key,
+                    metadata=metadata,
+                )
+        except Exception:
+            logger.debug("[Feishu] owner send_clarify multi_select probe failed", exc_info=True)
+        from owner.feishu.clarify_card import send_clarify as _owner_send_clarify
+
+        return await _owner_send_clarify(
+            self,
+            chat_id=chat_id,
+            question=question,
+            choices=choices,
+            clarify_id=clarify_id,
+            session_key=session_key,
+            metadata=metadata,
+        )
+
+    async def retire_clarify_card(self, clarify_id: str, notice: str) -> None:
+        state = getattr(self, "_clarify_state", {}).get(clarify_id)
+        if isinstance(state, dict) and "choices" in state:
+            from owner.feishu.clarify_card import retire_clarify_card as _owner_retire
+
+            await _owner_retire(self, clarify_id, notice)
+            return
+        await super().retire_clarify_card(clarify_id, notice)
+
+    def _handle_clarify_card_action(
+        self, *, event: Any, action_value: dict[str, Any], loop: Any,
+    ) -> Any:
+        if isinstance(action_value, dict) and action_value.get("hermes_clarify_action"):
+            return super()._handle_clarify_card_action(
+                event=event, action_value=action_value, loop=loop,
+            )
+        from owner.feishu.clarify_card import handle_clarify_card_action as _owner_handle
+
+        return _owner_handle(self, event=event, action_value=action_value, loop=loop)
+
     # ── 卡片回调分发（覆盖插件版本）─────────────────────────────────────
     def _on_card_action_trigger(self, data: Any) -> Any:
         """同步 SDK 卡片回调：归一化 action.value（含 JSON 串 / form_value）后
