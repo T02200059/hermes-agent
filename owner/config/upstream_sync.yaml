@@ -1,0 +1,79 @@
+# ─── hermes-agent 上游自动同步配置（v2 分支适配版，2026-12-03 移植）───
+#
+# 移植自 owner 分支 `owner/config/upstream_sync.yaml`（4e076c9b0c），按 v2 实态调整：
+#   - owner_branch 改为 v2（v2 时代上游 merge 落 v2，不再走老 owner 分支）
+#   - D6 健康检查改用 v2 原生 scan_gaps.py（老 owner 分支的
+#     merge_health_check.py + inventory.yaml 与老目录结构耦合，不适用 v2）
+#   - anchors / fix_fingerprints 换 v2 原生数据文件（空库起步，随 merge 积累）
+# Schema 由 owner/sync/config.py::SyncConfig 校验。
+
+# ─── 仓库配置 ───
+repo:
+  root: "~/.hermes/hermes-agent"     # 仓库根目录（~ 自动展开）
+  owner_branch: "v2"                  # 二次开发分支
+  upstream_remote: "upstream"         # 上游 remote 名
+  upstream_branch: "main"             # 上游分支名
+  venv_python: ".venv/bin/python"     # venv Python 路径（相对 repo.root）
+
+# ─── cron 配置 ───
+cron:
+  schedule: "0 3 * * *"               # crontab 表达式（每日凌晨 3:00；装不装 cron 由运维决定）
+  max_commits_threshold: 100          # 积累超过此数 → 自动转 MANUAL_REVIEW
+
+# ─── 变更分级配置 ───
+classification:
+  d1_max_files: 20                    # D1: 总改动文件数阈值
+  # D2: 锚点文件列表（v2 原生，见 owner/validation/anchors.yaml）
+  d2_anchors_file: "owner/validation/anchors.yaml"
+  # D3: 重度侵入文件列表（v2 实态核验：8 个路径全部存在）
+  d3_heavily_intruded_files:
+    - "gateway/run.py"
+    - "plugins/platforms/feishu/adapter.py"
+    - "agent/conversation_loop.py"
+    - "tools/approval.py"
+    - "gateway/platforms/base.py"
+    - "tools/cronjob_tools.py"
+    - "cron/jobs.py"
+    - "cron/scheduler.py"
+  # D5: 危险关键词列表
+  d5_dangerous_keywords:
+    - "refactor"
+    - "rewrite"
+    - "architecture"
+    - "remove"
+    - "deprecate"
+    - "rename"
+    - "split"
+    - "restructure"
+
+# ─── 健康检查配置（D6）───
+health_check:
+  # v2 原生闸门：悬空路径引用 / 死导入 / seam 在位 / profile overlay，
+  # 有 ERROR 判据时 exit 1（= D6 失败 → 回滚 + MANUAL_REVIEW）
+  script: "owner/scripts/scan_gaps.py"
+
+# ─── 测试配置（D7）───
+testing:
+  command: ".venv/bin/python -m pytest tests/owner/ -x -q"
+  timeout_seconds: 600                # 测试超时（10 分钟）
+
+# ─── Bug 指纹检测配置 ───
+fingerprint:
+  file: "owner/validation/fix_fingerprints.yaml"
+  high_confidence_threshold: 0.8      # > 0.8 → 高置信度 MANUAL_REVIEW
+  medium_confidence_threshold: 0.5    # 0.5-0.8 → 中置信度 MANUAL_REVIEW
+  file_weight: 0.6                    # 文件交集率权重
+  keyword_weight: 0.4                 # 关键词命中率权重
+
+# ─── 通知配置 ───
+notification:
+  log_dir: "owner/logs/upstream-sync" # 日志目录
+  feishu_webhook: ""                  # 飞书 webhook URL（空=禁用）
+
+# ─── 状态文件配置 ───
+state:
+  file: "owner/logs/upstream-sync/.sync_state.json"
+
+# ─── 回滚配置 ───
+rollback:
+  strategy: "reset_hard"              # 回滚策略：git reset --hard

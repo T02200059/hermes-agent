@@ -1,0 +1,23 @@
+# Bug 修复指纹库（v2）
+#
+# 记录 v2 分支已提前修复的 bug。当上游后续也修复同一问题时，
+# FingerprintDetector 基于文件交集率 + 关键词命中率计算相似度，
+# 相似度 > 阈值（见 upstream_sync.yaml fingerprint 段）即在报告中提示
+# "疑似重复修复"，供人工决策（删本地取官方 / 融合 / 保留本地）。
+#
+# 移植说明：老 owner 分支同名文件（91 行，credential-pool 等 4 条）记录的是
+# owner 分支时代的修复，文件路径与 commit hash 均不适用 v2，未随包移植。
+# 本库自 v2 起步为空，随 v2 的上游 merge 实践积累条目。
+#
+# Schema（owner/sync/fingerprint.py::load_fingerprints）：
+#   id               : 唯一标识符
+#   title            : 人类可读描述
+#   owner_commit     : 改动清单章节号（如 "C14"）
+#   owner_commit_hash: v2 分支 commit hash（可选）
+#   fixed_files      : 本地修复涉及的文件列表（相对仓库根）
+#   fix_keywords     : 修复意图关键词列表
+#   fix_category     : bugfix | security | enhancement
+#   status           : active | superseded | merged_upstream
+#                      仅 active 条目参与检测
+
+fixes: []

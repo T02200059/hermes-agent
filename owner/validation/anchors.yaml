@@ -1,0 +1,40 @@
+# ─── v2 上游同步锚点文件（D2 红线）───
+#
+# 语义（owner/sync/classifier.py::_check_d2）：上游 commit 触及下列任一文件
+# 即触发红线 → MANUAL_REVIEW。锚点应是「owner 逻辑本体 / 官方树内的 owner seam」——
+# 这些文件被上游改动时几乎必然需要人工解冲。
+#
+# 选取原则（与老 owner 分支 anchors.yaml 的口径一致，数据换 v2 实态）：
+#   a. owner/ 下的核心运行时模块（上游历史从不触碰，出现即异常）；
+#   b. 官方文件内的 owner 薄胶水 seam（上游重构极易冲掉）。
+# D3（重度侵入官方文件，来自配置 d3_heavily_intruded_files）与 D2 互补：
+# D3 管官方热点代码，D2 管 owner 本体。
+
+anchors:
+  - id: stream-guard-core
+    file: owner/stream_guard/__init__.py
+    note: 流式退化护栏核心（三信号判定 + interrupt 闸）
+
+  - id: output-guard-core
+    file: owner/output_guard/__init__.py
+    note: 非流式输出护栏核心
+
+  - id: identity-routing-gate
+    file: owner/gateway/identity_routing.py
+    note: C06 身份路由 + api_server 门的实现本体（LDAP fail-closed）
+
+  - id: feishu-auto-card
+    file: owner/feishu/auto_card.py
+    note: 飞书 auto_card / notice card 组装（C11/C13 底座）
+
+  - id: attribution
+    file: owner/attribution.py
+    note: [owner] 归因注入核心
+
+  - id: patch-config-loader
+    file: owner/patch_config.py
+    note: 配置加载单源（overlay.yaml 体系）
+
+  - id: stream-delivery-seam
+    file: agent/stream_delivery.py
+    note: 官方树内流式 seam（stream_guard 挂载点，官方重构最易冲掉）
