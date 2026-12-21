@@ -1,6 +1,6 @@
 # 基于新 main 开集成支、按层重放 v2 改动 —— 执行计划
 
-> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-21（审查补丁 + 执行进度）· 状态：**进行中 —— Phase 0 / 1 完成，Phase 2 做到 A1-5（最新提交 `6926c4b3bd`），下一步 A1-6**
+> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-21（审查补丁 + 执行进度）· 状态：**进行中 —— Phase 0 / 1 完成，Phase 2 做到 A1-5（功能提交 `6926c4b3bd`），下一步 A1-6**
 > 仓库：本机 `~/.hermes/hermes-agent`（`/Users/yangtb/.hermes/hermes-agent`）；remote：`upstream` = NousResearch/hermes-agent，`origin` = GitHub T02200059/hermes-agent，`gitlab` = 内网 gitlab.westhpc.net
 > 本文面向**没有任何前序对话上下文**的新会话：先读 §0.1（当前进度/断点/下一步），再按需读 §1 → §9。
 > **最新进度在集成支 worktree `~/worktrees/hermes-integrate-v2` 的本文件里；主工作区 `~/.hermes/hermes-agent`（v2）上的同一文件停在冻结 tag `be7d36d4d4`（Phase 0 前），不要以它为准。**
@@ -18,7 +18,7 @@
 ## 0.1 当前进度与断点（新会话先看这里 · 截至 2026-12-21）
 
 **操作位置（全部合并在 worktree 做，不动运行中的 v2）**
-- 集成 worktree：`~/worktrees/hermes-integrate-v2`，分支 `integrate/v2-on-main`，HEAD = `6926c4b3bd`（领先 main `c3af30393f` 6 个提交；工作区干净）。
+- 集成 worktree：`~/worktrees/hermes-integrate-v2`，分支 `integrate/v2-on-main`，记录时 HEAD = `ab2bd41ffc`（本进度记录提交；前一个功能提交 `6926c4b3bd`；领先 main `c3af30393f` 7 个提交；后续以 `git rev-parse HEAD` 为准）。
 - 冻结 tag：`v2-pre-main-replay-20261221` → `be7d36d4d4`（v2 本地 HEAD；`origin/v2`/`gitlab/v2` 仍为 `c401cef87d`，均未 push，本地 v2 领先远端 2 个提交）。
 - 主工作区 `~/.hermes/hermes-agent` 仍在 v2、未被改动。
 - 已落地决策：**DP0 已同意**；**DP1 已定**（维持关闭插件自带 `channel_prompts`，落点 = `OwnerCardsMixin._resolve_channel_prompt` 恒返回 `None`）；**DP2 / DP3 / DP4 / DP5 未决**（DP5/DP2 须在 Phase 3.0 前定）。
