@@ -9,7 +9,18 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from gateway.config import PlatformConfig
-from plugins.platforms.feishu.adapter import FeishuAdapter
+
+
+def _adapter_cls():
+    from owner.plugin_bridge import feishu_adapter_class
+
+    return feishu_adapter_class()
+
+
+def _adapter_module():
+    from owner.plugin_bridge import feishu_module
+
+    return feishu_module("adapter")
 
 
 class TestFeishuSendOnlyConnect(unittest.TestCase):
@@ -17,6 +28,8 @@ class TestFeishuSendOnlyConnect(unittest.TestCase):
 
     @patch.dict(os.environ, {}, clear=True)
     def test_send_only_connects_without_acquiring_app_lock(self):
+        FeishuAdapter = _adapter_cls()
+        adapter_mod = _adapter_module()
         adapter = FeishuAdapter(
             PlatformConfig(
                 enabled=True,
@@ -31,13 +44,13 @@ class TestFeishuSendOnlyConnect(unittest.TestCase):
         lock = MagicMock(return_value=(True, None))
 
         with (
-            patch("plugins.platforms.feishu.adapter.FEISHU_AVAILABLE", True),
+            patch(f"{adapter_mod.__name__}.FEISHU_AVAILABLE", True),
             patch(
-                "plugins.platforms.feishu.adapter._load_lark_oapi",
+                f"{adapter_mod.__name__}._load_lark_oapi",
                 return_value=True,
             ),
             patch(
-                "plugins.platforms.feishu.adapter.acquire_scoped_lock",
+                f"{adapter_mod.__name__}.acquire_scoped_lock",
                 lock,
             ),
             patch.object(adapter, "_hydrate_bot_identity", new=AsyncMock()),
@@ -55,6 +68,7 @@ class TestFeishuSendOnlyConnect(unittest.TestCase):
 
     @patch.dict(os.environ, {}, clear=True)
     def test_unsupported_mode_still_rejected(self):
+        FeishuAdapter = _adapter_cls()
         adapter = FeishuAdapter(
             PlatformConfig(
                 enabled=True,

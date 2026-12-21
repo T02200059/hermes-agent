@@ -1,22 +1,13 @@
-"""[owner] C12-doc-ocr: feishu_drive_* env-fallback client (runtime patch).
+"""[owner] C12-doc-ocr: feishu_drive_* env-fallback client（A1 插件化适配）.
 
-``tools/feishu_drive_tool.py`` stays upstream-literal. The DM/group-chat
-fallback — build a tenant client from FEISHU_APP_ID / FEISHU_APP_SECRET when
-no comment-context client was injected — is applied by rebinding the
-module-local ``get_client`` name the drive handlers call, routing it through
-``owner.feishu.client_utils.resolve_client`` (the same pipeline
-``feishu_doc_read`` uses via owner/feishu/doc_tool.py).
+旧线里本 patch 通过改绑 ``tools.feishu_drive_tool.get_client`` 给 drive 工具加
+env-fallback 客户端（无评论上下文客户端时用 FEISHU_APP_ID / FEISHU_APP_SECRET
+自建 tenant client）。
 
-Known delta vs the pre-rework inline edit in the official file: the
-no-client error text stays the upstream short ``"Feishu client not
-available"`` (the env-var hint sentence is gone — cosmetic only, nothing
-asserted it).
-
-Applied from ``owner/owner-extensions/__init__.py::register``; idempotent.
-The drive tool module is light (``tools.feishu_lark`` imports only
-json/threading; lark_oapi stays lazy), so force-importing it here is safe
-even though plugin discovery can run before the tool stack is imported
-(see owner/feishu/doc_tool.py's load-order note).
+A1 之后 drive 工具住在官方 feishu 插件里，且插件的 ``lark_client.resolve_client()``
+已经内置同样的回退（``get_client() or build_client_from_env()``），因此本 patch
+在插件路径下不需要再包装：只做能力核对，确认插件确实带 env-fallback；检查不到时
+fail-open 并记 warning。保留 ``apply_patch()`` 入口供 owner-extensions 调用。
 """
 
 from __future__ import annotations
@@ -25,29 +16,26 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Module attribute marking the patch as applied (guards double-apply / re-wrap).
-_APPLIED_ATTR = "_owner_env_fallback_client"
-
 
 def apply_patch() -> bool:
-    """Wrap tools.feishu_drive_tool.get_client with the env fallback (fail-open)."""
+    """核对插件 lark_client 自带 env-fallback；已内置则视为完成（fail-open）。"""
     try:
-        import tools.feishu_drive_tool as drive
+        from owner.plugin_bridge import feishu_module
+
+        lark = feishu_module("lark_client")
+        feishu_module("feishu_drive_tool")
     except Exception:
         logger.warning(
-            "owner: tools.feishu_drive_tool is not importable; env-fallback "
-            "client patch skipped (fail-open)")
+            "owner: feishu plugin drive/lark modules are not loadable; "
+            "env-fallback check skipped (fail-open)")
         return False
-    if getattr(drive, _APPLIED_ATTR, False):
-        return True  # already applied — idempotent
-    from owner.feishu.client_utils import resolve_client
-
-    original_get_client = drive.get_client
-
-    def _get_client_with_env_fallback():
-        return resolve_client(original_get_client())
-
-    drive.get_client = _get_client_with_env_fallback
-    setattr(drive, _APPLIED_ATTR, True)
-    logger.debug("owner: feishu_drive_tool get_client wrapped with env fallback")
-    return True
+    if callable(getattr(lark, "resolve_client", None)) and callable(
+        getattr(lark, "build_client_from_env", None)
+    ):
+        logger.debug(
+            "owner: feishu drive env fallback is built into plugin lark_client.resolve_client; no patch needed")
+        return True
+    logger.warning(
+        "owner: plugin lark_client lacks resolve_client/build_client_from_env; "
+        "feishu drive env fallback is NOT active (fail-open)")
+    return False

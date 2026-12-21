@@ -338,9 +338,9 @@ def _resolve_feishu_adapter() -> Any:
         return None
     adapters = getattr(gw, "adapters", {}) or {}
     try:
-        from gateway.config import Platform
+        from owner.plugin_bridge import feishu_platform
 
-        adapter = adapters.get(Platform.FEISHU)
+        adapter = adapters.get(feishu_platform())
     except Exception:
         adapter = None
     if adapter is None:

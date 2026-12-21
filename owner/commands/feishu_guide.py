@@ -54,16 +54,17 @@ async def handle_feishu_guide_command(
     if source is None and event is not None:
         source = getattr(event, "source", None)
 
-    from gateway.config import Platform
+    from owner.plugin_bridge import feishu_platform
 
+    feishu = feishu_platform()
     chat_id = getattr(source, "chat_id", "") or ""
 
     # Feishu: interactive card
-    if source and getattr(source, "platform", None) == Platform.FEISHU:
+    if source and getattr(source, "platform", None) == feishu:
         adapters = _resolve_adapters(adapters)
         adapter = None
         if adapters is not None and hasattr(adapters, "get"):
-            adapter = adapters.get(Platform.FEISHU)
+            adapter = adapters.get(feishu)
         if adapter and hasattr(adapter, "send_guide_card") and chat_id:
             try:
                 await adapter.send_guide_card(

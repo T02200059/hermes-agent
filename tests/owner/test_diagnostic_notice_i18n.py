@@ -1,6 +1,7 @@
 """展示层翻译：自动恢复等诊断提示（英文原文保留为源/匹配键）。"""
 
 from __future__ import annotations
+from owner.plugin_bridge import feishu_platform
 
 from typing import Any, Iterator
 
@@ -121,7 +122,7 @@ def test_related_durable_notices_keep_commands_and_params(use_language):
 
 def test_prepare_feishu_translates_zh_not_raw_surfaces(use_language):
     use_language("zh")
-    assert _prepare_gateway_status_message(Platform.FEISHU, "lifecycle", USER_LADDER) == USER_LADDER_ZH
+    assert _prepare_gateway_status_message(feishu_platform(), "lifecycle", USER_LADDER) == USER_LADDER_ZH
     # Programmatic / local surfaces keep the English diagnostic verbatim.
     assert _prepare_gateway_status_message("local", "lifecycle", USER_LADDER) == USER_LADDER
     assert _prepare_gateway_status_message(Platform.API_SERVER, "lifecycle", USER_LADDER) == USER_LADDER
@@ -129,7 +130,7 @@ def test_prepare_feishu_translates_zh_not_raw_surfaces(use_language):
 
 def test_prepare_feishu_en_keeps_english(use_language):
     use_language("en")
-    assert _prepare_gateway_status_message(Platform.FEISHU, "lifecycle", USER_LADDER) == USER_LADDER
+    assert _prepare_gateway_status_message(feishu_platform(), "lifecycle", USER_LADDER) == USER_LADDER
 
 
 def test_activity_stamp_reuses_translator(monkeypatch):

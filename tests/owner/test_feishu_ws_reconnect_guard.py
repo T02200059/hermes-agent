@@ -187,7 +187,9 @@ def test_supervise_single_flight(monkeypatch):
 def test_adapter_glue_delegates_supervise():
     from pathlib import Path
 
-    src = Path(__file__).resolve().parents[2] / "plugins/platforms/feishu/adapter.py"
+    from owner.plugin_bridge import feishu_module
+
+    src = Path(feishu_module("adapter").__file__)
     text = src.read_text(encoding="utf-8")
     assert "supervise_websocket_thread as _owner_supervise" in text
     assert "apply_ws_client_overrides" in text

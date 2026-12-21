@@ -118,7 +118,9 @@ class TestRenderMergeForwardEntries:
 @pytest.mark.asyncio
 class TestExpandMergeForwardText:
     async def test_expands_children(self):
-        from plugins.platforms.feishu.adapter import FeishuAdapter
+        from owner.plugin_bridge import feishu_adapter_class
+
+        FeishuAdapter = feishu_adapter_class()
 
         adapter = FeishuAdapter.__new__(FeishuAdapter)
         adapter._client = MagicMock()
@@ -144,7 +146,9 @@ class TestExpandMergeForwardText:
         assert "共 1 条子消息" in out
 
     async def test_failure_returns_none(self):
-        from plugins.platforms.feishu.adapter import FeishuAdapter
+        from owner.plugin_bridge import feishu_adapter_class
+
+        FeishuAdapter = feishu_adapter_class()
 
         adapter = FeishuAdapter.__new__(FeishuAdapter)
         adapter._client = MagicMock()
@@ -159,7 +163,9 @@ class TestExpandMergeForwardText:
         assert out is None
 
     async def test_no_client_returns_none(self):
-        from plugins.platforms.feishu.adapter import FeishuAdapter
+        from owner.plugin_bridge import feishu_adapter_class
+
+        FeishuAdapter = feishu_adapter_class()
 
         adapter = FeishuAdapter.__new__(FeishuAdapter)
         adapter._client = None

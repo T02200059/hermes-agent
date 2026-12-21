@@ -21,8 +21,8 @@ here instead:
 Load-order note (why apply_patch force-imports the tool module): the gateway
 discovers plugins BEFORE ``model_tools`` imports the tool stack
 (gateway/run_startup.py::_start_register_plugins_relay_hooks), so the entry
-often does not exist yet when ``register()`` runs. ``tools.feishu_doc_tool``
-is light (``tools.feishu_lark`` imports only json/threading; lark_oapi stays
+often does not exist yet when ``register()`` runs. The plugin tool module
+(``feishu_doc_tool``) is light (its ``lark_client`` imports only json/threading; lark_oapi stays
 lazy), so importing it here is cheap and deadlock-free — unlike the
 ``gateway.run`` import that motivated queue_cancel_patch's deferred apply.
 If the official tool is gone entirely (upstream trimmed it), we log a
@@ -44,10 +44,19 @@ from owner.feishu.client_utils import (
     resolve_client,
     resolve_wiki_node,
 )
-from tools.feishu_lark import get_client
 from tools.registry import tool_error, tool_result
 
 logger = logging.getLogger(__name__)
+
+
+def _current_comment_client():
+    """插件 ``lark_client.get_client()``：评论上下文注入的客户端，无则 None。"""
+    try:
+        from owner.plugin_bridge import feishu_module
+
+        return feishu_module("lark_client").get_client()
+    except Exception:
+        return None
 
 TOOL_NAME = "feishu_doc_read"
 
@@ -146,14 +155,14 @@ def SCHEMA_OVERRIDES() -> dict:
 def handle_feishu_doc_read(args: dict, **kwargs) -> str:
     # [owner] C12-doc-ocr: 上游没有的能力（wiki / bitable / sheet 读取、docx 图片物化 + vision OCR、
     # ``om_`` 合并转发分页、DM/群聊的 env-fallback client）全在共享模块里；上游把这些
-    # 行放在文件头，为避免与其 ``tools.feishu_lark`` 抽取同区相撞，此处按需导入。
+    # 行放在文件头，为避免与其 ``lark_client`` 抽取同区相撞，此处按需导入。
     raw_token = args.get("doc_token", "").strip()
     if not raw_token:
         return tool_error("doc_token is required")
 
     # Prefer an injected (comment-context) client; fall back to a tenant
     # client built from FEISHU_APP_ID / FEISHU_APP_SECRET.
-    client = resolve_client(get_client())
+    client = resolve_client(_current_comment_client())
     if client is None:
         return tool_error(
             "Feishu client not available (set FEISHU_APP_ID and "
@@ -281,11 +290,13 @@ def apply_patch() -> bool:
         # startup) — force the registration; the module is light. See the
         # module docstring for the load-order analysis.
         try:
-            import tools.feishu_doc_tool
+            from owner.plugin_bridge import feishu_module
+
+            feishu_module("feishu_doc_tool")
         except Exception:
             logger.warning(
-                "owner: %s is not registered and tools.feishu_doc_tool is not "
-                "importable; schema overrides skipped (fail-open)", TOOL_NAME)
+                "owner: %s is not registered and the feishu plugin doc tool is not "
+                "loadable; schema overrides skipped (fail-open)", TOOL_NAME)
             return False
         entry = registry.get_entry(TOOL_NAME)
     if entry is None:

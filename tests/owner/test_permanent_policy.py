@@ -116,7 +116,9 @@ def test_base_exec_approval_actions_hide_always_when_gated():
 
 
 def test_qq_keyboard_hides_always_when_not_allowed():
-    from plugins.platforms.qqbot.keyboards import build_approval_keyboard
+    from owner.plugin_bridge import qqbot_module
+
+    build_approval_keyboard = qqbot_module("keyboards").build_approval_keyboard
 
     kb = build_approval_keyboard("sess:1", allow_permanent=False)
     # Flatten button labels / ids

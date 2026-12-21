@@ -25,7 +25,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from plugins.platforms.feishu.adapter import FeishuAdapter
+    from owner.plugin_bridge import FeishuAdapter  # [owner] A1-2 插件适配器（仅类型注解）
 
 from agent.i18n import t
 from gateway.platforms.base import SendResult

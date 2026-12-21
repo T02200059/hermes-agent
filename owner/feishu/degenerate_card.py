@@ -208,9 +208,9 @@ def try_degenerate_card_bridge(runner: Any, ctx: Any, event_type: str, message: 
         if not isinstance(message, DegenerateNotice):
             return False
 
-        from gateway.config import Platform
+        from owner.plugin_bridge import feishu_platform
 
-        if getattr(getattr(ctx, "source", None), "platform", None) != Platform.FEISHU:
+        if getattr(getattr(ctx, "source", None), "platform", None) != feishu_platform():
             return False
         adapter = getattr(ctx, "_status_adapter", None)
         chat_id = str(getattr(ctx, "_status_chat_id", "") or "")

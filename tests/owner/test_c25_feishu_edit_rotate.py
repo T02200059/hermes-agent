@@ -52,7 +52,9 @@ def test_send_result_rotate_independent_of_retryable():
 @pytest.fixture
 def _feishu_adapter():
     from gateway.config import PlatformConfig
-    from plugins.platforms.feishu.adapter import FeishuAdapter
+    from owner.plugin_bridge import feishu_adapter_class
+
+    FeishuAdapter = feishu_adapter_class()
     return FeishuAdapter(PlatformConfig())
 
 

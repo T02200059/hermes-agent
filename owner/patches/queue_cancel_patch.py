@@ -1059,9 +1059,9 @@ async def _busy_queue_command(self, event: Any, quick_key: str, source: Any) -> 
 
     is_feishu = False
     try:
-        from gateway.config import Platform
+        from owner.plugin_bridge import feishu_platform
 
-        is_feishu = getattr(source, "platform", None) == Platform.FEISHU
+        is_feishu = getattr(source, "platform", None) == feishu_platform()
     except Exception:
         is_feishu = False
 

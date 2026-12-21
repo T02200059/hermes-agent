@@ -6,6 +6,7 @@ Covers: DegenerateNotice payload str, card builders, the gateway bridge
 """
 
 from __future__ import annotations
+from owner.plugin_bridge import feishu_platform
 
 import asyncio
 from types import SimpleNamespace
@@ -154,7 +155,7 @@ def test_bridge_plain_string_returns_false():
     from gateway.config import Platform
 
     adapter = _mock_card_adapter()
-    ctx = _feishu_ctx(adapter, Platform.FEISHU)
+    ctx = _feishu_ctx(adapter, feishu_platform())
     assert dc.try_degenerate_card_bridge(object(), ctx, "warn", "plain text") is False
 
 
@@ -162,7 +163,7 @@ def test_bridge_disabled_returns_false():
     from gateway.config import Platform
 
     adapter = _mock_card_adapter()
-    ctx = _feishu_ctx(adapter, Platform.FEISHU)
+    ctx = _feishu_ctx(adapter, feishu_platform())
     with patch.object(dc, "_config", return_value={"enabled": False}):
         assert dc.try_degenerate_card_bridge(object(), ctx, "warn", _notice()) is False
 
@@ -171,7 +172,7 @@ def test_bridge_feishu_notice_takes_over_and_spawns_delivery():
     from gateway.config import Platform
 
     adapter = _mock_card_adapter()
-    ctx = _feishu_ctx(adapter, Platform.FEISHU)
+    ctx = _feishu_ctx(adapter, feishu_platform())
     spawned = []
     with patch.object(dc, "_spawn_delivery", side_effect=spawned.append):
         taken = dc.try_degenerate_card_bridge(object(), ctx, "warn", _notice())

@@ -121,7 +121,7 @@ def resolve_client(local_client):
 # Low-level request helper
 # ---------------------------------------------------------------------------
 
-# see: 官方 feishu_doc_tool / feishu_drive_tool 走 tools.feishu_lark 的 build_request +
+# see: 插件 feishu_doc_tool / feishu_drive_tool 走 lark_client 的 build_request +
 # lark_call；这里复用同一套管线，只保留本模块需要的两处更严的语义。
 _SUPPORTED_METHODS = ("GET", "POST")
 
@@ -137,8 +137,8 @@ def _typed_data(response):
 def do_request(client, method, uri, paths=None, queries=None, body=None):
     """Build and execute a BaseRequest. Returns ``(code, msg, data_dict)``.
 
-    The BaseRequest pipeline is :mod:`tools.feishu_lark` -- the same one the
-    official ``feishu_doc_tool`` / ``feishu_drive_tool`` modules use -- so the
+    The BaseRequest pipeline is the plugin's ``lark_client`` -- the same one the
+    plugin ``feishu_doc_tool`` / ``feishu_drive_tool`` modules use -- so the
     tree holds exactly one implementation of it. Two behaviours here stay
     deliberately stricter than ``lark_call``:
 
@@ -152,7 +152,10 @@ def do_request(client, method, uri, paths=None, queries=None, body=None):
     ``data_dict`` is the parsed ``data`` object from the response body (or
     ``{}`` if there was none).
     """
-    from tools.feishu_lark import build_request, response_data
+    from owner.plugin_bridge import feishu_module
+
+    lark_client = feishu_module("lark_client")
+    build_request, response_data = lark_client.build_request, lark_client.response_data
 
     if method not in _SUPPORTED_METHODS:
         raise ValueError(f"Unsupported HTTP method: {method}")

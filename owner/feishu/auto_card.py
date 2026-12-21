@@ -22,8 +22,8 @@ from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 from owner.patch_config import load_patch_config
 
 if TYPE_CHECKING:
-    # [owner] 目标分支飞书适配器已重构为插件（源码为单体 gateway/platforms/feishu.py）。
-    from plugins.platforms.feishu.adapter import FeishuAdapter
+    # [owner] A1-2 飞书适配器已迁出 core，由官方插件提供；运行时经 plugin_bridge 解析。
+    from owner.plugin_bridge import FeishuAdapter  # [owner] A1-2 插件适配器（仅类型注解）
 
 try:
     from gateway.platforms.base import SendResult

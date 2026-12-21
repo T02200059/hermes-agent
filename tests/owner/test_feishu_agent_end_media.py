@@ -30,6 +30,7 @@
 """
 
 from __future__ import annotations
+from owner.plugin_bridge import feishu_platform
 
 import asyncio
 from unittest.mock import MagicMock, patch
@@ -84,13 +85,13 @@ def _run_end(*, adapter, response, deliver=None, footer_line="", agent_result=No
         return None
 
     runner = MagicMock()
-    runner.adapters = {Platform.FEISHU: adapter}
+    runner.adapters = {feishu_platform(): adapter}
     runner._thread_metadata_for_source.return_value = {}
     runner._reply_anchor_for_event.return_value = None
     runner._deliver_media_from_response = fake_deliver
 
     source = MagicMock()
-    source.platform = Platform.FEISHU
+    source.platform = feishu_platform()
     source.chat_id = "oc_test"
 
     agent_result = agent_result if agent_result is not None else {}

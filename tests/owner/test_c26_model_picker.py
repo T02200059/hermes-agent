@@ -160,7 +160,9 @@ def test_dispatch_model_picker_action_delegates():
 
 
 def test_adapter_exposes_send_model_picker_card():
-    from plugins.platforms.feishu.adapter import FeishuAdapter
+    from owner.plugin_bridge import feishu_adapter_class
+
+    FeishuAdapter = feishu_adapter_class()
 
     assert hasattr(FeishuAdapter, "send_model_picker_card")
     assert hasattr(FeishuAdapter, "_handle_model_picker_action")

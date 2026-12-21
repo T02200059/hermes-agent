@@ -1,6 +1,7 @@
 """C12-feishu-guide: interactive guide card builders + dispatch + command."""
 
 from __future__ import annotations
+from owner.plugin_bridge import feishu_platform
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -176,8 +177,8 @@ async def test_feishu_guide_command_sends_card_on_feishu():
 
     adapter = MagicMock()
     adapter.send_guide_card = AsyncMock()
-    source = SimpleNamespace(platform=Platform.FEISHU, chat_id="oc_chat")
-    adapters = {Platform.FEISHU: adapter}
+    source = SimpleNamespace(platform=feishu_platform(), chat_id="oc_chat")
+    adapters = {feishu_platform(): adapter}
     result = await handle_feishu_guide_command(
         "", source=source, adapters=adapters,
     )

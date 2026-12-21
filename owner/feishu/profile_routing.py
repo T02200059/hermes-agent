@@ -1204,9 +1204,9 @@ def _get_inprocess_feishu_adapter() -> Any:
         runner = ref() if callable(ref) else None
         if runner is None:
             return None
-        from gateway.config import Platform
+        from owner.plugin_bridge import feishu_platform
 
-        adapter = runner.adapters.get(Platform.FEISHU)
+        adapter = runner.adapters.get(feishu_platform())
         # send_only / websocket / webhook all set ``_client`` on connect; without
         # it ``send()`` short-circuits to "Not connected".
         if adapter is not None and getattr(adapter, "_client", None) is not None:

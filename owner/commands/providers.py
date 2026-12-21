@@ -54,18 +54,19 @@ async def handle_providers_command(
     # Feishu interactive card — when adapter exposes send_model_picker_card
     # (C26-feishu-picker). Text path remains the always-on fallback.
     try:
-        from gateway.config import Platform
+        from owner.plugin_bridge import feishu_platform
 
+        feishu = feishu_platform()
         platform = getattr(source, "platform", None)
         chat_id = getattr(source, "chat_id", "") or ""
         adapters = _resolve_adapters(adapters)
         if (
-            platform == Platform.FEISHU
+            platform == feishu
             and adapters
             and chat_id
             and rows
         ):
-            adapter = adapters.get(Platform.FEISHU) if hasattr(adapters, "get") else None
+            adapter = adapters.get(feishu) if hasattr(adapters, "get") else None
             if adapter is not None and hasattr(adapter, "send_model_picker_card"):
                 await adapter.send_model_picker_card(
                     chat_id=chat_id, providers=rows, source=source,

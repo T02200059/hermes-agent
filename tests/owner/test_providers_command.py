@@ -1,6 +1,7 @@
 """C26: /providers slash command (text path + plugin registration)."""
 
 from __future__ import annotations
+from owner.plugin_bridge import feishu_platform
 
 import importlib.util
 from pathlib import Path
@@ -69,12 +70,12 @@ async def test_providers_feishu_card_when_adapter_supports():
     rows = [{"slug": "damodel", "name": "Damodel", "models": ["m"], "total_models": 1}]
     adapter = MagicMock()
     adapter.send_model_picker_card = AsyncMock()
-    source = SimpleNamespace(platform=Platform.FEISHU, chat_id="oc_x")
+    source = SimpleNamespace(platform=feishu_platform(), chat_id="oc_x")
     with patch("owner.commands.providers._load_provider_rows", return_value=rows):
         out = await handle_providers_command(
             "",
             source=source,
-            adapters={Platform.FEISHU: adapter},
+            adapters={feishu_platform(): adapter},
         )
     assert out is None
     adapter.send_model_picker_card.assert_awaited_once()

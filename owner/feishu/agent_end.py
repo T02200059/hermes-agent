@@ -38,9 +38,10 @@ async def try_auto_card_on_end(
     Returns ``(response, footer_line)`` — assign back to the locals
     in the caller.
     """
-    from gateway.config import Platform
+    from owner.plugin_bridge import feishu_platform
 
-    if source.platform != Platform.FEISHU or not response:
+    feishu = feishu_platform()
+    if source.platform != feishu or not response:
         return response, footer_line
 
     # Medium#6: when streaming already delivered the body (already_sent=True),
@@ -50,7 +51,7 @@ async def try_auto_card_on_end(
     if agent_result.get("already_sent"):
         return response, footer_line
 
-    adapter = runner.adapters.get(Platform.FEISHU)
+    adapter = runner.adapters.get(feishu)
     if adapter is None:
         return response, footer_line
 

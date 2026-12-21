@@ -288,7 +288,9 @@ def test_dispatch_resume_card_action_delegates():
 
 
 def test_adapter_exposes_send_resume_card():
-    from plugins.platforms.feishu.adapter import FeishuAdapter
+    from owner.plugin_bridge import feishu_adapter_class
+
+    FeishuAdapter = feishu_adapter_class()
 
     assert hasattr(FeishuAdapter, "send_resume_card")
     assert hasattr(FeishuAdapter, "_handle_resume_card_action")

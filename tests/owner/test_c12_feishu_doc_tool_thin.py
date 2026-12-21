@@ -56,23 +56,27 @@ FORBIDDEN_OFFICIAL_LITERALS = (
 )
 
 
-def _official_doc_source() -> str:
-    import tools.feishu_doc_tool
+def _plugin_tool_module(name: str):
+    from owner.plugin_bridge import feishu_module
 
-    return pathlib.Path(tools.feishu_doc_tool.__file__).read_text(encoding="utf-8")
+    return feishu_module(name)
+
+
+def _official_doc_source() -> str:
+    mod = _plugin_tool_module("feishu_doc_tool")
+    return pathlib.Path(mod.__file__).read_text(encoding="utf-8")
 
 
 def _official_drive_source() -> str:
-    import tools.feishu_drive_tool
-
-    return pathlib.Path(tools.feishu_drive_tool.__file__).read_text(encoding="utf-8")
+    mod = _plugin_tool_module("feishu_drive_tool")
+    return pathlib.Path(mod.__file__).read_text(encoding="utf-8")
 
 
 class TestOfficialDocToolStaysUpstream(unittest.TestCase):
     """Literal guard: official file = upstream schema + thin delegate + marker."""
 
     def test_static_schema_matches_upstream_literal(self):
-        from tools.feishu_doc_tool import FEISHU_DOC_READ_SCHEMA
+        FEISHU_DOC_READ_SCHEMA = _plugin_tool_module("feishu_doc_tool").FEISHU_DOC_READ_SCHEMA
 
         self.assertEqual(FEISHU_DOC_READ_SCHEMA, UPSTREAM_SCHEMA)
 
@@ -92,13 +96,12 @@ class TestOfficialDocToolStaysUpstream(unittest.TestCase):
         self.assertIn("from owner.feishu.doc_tool import handle_feishu_doc_read", src)
 
     def test_handler_delegates_args_and_kwargs_to_owner_impl(self):
-        import tools.feishu_doc_tool
-        from owner.feishu import doc_tool
+        doc_mod = _plugin_tool_module("feishu_doc_tool")
 
         with mock.patch.object(
-            doc_tool, "handle_feishu_doc_read", return_value="SENTINEL"
+            doc_mod, "_handle_feishu_doc_read", return_value="SENTINEL"
         ) as delegate:
-            out = tools.feishu_doc_tool._handle_feishu_doc_read(
+            out = doc_mod._handle_feishu_doc_read(
                 {"doc_token": "tokc12"}, channel="feishu")
         self.assertEqual(out, "SENTINEL")
         delegate.assert_called_once_with({"doc_token": "tokc12"}, channel="feishu")
@@ -158,22 +161,19 @@ class TestOfficialDriveToolStaysUpstream(unittest.TestCase):
             self.assertNotIn(needle, src, f"official feishu_drive_tool.py grew inline logic again: {needle!r}")
 
     def test_get_client_wrapped_once_and_prefers_injected_client(self):
-        import tools.feishu_drive_tool as drive
+        lark = _plugin_tool_module("lark_client")
         from owner.feishu import drive_tool_patch
 
         self.assertTrue(drive_tool_patch.apply_patch())
-        wrapped = drive.get_client
+        wrapped = lark.get_client
         self.assertTrue(drive_tool_patch.apply_patch(), "re-apply must not fail")
-        self.assertIs(drive.get_client, wrapped, "re-apply must not double-wrap get_client")
+        self.assertIs(lark.get_client, wrapped, "re-apply must not double-wrap get_client")
 
-        # 上游已移除 set_client：注入通道改成 tools.feishu_lark 的 ContextVar
-        from tools import feishu_lark
-
-        token = feishu_lark.current_client.set("INJECTED")
+        token = lark.current_client.set("INJECTED")
         try:
-            self.assertIs(drive.get_client(), "INJECTED")
+            self.assertIs(lark.get_client(), "INJECTED")
         finally:
-            feishu_lark.current_client.reset(token)
+            lark.current_client.reset(token)
 
     def test_handler_reports_upstream_error_without_any_client(self):
         from owner.feishu import client_utils as fcu

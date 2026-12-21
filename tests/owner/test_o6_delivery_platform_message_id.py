@@ -1,6 +1,7 @@
 """[owner] O6: 投递账本记录平台侧消息 id。"""
 
 from __future__ import annotations
+from owner.plugin_bridge import feishu_platform
 
 
 def _record(oid="ob-1"):
@@ -8,7 +9,7 @@ def _record(oid="ob-1"):
     from gateway.platforms.base import Platform
 
     dl.record_obligation(
-        obligation_id=oid, session_key="s", platform=Platform.FEISHU.value,
+        obligation_id=oid, session_key="s", platform=feishu_platform().value,
         chat_id="c", thread_id=None, content="hi",
     )
     return dl
