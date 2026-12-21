@@ -278,3 +278,85 @@ class OwnerCardsMixin:
                     return getattr(self, handler)(event=event, action_value=action_value, loop=loop)
         self._submit_on_loop(loop, self._handle_card_action_event(data))
         return self._card_response()
+
+    # ── A1-5：发送链路自动卡升格 + plain fallback 防重入 ──────────────────
+    async def send(
+        self, chat_id: str, content: str, reply_to: Optional[str] = None,
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> Any:
+        """插件 send 前先走 owner auto-card（C11）；不适用时回落插件原 send。"""
+        if getattr(self, "_client", None):
+            try:
+                from owner.feishu.auto_card import try_auto_card
+
+                formatted = self.format_message(content)
+                auto_card_result = await try_auto_card(
+                    self, formatted, metadata, chat_id=chat_id,
+                )
+                if auto_card_result is not None:
+                    return auto_card_result
+            except Exception:
+                logger.debug("[owner] auto_card failed, falling through to plain text", exc_info=True)
+        return await super().send(chat_id, content, reply_to=reply_to, metadata=metadata)
+
+    async def _send_plain_fallback(
+        self, chat_id: str, content: str, *, reply_to: Optional[str], metadata: Any,
+    ) -> Any:
+        """纯文本兜底不重入 auto-card（防重复回复，C11）。"""
+        from owner.feishu.plain_fallback import send_plain_fallback
+
+        return await send_plain_fallback(
+            self, chat_id, content, reply_to=reply_to, metadata=metadata,
+        )
+
+    # ── A1-5：early-typing（per-chat lock 等待期间先贴 Typing 反应）────────
+    def _owner_early_typing_tasks(self) -> set:
+        tasks = self.__dict__.get("_owner_early_typing_tasks")
+        if tasks is None:
+            tasks = set()
+            self.__dict__["_owner_early_typing_tasks"] = tasks
+        return tasks
+
+    async def _handle_message_with_guards(self, event: Any) -> None:
+        chat_id = getattr(getattr(event, "source", None), "chat_id", "") or ""
+        chat_lock = self._get_chat_lock(chat_id)
+        if chat_lock.locked() and self._reactions_enabled():
+            tasks = self._owner_early_typing_tasks()
+            task = asyncio.create_task(self._early_typing_reaction(event))
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+        async with chat_lock:
+            await self.handle_message(event)
+
+    async def _early_typing_reaction(self, event: Any) -> None:
+        message_id = getattr(event, "message_id", "") or ""
+        cache = getattr(self, "_pending_processing_reactions", None)
+        if not message_id or (cache is not None and message_id in cache):
+            return
+        try:
+            from owner.plugin_bridge import plugin_module
+
+            adapter_mod = plugin_module("feishu", "adapter")
+            emoji = getattr(adapter_mod, "_FEISHU_REACTION_IN_PROGRESS", "Typing")
+        except Exception:
+            emoji = "Typing"
+        reaction_id = await self._add_reaction(message_id, emoji)
+        if reaction_id and cache is not None:
+            cache[message_id] = reaction_id
+            cache.move_to_end(message_id)
+            while len(cache) > 1024:
+                cache.popitem(last=False)
+
+    # ── A1-5：C13 recap 投递门控（本轮最终投递完成后标记）──────────────────
+    async def on_processing_complete(self, event: Any, outcome: Any) -> None:
+        try:
+            source = getattr(event, "source", None)
+            platform = getattr(source, "platform", None) if source is not None else None
+            chat_id = getattr(source, "chat_id", "") if source is not None else ""
+            if platform is not None and chat_id:
+                from owner.explainers.recap.delivery_gate import mark_turn_delivered
+
+                mark_turn_delivered(platform, chat_id)
+        except Exception:
+            logger.debug("[owner] mark_turn_delivered failed", exc_info=True)
+        return await super().on_processing_complete(event, outcome)

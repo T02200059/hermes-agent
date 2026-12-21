@@ -173,5 +173,16 @@ def register(ctx) -> None:
     except Exception:
         logger.warning("owner: feishu adapter structural patches failed", exc_info=True)
 
+    # [owner] A1-5: gateway turn hooks (progress bubble tag / turn-end auto-card /
+    # C13 recap delivery gate). Runtime patches on GatewayRunner + BasePlatformAdapter;
+    # deferred until gateway.run loads. Idempotent, fail-open.
+    try:
+        from owner.patches.gateway_turn_hooks import apply_all as _apply_gateway_turn_hooks
+
+        _apply_gateway_turn_hooks()
+        logger.debug("owner: gateway turn hooks applied (or deferred)")
+    except Exception:
+        logger.warning("owner: gateway turn hooks failed", exc_info=True)
+
 
 
