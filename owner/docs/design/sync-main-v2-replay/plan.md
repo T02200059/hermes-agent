@@ -1,8 +1,9 @@
 # 基于新 main 开集成支、按层重放 v2 改动 —— 执行计划
 
-> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-21（审查补丁）· 状态：**已拍板路线，尚未开工**
+> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-21（审查补丁 + 执行进度）· 状态：**进行中 —— Phase 0 / 1 完成，Phase 2 做到 A1-5（最新提交 `6926c4b3bd`），下一步 A1-6**
 > 仓库：本机 `~/.hermes/hermes-agent`（`/Users/yangtb/.hermes/hermes-agent`）；remote：`upstream` = NousResearch/hermes-agent，`origin` = GitHub T02200059/hermes-agent，`gitlab` = 内网 gitlab.westhpc.net
-> 本文面向**没有任何前序对话上下文**的新会话：按 §0 → §9 顺序读，即可从 Phase 0 开工。
+> 本文面向**没有任何前序对话上下文**的新会话：先读 §0.1（当前进度/断点/下一步），再按需读 §1 → §9。
+> **最新进度在集成支 worktree `~/worktrees/hermes-integrate-v2` 的本文件里；主工作区 `~/.hermes/hermes-agent`（v2）上的同一文件停在冻结 tag `be7d36d4d4`（Phase 0 前），不要以它为准。**
 
 ## 0. 给接手者的 60 秒摘要
 
@@ -13,6 +14,49 @@
 - **铁律**：不改现网 node010、不部署、不 push（除非用户明确要求）、不跳过 lefthook / Check 8、不 `git add` 未跟踪的 `owner/scripts/*` 等文件、不碰 `~/.hermes/hermes-agent-owner`。
 - **合并期测试纪律（用户 2026-12-21 明确）**：**全部合并完成之前，只允许跑小范围测试**（单文件 / 单目录 / 单个用例），不跑全量套件；**且不要依赖测试结论本身** —— 测试可能因环境、依赖、fixture 或基线污染而异常（假红 / 假绿），判定一律以**读代码逻辑**为准（签名、调用顺序、分支条件、数据流向、落点是否真被执行）；测试只作辅助信号。全量验证放到 Phase 5（合并全部完成之后）。细则见 §3 第 9 条。
 - **开工前**先看 §9 决策点（DP），至少确认用户同意 Phase 0 的打 tag / 开分支动作。
+
+## 0.1 当前进度与断点（新会话先看这里 · 截至 2026-12-21）
+
+**操作位置（全部合并在 worktree 做，不动运行中的 v2）**
+- 集成 worktree：`~/worktrees/hermes-integrate-v2`，分支 `integrate/v2-on-main`，HEAD = `6926c4b3bd`（领先 main `c3af30393f` 6 个提交；工作区干净）。
+- 冻结 tag：`v2-pre-main-replay-20261221` → `be7d36d4d4`（v2 本地 HEAD；`origin/v2`/`gitlab/v2` 仍为 `c401cef87d`，均未 push，本地 v2 领先远端 2 个提交）。
+- 主工作区 `~/.hermes/hermes-agent` 仍在 v2、未被改动。
+- 已落地决策：**DP0 已同意**；**DP1 已定**（维持关闭插件自带 `channel_prompts`，落点 = `OwnerCardsMixin._resolve_channel_prompt` 恒返回 `None`）；**DP2 / DP3 / DP4 / DP5 未决**（DP5/DP2 须在 Phase 3.0 前定）。
+
+**已完成（按提交序）**
+| 阶段 | 提交 | 内容 |
+|---|---|---|
+| Phase 0 | tag `v2-pre-main-replay-20261221` | 冻结 v2；建集成支与 worktree；`uv sync`；合并模拟复核 75 冲突路径与 §2 吻合；固化套件清单与基线 |
+| Phase 1 | `2e513a4703` | 从冻结 tag 拷入 `owner/` + `tests/owner/`（277 文件，含本计划）；D2 旧模块名迁移（18 文件）；main `move shims` 拦下的 4 处 COMPAT_ONLY 导入迁移（`hermes_state`→`open_persistence_reader` 等、`model_tools._run_async`→`tools.context.run_async`）；ruff 归一化（83 自动 + 7 手工）；加 plan §3 护栏补丁 |
+| Phase 2 / Gate 2.0 + A1-0 | `eb55d8a616` | 隔离 home 装锁定版 feishu/qqbot 插件；挂法 PoC 通过（机制 A：动态子类 + 替换 registry `adapter_factory`；机制 B：同 class setattr）；登记 DP1 落点 |
+| Phase 2 / A1-2 | `6fd4d27b8b` | 新增 `owner/plugin_bridge.py`（插件模块/平台值动态解析）；owner 运行时旧飞书路径改接插件模块（`client_utils`/`doc_tool`/`drive_tool_patch`）；7 处 `Platform.FEISHU` → `feishu_platform()`；tests/owner 旧路径与 6 个测试的 `Platform.FEISHU` 替换 |
+| Phase 2 / A1-3 | `175215ba27` | 新增 `owner/feishu/adapter_patches.py`：merge_forward 渲染替 owner 版 + 补回 `_expand_merge_forward_text`；WS 重连守卫运行期包 `_run_official_feishu_ws_client` / `_supervise_websocket_thread` / `_ws_link_up` / `_ws_link_retrying` / `_disable_websocket_auto_reconnect` |
+| Phase 2 / A1-4 | `c41c0ba0f3` | 新增 `owner/feishu/owner_cards_mixin.py`（卡片回调路由、`send_*`/`_handle_*_action` 薄委托、bot menu 事件代理、`_user_store`、DP1 `_resolve_channel_prompt→None`）；`install_owner_adapter()` 构造 `OwnerFeishuAdapter` 并替换 registry factory |
+| Phase 2 / A1-5 | `6926c4b3bd` | `OwnerCardsMixin` 加 `send`（auto-card 升格）/`_send_plain_fallback`/`_handle_message_with_guards`+early-typing/`on_processing_complete`（投递标记）；新增 `owner/patches/gateway_turn_hooks.py`（progress bubble 标记、turn-end `try_auto_card_on_end`、`BasePlatformAdapter.on_processing_complete` 投递门控；延迟应用 + 幂等） |
+
+**运行环境与资产（下次直接用，不要重建）**
+- 隔离插件 home：`~/worktrees/hermes-integrate-v2-poc-home`（`plugins/{feishu,qqbot}` 来自锁定 sha 源码 `~/worktrees/plugin-src/{feishu,qqbot}`；`config.yaml` 写 `plugins.enabled: [feishu, qqbot]`）。feishu 插件缺 `lark-oapi>=1.7.5,<2` 依赖（只告警，真机冒烟前需装）。
+- PoC 脚本（非 pytest，纯动态核对，可重跑）：`poc_attach.py`（Gate 2.0 挂法）、`poc_a14.py`（OwnerFeishuAdapter 路由）、`poc_a15.py`（A1-5 四项），均在同一目录；运行方式 `cd ~/worktrees/hermes-integrate-v2 && .venv/bin/python ~/worktrees/hermes-integrate-v2-poc-home/<脚本>`。
+- 基线资产：`~/worktrees/hermes-integrate-v2-baseline-suites.txt`（25 个测试文件，Phase 5 原样复用）；`.log` / `.md`（基线 16 节点：15 个 `home_io_guard` + 1 个 `test_error_classifier`）。**注意**：linked worktree 的 git common dir 在 `~/.hermes/hermes-agent/.git/worktrees/...`，即使 worktree 不在 `~/.hermes` 内，触 git 元数据的测试仍会被 `home_io_guard` 拒绝（已记录为环境基线失败）。
+- 提交注意：lefthook 需先 `source ./activate`；所有改动只在集成支 worktree 提交，不 push、不动主工作区。
+
+**验证口径（用户 2026-12-21 明确，全程遵守）**
+- 截至记录时**未跑任何 pytest**；已完成的是：`compileall`、`ruff`（main 规则）、`scripts/check --only shims`、隔离 home 动态 PoC 脚本。全部合并完成前只允许小范围测试，且**不以测试结论代替读代码逻辑**（详见 §3 第 9 条）。
+
+**下一步（按顺序）**
+1. **A1-6**：确认集成支无 in-tree 飞书/QQ 副本与 `tools/feishu_doc_tool.py`；确认隔离 home 插件激活态；**核对 `hermes_cli/left_core_migration/` 行为**（老 home 迁移/安装触发/离线失败路径），判断 owner 侧是否需要补。至此 Phase 2 的 A1 结束。
+2. **A1-7**：QQ **B15**（重连重建 `_http_client`）以运行期 patch 落 qqbot 插件类（参照 `adapter_patches.py` 写法；v2 源在冻结 tag `plugins/platforms/qqbot/adapter.py` +61 −2）；O4（QQ WS 假死）按 §3.0/DP5 裁决（插件 qqbot 2.0.2 已有 ACK 看门狗，倾向丢弃）。
+3. **A1-8**：飞书/QQ 官方测试改写为 `tests/owner/` 最小守卫用例；待办已知：`test_feishu_ws_reconnect_guard.py` 的 adapter 源码文本断言改运行期断言；`test_c12_feishu_doc_tool_thin.py` 的 official-file literal 断言重写。
+4. **D3 三个 shim 迁移**（Phase 2.4）：`tools/approval.py`→`approval/gate.py`、`tools/clarify_gateway.py`→`approval/clarify_gateway.py`、`tools/terminal_scope.py`→`terminal_backends/terminal_scope.py`；旧位置保持 main shim 字面不动；`terminal_scope` 的 `~` 先按 DP2 裁决。
+5. **Phase 3.0 预裁决**（DP5：B11/O4/clarify 会话级包装/飞书 99992402 等是否丢弃，DP2）；随后 **Phase 3** 按 §3.1 九组重放 156 个官方非 locale 文件（已有运行期 patch 先例：`adapter_patches`、`gateway_turn_hooks`；Check 8 每 hunk 带 `[owner]` 标记）。
+6. **Phase 4**：§4.1 留痕 + 33 个 locale 按键合并（`tests/agent/test_i18n.py` 小范围）；**Phase 5**：合并全部完成后才跑固化清单全量验证 + 差集 + `scan_gaps` / `allowlist` / `upstream_sync.yaml` 清点；**DP3 收口**（需用户拍板，push 不自动）。
+
+**已踩过的坑 / 新会话注意**
+- `git rev-parse v2` 在打 tag 后是 `be7d36d4d4`，别按旧数字 `c401cef87d` 核对。
+- 冻结 tag 的 `owner/` 里已有最新 `plan.md`（`be7d36d4d4` 起）；`git checkout <tag> -- owner tests/owner` 之后在集成支上继续改本文件即可。
+- D2 复扫要以 `scripts/hermes-python scripts/check --only shims` 为准（它还查 COMPAT_ONLY：`hermes_state`、`model_tools`）。
+- `Platform.FEISHU` 在插件未注册时会 `AttributeError`，一律用 `owner.plugin_bridge.feishu_platform()` / `platform_value()` 值查找。
+- `owner/patches/gateway_turn_hooks.py` 的 GatewayRunner 补丁依赖 `gateway.run` 已加载，未加载时会起守护线程等待（最长 180s）；验证时要先 `from gateway.run import GatewayRunner`。
 
 ## 1. 背景与冻结基点
 
@@ -351,19 +395,27 @@ python3 owner/scripts/scan_gaps.py
 - 行为变更登记到 `owner/docs/owner改动清单-todo.md` 已有条目（D1/D2/D3、A1、各 B/O/C 条目），按功能点写子点；纯文档提交不进清单。
 - 清单中失效路径引用（§「合并后将失效的路径引用」）在收口时统一更新。
 
-## 6. 进度记录模板
+## 6. 进度记录
 
-| Phase | 状态 | 提交 | 验证结果 | 备注 |
-|---|---|---|---|---|
-| 0 冻结与集成支 | 完成 | tag `v2-pre-main-replay-20261221` → `be7d36d4d4` | 合并模拟 75 冲突与 §2 吻合；基线 16 节点（15 home_io_guard + 1） | 清单 25 文件；日志 `~/worktrees/hermes-integrate-v2-baseline.log` |
-| 1 owner 整包 + D2 | 完成 | `chore(owner): 拷入 owner 能力包并完成 D2 旧模块名迁移` | 静态核对：D2 旧名 0 残留、导入符号在目标模块均存在；compileall 通过；ruff（main 规则）All checks passed | 拷入 277 文件（+plan.md）；ruff 83 处自动修 + 7 处手工（S324 usedforsecurity=False×2、UP031→f-string×2、LOG014 noqa 说明×3）；未跑测试（按 §3 第 9 条） |
-| 2 A1 插件化 + D3 | 进行中 | Gate 2.0 / A1-0 / A1-2 / A1-3 / A1-4 / A1-5 完成；A1-1、A1-6…A1-8 未开始 | A1-5 动态核对：`send` 走 auto-card（命中发卡/未命中回落插件 send）；`_send_plain_fallback` 走 owner 版；early-typing 在锁等待时贴 Typing 反应后照常 handle；`gateway_turn_hooks.apply_all()` 后 progress metadata 带 `__hermes_progress_bubble=True`、turn-end 顺序为 `try_auto_card_on_end → 原投递`（response 被清空）、BasePlatformAdapter 投递完成后 `mark_turn_delivered` 对非 Feishu 平台也生效；二次调用幂等 | 隔离 home `~/worktrees/hermes-integrate-v2-poc-home`；PoC 脚本 `poc_attach.py` / `poc_a14.py` / `poc_a15.py`；缺 `lark-oapi` 依赖（仅告警）；未跑测试；`test_feishu_ws_reconnect_guard` 源码文本断言待 A1-8 改运行期断言 |
-| 3.0 丢弃 / 退役项预裁决 | 未开始 | | | |
-| 3 官方薄挂点重放 | 未开始 | | | |
-| 4 bug fix 处置 + locale | 未开始 | | | |
-| 5 整体验证与收口 | 未开始 | | | |
+> 详细断点见 §0.1（权威位置：集成支 worktree 的 `owner/docs/design/sync-main-v2-replay/plan.md`）。
 
-> 备注栏记录：Phase 0 固化的套件清单路径与基线失败集合；Phase 1 的 lint 处置方式与「已知红」清单；Phase 2 的 Gate 2.0 PoC 结论与插件安装命令；§3.0 各条的裁决依据。
+| Phase / 项 | 状态 | 提交（集成支） | 验证 / 备注 |
+|---|---|---|---|
+| 0 冻结与集成支 | 完成 | tag `v2-pre-main-replay-20261221` → `be7d36d4d4` | 合并模拟 75 冲突与 §2 吻合；基线 16 节点（15 `home_io_guard` + 1）；套件清单 25 文件；日志 `~/worktrees/hermes-integrate-v2-baseline.log` |
+| 1 owner 整包 + D2 | 完成 | `2e513a4703` | 277 文件 + plan.md；D2 18 文件；4 处 COMPAT_ONLY 迁移（`hermes_state`→persistence reader、`model_tools._run_async`→`tools.context`）；ruff 83 自动 + 7 手工；compileall/ruff/shims 通过；未跑测试 |
+| 2 · Gate 2.0 + A1-0 | 完成 | `eb55d8a616` | 隔离 home `~/worktrees/hermes-integrate-v2-poc-home`；锁定 sha 插件装好并可加载；挂法 PoC 通过（机制 A 推荐 / B 可行）；DP1 落点已登记 |
+| 2 · A1-2 | 完成 | `6fd4d27b8b` | `owner/plugin_bridge.py`；owner 运行时旧路径改接插件；7 处 `Platform.FEISHU` 替换；有插件/无插件/15 模块 import 动态核对通过 |
+| 2 · A1-3 | 完成 | `175215ba27` | `owner/feishu/adapter_patches.py`：merge_forward 换 owner 渲染 + `_expand_merge_forward_text`；WS 守卫五件套运行期包装；动态核对 + 幂等通过 |
+| 2 · A1-4 | 完成 | `c41c0ba0f3` | `owner/feishu/owner_cards_mixin.py`（14 成员）；`OwnerFeishuAdapter` MRO 正确；12 类回调路由实测；bot menu 代理注册；DP1 `_resolve_channel_prompt→None` |
+| 2 · A1-5 | 完成 | `6926c4b3bd` | `send` auto-card、plain fallback、early-typing；`owner/patches/gateway_turn_hooks.py`（progress bubble 标记 / turn-end auto-card / Base 投递门控，延迟应用幂等）；动态核对通过 |
+| 2 · A1-6 | 未开始（**下一步**） | — | 无 in-tree 副本确认；`left_core_migration` 行为核对 |
+| 2 · A1-7 | 未开始 | — | QQ B15 `_http_client` 重建运行期 patch；O4 按 DP5 裁决 |
+| 2 · A1-8 | 未开始 | — | 最小守卫用例重写（含 ws 源码断言、doc_tool_thin literal 断言） |
+| 2 · D3 shim 迁移 | 未开始 | — | 三个 shim；`terminal_scope` 按 DP2 裁决 |
+| 3.0 丢弃/退役项预裁决 | 未开始 | — | DP5 / DP2，须先于 Phase 3 |
+| 3 官方薄挂点重放 | 未开始 | — | 156 官方文件九组；参考运行期 patch 先例；Check 8 标记 |
+| 4 bug fix 处置 + locale | 未开始 | — | §4.1 留痕 + 33 locale |
+| 5 整体验证与收口 | 未开始 | — | 合并全部完成后才跑固化清单全量；DP3 收口（push 不自动） |
 
 ## 7. 风险与未验证项
 
