@@ -77,7 +77,7 @@ def worker_tail_role(holder, conn, session_id, payload):
     if payload:
         raise AuthorityRefusal('invalid_params')
     row = conn.execute("SELECT role FROM messages WHERE session_id=? AND active=1 "
-                       "AND role NOT IN ('session_meta','system') ORDER BY id DESC LIMIT 1", (session_id,)).fetchone()
+                       "AND role NOT IN ('session_meta','system','notice') ORDER BY id DESC LIMIT 1", (session_id,)).fetchone()  # [owner] C13
     return {'value': row[0] if row else None}
 
 

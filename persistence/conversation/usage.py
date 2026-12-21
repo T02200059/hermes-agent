@@ -76,6 +76,7 @@ class UsageDelta:
     source: Optional[str] = None
     task: str = ""
     prompt_cache_clock: Optional[str] = None
+    owner_provider_name: Optional[str] = None  # [owner] C02: 自定义供应商归因
 
     def __post_init__(self) -> None:
         if self.api_call_count < 0:

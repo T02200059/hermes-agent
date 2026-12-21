@@ -414,7 +414,7 @@ python3 owner/scripts/scan_gaps.py
 | 2 · A1-8 | 完成 | 本批次 | `test_feishu_ws_reconnect_guard.py` 改运行期断言；`test_c12_feishu_doc_tool_thin.py` 改纯上游插件字面断言；新增 `tests/owner/test_a1_plugin_patches.py`；更新 `owner/config/upstream_sync.yaml` |
 | 2 · D3 shim 迁移 | 完成 | 本批次 | `approval/gate.py`（C01/C09 6 处薄挂点）+ `approval/clarify_gateway.py`（B17 2 处，丢弃会话级包装）；`terminal_backends/terminal_scope.py` 按 DP2 不改；3 个旧 shim 与 main 字面一致 |
 | 3.0 丢弃/退役项预裁决 | 完成 | 本批次 | DP2 / DP5 与 §4.1 全部条目已带源码证据拍板 |
-| 3 官方薄挂点重放 | 未开始（**下一步**） | — | 156 官方文件九组；优先采用正规低侵入方案（评估 ConfigStore 统一 overlay、`api_server.py` 运行时 patch）；Check 8 标记 |
+| 3 官方薄挂点重放 | 进行中（H/A/B 组已完成） | 本批次 | H 组（lefthook Check 8 / pyproject+uv.lock ldap3 / damodel / owner-extensions）；A 组（统一挂 `ConfigStore.read(MERGED)` 覆盖全部 13 个直读入口，零改 `hermes_cli/config.py` + agent 初始化归因）；B 组（`_schema_ddl` + `_schema_history` 顺延 35 + C02/C13/O6，按 DP5 跳过 B11）；下一步：第二批（C / D / E / F 组） |
 | 4 bug fix 处置 + locale | 未开始 | — | §4.1 留痕 + 33 locale |
 | 5 整体验证与收口 | 未开始 | — | 合并全部完成后才跑固化清单全量；DP3 收口（push 不自动） |
 

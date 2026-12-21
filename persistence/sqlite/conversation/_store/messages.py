@@ -231,7 +231,9 @@ def _message_row_params(holder: StoreHolder, session_id: str, role: str, msg: di
         _str_or_none(msg.get("api_content")), _str_or_none(msg.get("display_kind")),
         display_metadata, _display_identity(_display_dedupe_key(holder, identity_row)),
         message_uid_or_none(msg), _absorbed_uids_json(msg),
-        _tool_call_uids_json(msg), _tool_call_uid_or_none(msg))
+        _tool_call_uids_json(msg), _tool_call_uid_or_none(msg),
+        # [owner] C02: 归因只落在 assistant 行
+        msg.get("owner_provider_name") if role in ("assistant", "notice") else None)
 
 
 def _stamp_tool_call_uids(msg: dict[str, Any], tool_calls: Any, batch_index: dict[str, str]) -> None:
@@ -333,7 +335,7 @@ def append_message(
     api_content: Optional[str] = None, display_kind: Optional[str] = None,
     display_metadata: Optional[dict[str, Any]] = None, compression_lock_holder: Optional[str] = None,
     turn_lease_holder: Optional[str] = None, turn_lease_ttl_seconds: float = 300.0,
-    message_uid: Optional[str] = None) -> int:
+    message_uid: Optional[str] = None, owner_provider_name: Optional[str] = None) -> int:  # [owner] C02
     """Append one message; returns the row id and bumps the session counters. ``platform_message_id``:
     the platform's own id. ``api_content``: byte-fidelity sidecar, the exact string sent to the API when
     it differed from ``content``, stored as sent except lone surrogates. ``message_uid``: the id a caller
@@ -1714,7 +1716,8 @@ def resume_projections(holder: StoreHolder, session_id: str, *, with_ancestor_pr
     rows = _fetch_conversation_rows(holder, segments, "", with_session_id=True, with_compacted=True)
     # Active-only model context; drop gateway's first-turn session_meta bookkeeping row.
     model_history = _rows_to_conversation(holder,
-        [r for r in rows if r["session_id"] == session_id and r["active"] and r["role"] != "session_meta"],
+        # [owner] C13: explainer 的 notice 审计行同样不进模型历史（否则会被当作对话内容回放）
+        [r for r in rows if r["session_id"] == session_id and r["active"] and r["role"] not in ("session_meta", "notice")],
         session_id=session_id, include_ancestors=False, repair_alternation=True, include_row_ids=True, include_summary_markers=True)
     display_rows = _dedupe_display_generations(holder, rows, drop_removed=True)
     # The replay index reconciles rotation handoffs; within one segment uid projection

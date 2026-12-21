@@ -219,6 +219,8 @@ SCHEMA_HISTORY: dict[str, _TableHistory] = {
         ('33 2026-11-15T12:00Z feat/prompt-cache-clock', (('+', 'prompt_cache_clock', 'transcript_revision'),)),
         # Explicit tri-state project membership (NULL=infer, ""=detached, "<id>"=assigned).
         ('34 2026-12-02T22:00Z fix/project-membership-sync', (('+', 'project_id', 'prompt_cache_clock'),)),
+        # [owner] C02: 命名自定义供应商归因（会话级），追加在表尾（顺延至 35，锚点 project_id）
+        ('35 2026-12-21T00:00Z owner/c02', (('+', 'owner_provider_name', 'project_id'),)),
         ),
     ),
     "messages": _TableHistory(
@@ -258,6 +260,8 @@ SCHEMA_HISTORY: dict[str, _TableHistory] = {
             ('+', 'tool_call_uids', 'absorbed_message_uids'),
             ('+', 'tool_call_uid', 'tool_call_uids'),
         )),
+        # [owner] C02: assistant 行的供应商归因，追加在表尾
+        ('17 2026-11-27T00:00Z owner/c02', (('+', 'owner_provider_name', 'tool_call_uid'),)),
         ),
     ),
     "session_model_usage": _TableHistory(
@@ -275,6 +279,8 @@ SCHEMA_HISTORY: dict[str, _TableHistory] = {
             ('+', 'cost_source', 'cost_status'),
         )),
         ('02 2026-07-16T11:23Z eb6aa03609', (('+', 'task', 'billing_mode'),)),
+        # [owner] C02: 用量行按自定义供应商归因，追加在表尾
+        ('03 2026-11-27T00:00Z owner/c02', (('+', 'owner_provider_name', 'last_seen'),)),
         ),
     ),
 }

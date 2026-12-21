@@ -48,7 +48,8 @@ _TOKEN_UPDATE_DELTA_SQL = _token_update_sql(delta=True)
 _ARCHIVED_ROWS_SQL = "SELECT COUNT(*) FROM messages WHERE session_id = ? AND active = 0 AND compacted = 1"
 
 
-_MODEL_USAGE_UPSERT_SQL = """INSERT INTO session_model_usage (
+# [owner] C02: 存量库（未跑 schema reconcile）没有 owner_provider_name 列时的回退语句
+_MODEL_USAGE_UPSERT_SQL_LEGACY = """INSERT INTO session_model_usage (
                    session_id, model, billing_provider, billing_base_url, billing_mode,
                    task, api_call_count, input_tokens, output_tokens,
                    cache_read_tokens, cache_write_tokens, reasoning_tokens,
@@ -69,11 +70,36 @@ _MODEL_USAGE_UPSERT_SQL = """INSERT INTO session_model_usage (
                    cost_source = COALESCE(excluded.cost_source, cost_source),
                    last_seen = excluded.last_seen"""
 
+# [owner] C02: 含 owner_provider_name 归因列的 upsert 语句
+_MODEL_USAGE_UPSERT_SQL = """INSERT INTO session_model_usage (
+                   session_id, model, billing_provider, billing_base_url, billing_mode,
+                   task, api_call_count, input_tokens, output_tokens,
+                   cache_read_tokens, cache_write_tokens, reasoning_tokens,
+                   estimated_cost_usd, actual_cost_usd, cost_status, cost_source,
+                   first_seen, last_seen, owner_provider_name
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(session_id, model, billing_provider, billing_base_url, billing_mode, task)
+               DO UPDATE SET
+                   api_call_count = api_call_count + excluded.api_call_count,
+                   input_tokens = input_tokens + excluded.input_tokens,
+                   output_tokens = output_tokens + excluded.output_tokens,
+                   cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,
+                   cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens,
+                   reasoning_tokens = reasoning_tokens + excluded.reasoning_tokens,
+                   estimated_cost_usd = estimated_cost_usd + excluded.estimated_cost_usd,
+                   actual_cost_usd = actual_cost_usd + excluded.actual_cost_usd,
+                   cost_status = COALESCE(excluded.cost_status, cost_status),
+                   cost_source = COALESCE(excluded.cost_source, cost_source),
+                   last_seen = excluded.last_seen,
+                   owner_provider_name = COALESCE(excluded.owner_provider_name, owner_provider_name)"""
+
 
 _MODEL_USAGE_FIELDS = frozenset((
     "model", "billing_provider", "billing_base_url", "billing_mode", "input_tokens", "output_tokens",
     "cache_read_tokens", "cache_write_tokens", "reasoning_tokens", "estimated_cost_usd",
-    "actual_cost_usd", "cost_status", "cost_source", "api_call_count"))
+    "actual_cost_usd", "cost_status", "cost_source", "api_call_count",
+    "owner_provider_name",  # [owner] C02
+))
 
 
 def update_session_billing_route(
@@ -105,6 +131,7 @@ def update_token_counts(
     pricing_version: Optional[str]=None, billing_provider: Optional[str]=None, billing_base_url: Optional[str]=None,
     billing_mode: Optional[str]=None, api_call_count: int=0, absolute: bool=False,
     source: Optional[str]=None, task: str = "", prompt_cache_clock: Optional[str]=None,
+    owner_provider_name: Optional[str]=None,  # [owner] C02
 ) -> None:
     """Update totals and route attribution, ensuring the legacy missing-row backfill.
     *absolute*=False increments (per-API-call deltas, CLI path); *absolute*=True sets directly
@@ -133,6 +160,7 @@ def _update_token_counts_in_transaction(
     pricing_version: Optional[str]=None, billing_provider: Optional[str]=None, billing_base_url: Optional[str]=None,
     billing_mode: Optional[str]=None, api_call_count: int=0, absolute: bool=False, task: str="",
     prompt_cache_clock: Optional[str]=None,
+    owner_provider_name: Optional[str]=None,  # [owner] C02
 ) -> None:
     usage = {k: v for k, v in locals().items() if k in _MODEL_USAGE_FIELDS}
     sql = _TOKEN_UPDATE_ABSOLUTE_SQL if absolute else _TOKEN_UPDATE_DELTA_SQL
@@ -204,12 +232,29 @@ def prompt_cache_generation(holder: StoreHolder, session_id: str) -> int:
     return int(row[0]) if row else 0
 
 
+def _model_usage_has_owner_column(holder: StoreHolder, conn) -> bool:
+    """[owner] C02: ``session_model_usage`` 是否有归因列（按 holder 缓存一次）。"""
+    cached = getattr(holder, "_model_usage_owner_column", None)
+    if cached is None:
+        try:
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(session_model_usage)")}
+            cached = "owner_provider_name" in cols
+        except Exception:
+            cached = False
+        try:
+            holder._model_usage_owner_column = cached
+        except Exception:
+            pass
+    return bool(cached)
+
+
 def _record_model_usage(
     holder: StoreHolder, conn, session_id: str, *, model: Optional[str]=None, billing_provider: Optional[str]=None,
     billing_base_url: Optional[str]=None, billing_mode: Optional[str]=None, input_tokens: int=0,
     output_tokens: int=0, cache_read_tokens: int=0, cache_write_tokens: int=0, reasoning_tokens: int=0,
     estimated_cost_usd: Optional[float]=None, actual_cost_usd: Optional[float]=None,
     cost_status: Optional[str]=None, cost_source: Optional[str]=None, api_call_count: int=0, task: str="",
+    owner_provider_name: Optional[str]=None,  # [owner] C02
 ) -> None:
     """Accumulate a per-API-call usage delta into session_model_usage, inside the caller's
     write txn after the ``sessions`` UPDATE. A missing model/provider falls back to
@@ -227,12 +272,17 @@ def _record_model_usage(
     sess = dict(row) if (row is not None and not task) else {}
     counts = [v or 0 for v in (input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens)]
     now = time.time()
-    conn.execute(_MODEL_USAGE_UPSERT_SQL, (
+    base = (
         session_id, model or sess.get("model") or "unknown",
         billing_provider or sess.get("billing_provider") or "",
         billing_base_url or sess.get("billing_base_url") or "",
         billing_mode or sess.get("billing_mode") or "", task or "", api_call_count or 0, *counts,
-        float(estimated_cost_usd or 0.0), float(actual_cost_usd or 0.0), cost_status, cost_source, now, now))
+        float(estimated_cost_usd or 0.0), float(actual_cost_usd or 0.0), cost_status, cost_source, now, now)
+    # [owner] C02: 手工建的存量库可能还没跑到 schema reconcile，缺列时退回旧语句
+    if _model_usage_has_owner_column(holder, conn):
+        conn.execute(_MODEL_USAGE_UPSERT_SQL, (*base, owner_provider_name))
+    else:
+        conn.execute(_MODEL_USAGE_UPSERT_SQL_LEGACY, base)
 
 
 def record_auxiliary_usage(

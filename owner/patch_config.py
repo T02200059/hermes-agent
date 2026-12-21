@@ -27,15 +27,18 @@ def _load_yaml_file(
     filename: str,
     *,
     force: bool = False,
+    home: Any = None,
 ) -> dict[str, Any]:
     """Fail-open YAML loader with mtime + TTL caching.
 
     Returns the **top-level dict** of ``~/.hermes/<filename>`` (no subsection peel).
     """
     try:
+        from pathlib import Path
         from hermes_constants import get_hermes_home
 
-        path = get_hermes_home() / filename
+        base_home = Path(home) if home is not None else get_hermes_home()
+        path = base_home / filename
         path_str = str(path)
 
         if not path.exists():
@@ -71,12 +74,12 @@ def _load_yaml_file(
         return {}
 
 
-def load_owner_config(force: bool = False) -> dict[str, Any]:
+def load_owner_config(force: bool = False, *, home: Any = None) -> dict[str, Any]:
     """Load ``~/.hermes/overlay.yaml`` as the owner-layer dict (file first level = sections).
 
     Fail-open: missing/unreadable → ``{}``.
     """
-    return _load_yaml_file(_cache, "overlay.yaml", force=force)
+    return _load_yaml_file(_cache, "overlay.yaml", force=force, home=home)
 
 
 def load_patch_config(force: bool = False) -> dict[str, Any]:
@@ -96,7 +99,7 @@ def invalidate_patch_owner_config_cache() -> None:
     invalidate_owner_config_cache()
 
 
-def apply_owner_overlay(config: dict[str, Any]) -> dict[str, Any]:
+def apply_owner_overlay(config: dict[str, Any], *, home: Any = None) -> dict[str, Any]:
     """Hang the owner-layer YAML under ``config['owner']`` (in-place).
 
     Deep-merge strategy:
@@ -105,7 +108,7 @@ def apply_owner_overlay(config: dict[str, Any]) -> dict[str, Any]:
     - ``overlay.yaml`` is the source of truth for owner customization; missing file
       leaves ``config['owner']`` as ``{}`` (or the shallow leftover from config.yaml).
 
-    Official ``load_config`` / ``load_config_readonly`` call this via thin glue so
+    Official ``ConfigStore.read(MERGED)`` calls this via thin glue so
     callers can use ``config['owner']['approvals']`` etc.
     """
     if not isinstance(config, dict):
@@ -113,7 +116,7 @@ def apply_owner_overlay(config: dict[str, Any]) -> dict[str, Any]:
     try:
         base = config.get("owner")
         base_dict: dict[str, Any] = dict(base) if isinstance(base, dict) else {}
-        overlay = load_owner_config()
+        overlay = load_owner_config(home=home)
         if overlay:
             # Shallow section merge: each first-level key from overlay replaces the same
             # key from config.yaml's owner (sections are owned by overlay.yaml).

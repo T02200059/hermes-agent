@@ -257,6 +257,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     transcript_revision INTEGER NOT NULL DEFAULT 0,
     prompt_cache_clock TEXT,
     project_id TEXT,
+    -- [owner] C02: 命名自定义供应商归因（会话级；追加在列尾，与 ALTER 后的列序一致）
+    owner_provider_name TEXT,
     FOREIGN KEY (parent_session_id) REFERENCES sessions(id),
     FOREIGN KEY (system_prompt_hash) REFERENCES system_prompts(hash)
 );
@@ -291,7 +293,9 @@ CREATE TABLE IF NOT EXISTS messages (
     message_uid TEXT,
     absorbed_message_uids TEXT,
     tool_call_uids TEXT,
-    tool_call_uid TEXT
+    tool_call_uid TEXT,
+    -- [owner] C02: 命名自定义供应商归因（assistant 行）
+    owner_provider_name TEXT
 );
 
 CREATE TABLE IF NOT EXISTS tool_attempts (
@@ -320,6 +324,8 @@ CREATE TABLE IF NOT EXISTS session_model_usage (
     cost_source TEXT,
     first_seen REAL,
     last_seen REAL,
+    -- [owner] C02: 按自定义供应商拆分的用量归因（列尾，与 ALTER 列序一致）
+    owner_provider_name TEXT,
     PRIMARY KEY (session_id, model, billing_provider, billing_base_url, billing_mode, task)
 );
 

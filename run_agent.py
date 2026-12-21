@@ -280,6 +280,7 @@ class AIAgent(
         capabilities: dict[str, bool] | None = None, cwd: str | None = None,
         side_agent: bool = False, memory_manager=None, memory_agent_context: str | None = None,
         tool_result_metadata_callback: Optional[Callable[..., dict]] = None,
+        owner_provider_name: str | None = None,  # [owner] C01
     ):
         """Forwarder — see ``agent.agent_init.init_agent`` (same keyword parameters, minus ``tool_delay``)."""
         init_kwargs = {k: v for k, v in locals().items() if k not in ("self", "tool_delay")}
@@ -341,6 +342,13 @@ class AIAgent(
                 profile_for_session = None
             # Carry the gateway routing identity: when the gateway SessionStore degraded to JSONL (corrupt
             # state.db) this lazy create is the ONLY durable write, and an identity-less row is unrecoverable.
+            # [owner] C02 §10.1 — stamp named-custom attribution on create
+            try:
+                from owner.attribution import get_current_attribution
+
+                _owner_provider_name = get_current_attribution(self)
+            except Exception:
+                _owner_provider_name = getattr(self, "owner_provider_name", None)
             row = dict(
                 session_id=self.session_id, source=source, model=self.model,
                 model_config=self._session_row_model_config(), system_prompt=self._cached_system_prompt,
@@ -350,6 +358,7 @@ class AIAgent(
                 display_name=getattr(self, "_chat_name", None) or getattr(self, "_user_name", None),
                 parent_session_id=self._parent_session_id,
                 cwd=_launch_cwd_for_session(source), profile_name=profile_for_session,
+                owner_provider_name=_owner_provider_name,
             )
             origin_json = _gateway_origin_json(self)
             from agent.agent_init_session import agent_interface

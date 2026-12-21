@@ -324,6 +324,9 @@ matrix-e2ee = [
   "python-olm==3.2.16; sys_platform == 'linux'",
 ]
 
+# [owner] C06: LDAP bind for api_server X-Hermes-Identity gate.
+# Optional — gate returns deny_backend_unavailable if ldap3 missing while enabled.
+ldap = ["ldap3==2.9.1"]
 # Opt-in OS-keychain storage for the local credential vault key (vault.key_storage: keychain).
 # Lazy-installed by `hermes vault key migrate --to keychain`, so NOT in [all].
 keychain = ["keyring==25.7.0"]

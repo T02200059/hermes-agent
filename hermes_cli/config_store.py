@@ -354,18 +354,29 @@ class ConfigStore:
                 f"{resolved_layer.name} does not support OnReadError.{resolved_error.name}"
             )
         if self._is_root:
-            return self._run_root(
+            result = self._run_root(
                 lambda: handler(_ACTIVE_STORE, readonly=readonly, backup=backup, allow_backup=backup),
             )
-        if self._explicit_path is not None:
-            return self._run_explicit(
+        elif self._explicit_path is not None:
+            result = self._run_explicit(
                 resolved_layer,
                 resolved_error,
                 handler,
                 readonly=readonly,
                 backup=backup,
             )
-        return handler(self, readonly=readonly, backup=backup, allow_backup=backup)
+        else:
+            result = handler(self, readonly=readonly, backup=backup, allow_backup=backup)
+        if resolved_layer is ConfigLayer.MERGED:
+            # [owner] C01: apply overlay.yaml -> config['owner'] at single ConfigStore MERGED exit
+            try:
+                from owner.patch_config import apply_owner_overlay
+
+                apply_owner_overlay(result, home=self.home)
+            except Exception:
+                if isinstance(result, dict):
+                    result.setdefault("owner", {})
+        return result
 
     def read_unbuffered(self) -> dict[str, Any]:
         """Uncached raw user ``config.yaml`` as written (for write-back round-trips)."""
