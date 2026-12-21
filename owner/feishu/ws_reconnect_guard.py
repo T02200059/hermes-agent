@@ -11,7 +11,8 @@ supervisor rebuilds; single in-flight rebuild; finite SDK ladder; cap
 consecutive failures then degrade to alert + stop auto-retry (no multi-day
 empty spin leaking tasks/FDs).
 
-Core lives here; ``plugins/platforms/feishu/adapter.py`` only thin ``# [owner]`` glue.
+Core lives here; the plugin adapter gets it via ``owner/feishu/adapter_patches.py``
+(runtime patch layer, no plugin file modified).
 """
 
 from __future__ import annotations

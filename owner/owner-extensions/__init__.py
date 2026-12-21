@@ -159,5 +159,19 @@ def register(ctx) -> None:
     except Exception:
         logger.warning("owner: feishu drive env-fallback patch failed", exc_info=True)
 
+    # [owner] A1-3: feishu plugin structural runtime patches (merge_forward renderer,
+    # WS reconnect guard glue: apply_ws_client_overrides / supervise / note_link_up /
+    # note_retrying / drop_state). Idempotent, fail-open; no-op if the plugin is not
+    # loaded yet (re-applied when the adapter is installed).
+    try:
+        from owner.feishu.adapter_patches import apply_all as _apply_feishu_adapter_patches
+
+        if _apply_feishu_adapter_patches():
+            logger.debug("owner: feishu plugin adapter structural patches applied")
+        else:
+            logger.debug("owner: feishu plugin adapter patches deferred (plugin not loaded yet)")
+    except Exception:
+        logger.warning("owner: feishu adapter structural patches failed", exc_info=True)
+
 
 
