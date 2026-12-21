@@ -153,10 +153,10 @@ git checkout v2-pre-main-replay-20261221 -- owner tests/owner
 - 插件加载命名空间为 `hermes_plugins.<slug>`（`hermes_cli/plugins_loader.py::_directory_module_name`）：首个 scope 取裸名，其他 scope 追加 `__home_<digest>`。owner 层不能硬编码路径，需一个动态解析 helper（12-09 草案 A1-2）。
 - **`core_ships_feishu()`**（插件 `feishu/register.py`）：检测到 `plugins.platforms.feishu` 或 `tools.feishu_doc_tool` 存在即保持不激活；qqbot 同理有 `core_ships_qqbot()`（检测 `plugins/platforms/qqbot`）。所以集成支上**不得**保留或回填 in-tree 飞书 / QQ 目录与 `tools/feishu_doc_tool.py`。
 - 插件已自带：`_CARD_ACTION_ROUTES`（`feishu/adapter_choice_cards.py`：`hermes_action`、`hermes_update_prompt_action`、`hermes_clarify_action`、`hermes_choice_picker_action`、`hermes_slash_confirm`）、`send_clarify`、`send_choice_picker`、发送链路中的 99992402 话题路由、webhook 1 MB 体量 / 每 IP 60s 120 次限速（B40）。
-- `FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlatformAdapter)`：`OwnerCardsMixin` 以平级 mixin 组合，或由 owner patch 在运行时挂接；**具体挂法仍是未定设计**，且插件 `_CARD_ACTION_ROUTES` 是模块级 dict、路由在插件方法内部消费 —— 不改插件文件能否接管路由必须先证，见下方 **Gate 2.0（PoC）**。
+- `FeishuAdapter(FeishuChoiceCardsMixin, FeishuSyntheticEventsMixin, BasePlatformAdapter)`：`OwnerCardsMixin` 以平级 mixin 组合，或由 owner patch 在运行时挂接。**Gate 2.0 PoC 已验证（2026-12-21）**：不改插件文件时有两种可行挂法 —— **机制 A（推荐）**动态子类 `class OwnerFeishuAdapter(OwnerCardsMixin, FeishuAdapter)`，并把 `platform_registry.get("feishu").adapter_factory`（`PlatformEntry` 是可变 dataclass）换成新类，MRO 为 `OwnerFeishuAdapter → OwnerCardsMixin → FeishuAdapter → FeishuChoiceCardsMixin → FeishuSyntheticEventsMixin → BasePlatformAdapter`，`OwnerCardsMixin.__init__` 可正常 `super().__init__(config)`；**机制 B** 直接在原 `FeishuAdapter` 类上 `setattr` 挂 handler 并替换类属性 `_CARD_ACTION_ROUTES`。两种机制下路由均实测被 owner 接住（`hermes_model_picker` / `hermes_feishu_guide` / `hermes_queue_card` / `hermes_action: resume_select`）；非 resume 的 `hermes_action` 由 owner 前缀 handler 委派回插件 `_handle_approval_card_action`（实测不崩）。`_CARD_ACTION_ROUTES` 是类属性 tuple（不是模块级 dict），owner 侧用 `owner_routes + FeishuAdapter._CARD_ACTION_ROUTES` 前缀拼接即可。
 - `tools/feishu_lark.py` 已不在 core，插件内对应文件为 `feishu/lark_client.py`（含 `get_client` / `build_request` / `response_data`）。C37 的 `owner/feishu/client_utils.py`、`owner/feishu/doc_tool.py`、`owner/feishu/drive_tool_patch.py` 目前 import `tools.feishu_lark`，需改指向插件模块（经解析 helper）。
 - `tools/feishu_doc_tool.py` 已移入插件 `feishu/feishu_doc_tool.py`；C12-doc-ocr / C37 的薄委托与 `dynamic_schema_overrides` 需改指向插件工具注册。
-- 插件 `feishu/adapter.py` 带有 `channel_prompts`（`channel_prompts: {<chat_id>: ...}`，与 Discord/Slack 同款）。v2 在 `7f13bf4dd7` 按用户拍板整体退役了频道级 channel_prompts 接入 → **决策点 DP1**（§9）。若维持关闭，**关闭落点尚未定义**（候选：配置置空 / 注册时覆盖 adapter 属性 / 运行时 patch 读取函数，前提仍是不改插件文件），须在 DP1 拍板时一并定下落点。
+- 插件 `feishu/adapter.py` 带有 `channel_prompts`（`channel_prompts: {<chat_id>: ...}`，与 Discord/Slack 同款，读取点为 `_resolve_channel_prompt`）。v2 在 `7f13bf4dd7` 按用户拍板整体退役了频道级 channel_prompts 接入 → **决策点 DP1**（§9）。**已定（2026-12-21）**：维持关闭；落点为运行时 patch `FeishuAdapter._resolve_channel_prompt` 返回 `None`（PoC 实测：插件默认对 `extra.channel_prompts` 返回 `"hi"`，patch 后返回 `None`），不改插件文件。
 - **插件安装现状（2026-12-21 实测）**：本机 `~/.hermes/plugins` 只有 `hermes-achievements`、`hermes-mobile-app-connector`、`image-hub`、`openviking`、`owner-extensions`，**没有官方 feishu / qqbot 插件**；catalog 中 feishu 为 `default: false`，新 home 不会自动装；main 的 `hermes_cli/left_core_migration/` 只对「检测到使用该平台的老 home」按 catalog pin 安装。测试与集成支必须显式安装锁定版插件，见 A1-0。
 
 #### 2.2 v2 飞书 / QQ 定制面（重放来源）
@@ -179,13 +179,15 @@ owner 侧引用旧飞书路径的位置（需改为解析 helper）：`owner/fei
 
 **Gate 2.0 — 挂法 PoC（先于 A1-1…A1-8 铺开）**：在一个隔离 `HERMES_HOME` 中装好锁定版插件，用最小脚本验证「不改插件文件」能同时做到：① `FeishuAdapter` 能挂上 `OwnerCardsMixin` 的方法且 MRO 生效；② 卡片回传的路由键（`hermes_model_picker` / `hermes_feishu_guide` / `hermes_queue_card` / `resume_select` 等）能在插件 `_CARD_ACTION_ROUTES` 之后被 owner 逻辑接住；③ 插件仍处于激活状态。PoC 不通过就停下来重新评估 D1（例如自建 fork 插件），不要把 A1-4 写成「边写边试」。
 
+**Gate 2.0 实录（2026-12-21）**：**通过**。A1-0 落地：隔离 home `~/worktrees/hermes-integrate-v2-poc-home`；插件源码从 GitHub 按锁定 sha 下载（`~/worktrees/plugin-src/feishu/feishu` 来自 `7828002508f90f974b9381c6c0dcc5a72e044526`，`qqbot/qqbot` 来自 `29d4315d151fed9cd4c8c4e196f3dc5007ad4167`），拷贝到 `$HERMES_HOME/plugins/{feishu,qqbot}`，`config.yaml` 写 `plugins.enabled: [feishu, qqbot]`；`discover_plugins(force=True)` 后两者 `enabled=True error=None`，模块名为 `hermes_plugins.feishu.*` / `hermes_plugins.qqbot.*`（含 `adapter` / `adapter_choice_cards` / `register`）。提示 feishu 缺依赖 `lark-oapi>=1.7.5,<2`（发现阶段只告警不装；真机 smoke 前用 `hermes pm repair` 或装依赖补齐）。PoC 脚本存 `~/worktrees/hermes-integrate-v2-poc-home/poc_attach.py`，结果见 §2.1 两条。
+
 | 序 | 项 | 产出 |
 |---|---|---|
 | A1-0 | 插件安装：在隔离 `HERMES_HOME`（不写真实 `~/.hermes`）按 catalog 锁定版安装 feishu / qqbot 插件（sha 见 2.1），记录安装命令与目录；同时明确 node010 部署时插件来源（内网能否访问插件仓库，是否需要离线预装） | 插件可复现安装 |
 | A1-1 | 确认插件安装来源与 pin：默认用 catalog 锁定版；如需自建 fork 才涉及 https 托管与信任分级 | 可安装、版本固定的插件 |
 | A1-2 | `hermes_plugins.<slug>` 动态解析 helper；改造 owner / tests 中的旧路径引用与 `Platform.FEISHU` 属性访问 | 导入稳定 |
 | A1-3 | 3 处结构性改写：merge_forward（v2 `_expand_merge_forward_text` vs 插件 `adapter_merge_forward.py` / `_fetch_parent_message`）、WS 重连守卫（`owner/feishu/ws_reconnect_guard`）、`note_link_up` | 编译与导入通过 |
-| A1-4 | 新建 `OwnerCardsMixin`：9 类卡片（审批、自动卡/notice、队列状态、clarify、/resume、/providers 选择、guide、explainer、bot menu）+ 路由键 `hermes_model_picker` / `hermes_feishu_guide` / `hermes_queue_card`（resume 走 `hermes_action: "resume_select"`）；挂法按 Gate 2.0 的 PoC 结论落地 | 卡片可用 |
+| A1-4 | 新建 `OwnerCardsMixin`：9 类卡片（审批、自动卡/notice、队列状态、clarify、/resume、/providers 选择、guide、explainer、bot menu）+ 路由键 `hermes_model_picker` / `hermes_feishu_guide` / `hermes_queue_card`（resume 走 `hermes_action: "resume_select"`）；按 Gate 2.0 结论用机制 A（动态子类 `OwnerFeishuAdapter` + 替换 registry `adapter_factory`），非 resume 的 `hermes_action` 委派插件原 handler | 卡片可用 |
 | A1-5 | 4 项 core 挂接走上游插件钩子：自动卡升格链路、early-typing、`try_auto_card_on_end` + progress bubble、C13 recap 自动门控 | 底座完整 |
 | A1-6 | 确认集成支上无 in-tree 飞书 / QQ 副本，插件处于激活状态；并核对 `hermes_cli/left_core_migration/` 在 A1 下的行为（老 home 迁移、安装触发条件、离线失败路径） | A1 成立 |
 | A1-7 | QQ：B15 重连重建 `_http_client` 以 patch 形式落到插件；O4 处置按 §3.0 前移后的结论 | QQ 回归 |
@@ -355,7 +357,7 @@ python3 owner/scripts/scan_gaps.py
 |---|---|---|---|---|
 | 0 冻结与集成支 | 完成 | tag `v2-pre-main-replay-20261221` → `be7d36d4d4` | 合并模拟 75 冲突与 §2 吻合；基线 16 节点（15 home_io_guard + 1） | 清单 25 文件；日志 `~/worktrees/hermes-integrate-v2-baseline.log` |
 | 1 owner 整包 + D2 | 完成 | `chore(owner): 拷入 owner 能力包并完成 D2 旧模块名迁移` | 静态核对：D2 旧名 0 残留、导入符号在目标模块均存在；compileall 通过；ruff（main 规则）All checks passed | 拷入 277 文件（+plan.md）；ruff 83 处自动修 + 7 处手工（S324 usedforsecurity=False×2、UP031→f-string×2、LOG014 noqa 说明×3）；未跑测试（按 §3 第 9 条） |
-| 2 A1 插件化 + D3 | 未开始 | | | |
+| 2 A1 插件化 + D3 | 进行中 | Gate 2.0 / A1-0 完成；A1-1…A1-8 未开始 | Gate 2.0 PoC 通过（机制 A/B、4 类路由、DP1 关闭落点） | 隔离 home `~/worktrees/hermes-integrate-v2-poc-home`；PoC 脚本 `poc_attach.py`；缺 `lark-oapi` 依赖（仅告警） |
 | 3.0 丢弃 / 退役项预裁决 | 未开始 | | | |
 | 3 官方薄挂点重放 | 未开始 | | | |
 | 4 bug fix 处置 + locale | 未开始 | | | |
@@ -384,7 +386,7 @@ python3 owner/scripts/scan_gaps.py
 | 编号 | 决策 | 建议 |
 |---|---|---|
 | DP0 | 同意执行 Phase 0（打 tag `v2-pre-main-replay-20261221` 于 `7e480bcf59`、建 worktree `~/worktrees/hermes-integrate-v2` 与集成支 `integrate/v2-on-main`） | 开工前确认 |
-| DP1 | 插件自带的飞书 `channel_prompts`：继续关闭，还是接受插件默认行为；若继续关闭，同时定关闭落点（配置置空 / 注册时覆盖属性 / 运行时 patch 读取函数） | 倾向维持 12-11 退役决定（继续关闭），并定下落点 |
+| DP1 | 插件自带的飞书 `channel_prompts`：继续关闭，还是接受插件默认行为；若继续关闭，同时定关闭落点 | **已定（2026-12-21）：维持关闭**；落点为运行时 patch `FeishuAdapter._resolve_channel_prompt` 返回 `None`（PoC 已验证） |
 | DP2 | B39 `terminal_scope` 的 `~`：保留 v2 展开（本地 / 容器展开、ssh 远端保留），还是接受 main 的不展开语义，仅靠 footer 侧 `expanduser` | 待核对 hosted scope 场景后定（在 §3.0 裁决） |
 | DP3 | 收口方式：集成支替换 `v2`，还是合回 `v2` | 验证通过后再定 |
 | DP4 | 是否把内网 `gitlab/main` 从 `3ba2b0787e` 快进到 `c3af30393f` | 与本次重放独立，用户决定 |
