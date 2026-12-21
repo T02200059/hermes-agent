@@ -1,0 +1,280 @@
+"""[owner] A1-4: 飞书插件适配器的 owner 卡片/状态混合类（OwnerCardsMixin）.
+
+按 Gate 2.0 结论的**机制 A** 使用：``OwnerFeishuAdapter(OwnerCardsMixin,
+FeishuAdapter)`` 动态子类 + 替换 ``platform_registry`` 的 ``adapter_factory``，
+不改插件文件。
+
+覆盖 9 类卡片与路由：
+- 审批 / auto-card / notice / clarify：入口仍由插件 mixin 与 owner 模块实现，
+  owner 只接管 ``_on_card_action_trigger`` 的分发顺序（JSON 值归一化、form_value
+  合并、profile routing、owner 分支表），未命中再回落到插件路由表。
+- 队列状态卡（``hermes_queue_card``）、/resume 卡（``hermes_action: resume_select``）、
+  /providers 模型选择卡（``hermes_model_picker``）、guide 卡（``hermes_feishu_guide``）：
+  发送入口 + 回调 handler 均由本 mixin 暴露（薄委托到 owner.feishu.* 各模块）。
+- bot menu：``_on_bot_menu_event`` 入口，并在 ``_build_event_handler`` 里通过
+  构建器代理补挂 ``register_p2_application_bot_menu_v6``（SDK 无该 API 时跳过）。
+- DP1：``_resolve_channel_prompt`` 恒返回 ``None``，维持频道级 channel_prompts 关闭。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from typing import Any, Optional
+
+logger = logging.getLogger(__name__)
+
+
+class _OwnerBuilderProxy:
+    """代理 SDK EventDispatcherHandler.builder()：链式 register 原样透传，
+    ``build()`` 前补挂 owner 的 bot menu 事件；SDK 无对应注册方法则静默跳过。"""
+
+    def __init__(self, builder: Any, adapter: Any) -> None:
+        self._builder = builder
+        self._adapter = adapter
+
+    def __getattr__(self, name: str) -> Any:
+        attr = getattr(self._builder, name)
+        if not callable(attr):
+            return attr
+
+        def _call(*args: Any, **kwargs: Any) -> Any:
+            result = attr(*args, **kwargs)
+            return self if result is self._builder else result
+
+        return _call
+
+    def build(self) -> Any:
+        register = getattr(self._builder, "register_p2_application_bot_menu_v6", None)
+        if callable(register):
+            try:
+                register(self._adapter._on_bot_menu_event)
+            except Exception:
+                logger.debug("[Feishu] owner: register bot menu event failed", exc_info=True)
+        return self._builder.build()
+
+
+class OwnerCardsMixin:
+    """挂在 ``FeishuAdapter`` 之前的 owner 混合类（机制 A 子类的第一基类）。"""
+
+    # ── SDL 事件处理器：bot menu 事件补挂 ────────────────────────────────
+    def _build_event_handler(self) -> Any:
+        try:
+            from owner.plugin_bridge import plugin_module
+
+            adapter_mod = plugin_module("feishu", "adapter")
+            real = getattr(adapter_mod, "EventDispatcherHandler", None) if adapter_mod else None
+            if real is None:
+                return super()._build_event_handler()
+            adapter = self
+
+            class _EDHProxy:
+                @staticmethod
+                def builder(encrypt_key: str, verification_token: str) -> _OwnerBuilderProxy:
+                    return _OwnerBuilderProxy(
+                        real.builder(encrypt_key, verification_token), adapter
+                    )
+
+            adapter_mod.EventDispatcherHandler = _EDHProxy
+            try:
+                return super()._build_event_handler()
+            finally:
+                adapter_mod.EventDispatcherHandler = real
+        except Exception:
+            logger.debug("[Feishu] owner _build_event_handler proxy failed", exc_info=True)
+            return super()._build_event_handler()
+
+    def _on_bot_menu_event(self, data: Any) -> None:
+        from owner.feishu.bot_menu import handle_bot_menu_event
+
+        loop = getattr(self, "_loop", None)
+        if loop is None:
+            logger.warning("[Feishu] bot menu event but no event loop")
+            return
+        self._submit_on_loop(loop, handle_bot_menu_event(self, data))
+
+    def _on_p2p_chat_entered(self, data: Any) -> None:
+        """[owner] C11-bot-menu / C04：缓存 open_id → p2p_chat_id 并预热中文名。"""
+        try:
+            event = getattr(data, "event", None)
+            chat_id = str(getattr(event, "chat_id", "") or "")
+            operator_id = getattr(event, "operator_id", None)
+            open_id = str(getattr(operator_id, "open_id", "") or "")
+            if open_id and chat_id:
+                store = self._user_store
+                if store is not None:
+                    if store.cache_p2p_chat_id(open_id, chat_id):
+                        logger.debug("[Feishu] Cached p2p_chat_id for %s", open_id)
+                    if not store.get_cached_name(open_id):
+                        loop = getattr(self, "_loop", None)
+                        if self._loop_accepts_callbacks(loop):
+                            self._submit_on_loop(loop, self._resolve_sender_name_from_api(open_id))
+            logger.debug("[Feishu] User entered P2P chat with bot")
+        except Exception:
+            logger.debug("[Feishu] owner _on_p2p_chat_entered failed", exc_info=True)
+            try:
+                return super()._on_p2p_chat_entered(data)
+            except Exception:
+                return None
+
+    @property
+    def _user_store(self):
+        store = self.__dict__.get("_owner_user_store")
+        if store is None:
+            try:
+                from hermes_constants import get_hermes_home
+                from owner.feishu.user_store import FeishuUserStore
+
+                store = FeishuUserStore(
+                    cache_path=get_hermes_home() / "feishu_chat_id_cache.json"
+                )
+                self.__dict__["_owner_user_store"] = store
+            except Exception:
+                logger.debug("[Feishu] owner user_store init failed", exc_info=True)
+                return None
+        return store
+
+    # ── DP1：关闭插件自带的 channel_prompts ──────────────────────────────
+    def _resolve_channel_prompt(self, chat_id: str, parent_id: Optional[str] = None) -> Optional[str]:
+        return None
+
+    # ── 卡片发送入口（薄委托到 owner.feishu.*）───────────────────────────
+    async def send_card(
+        self, *, chat_id: str, card: dict[str, Any], metadata: Optional[dict[str, Any]] = None,
+    ) -> Any:
+        from owner.feishu.card_sender import send_card as _owner_send_card
+
+        return await _owner_send_card(self, chat_id=chat_id, card=card, metadata=metadata)
+
+    def _get_card_send_lock(self, chat_id: str) -> asyncio.Lock:
+        from owner.feishu.card_sender import get_card_send_lock
+
+        return get_card_send_lock(self, chat_id)
+
+    async def send_model_picker_card(
+        self, chat_id: str, providers: list, source: Any,
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> None:
+        from owner.feishu.model_picker import send_model_picker_card as _owner_send
+
+        return await _owner_send(
+            self, chat_id=chat_id, providers=providers, source=source, metadata=metadata
+        )
+
+    def _handle_model_picker_action(
+        self, *, event: Any, action_value: dict[str, Any], loop: Any,
+    ) -> Any:
+        from owner.feishu.model_picker import dispatch_model_picker_action
+
+        return dispatch_model_picker_action(self, event=event, action_value=action_value, loop=loop)
+
+    async def send_resume_card(
+        self, chat_id: str, header_text: str, sessions: list, session_key: str,
+        source_dict: Optional[dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> Any:
+        from owner.feishu.resume_card import send_resume_card as _owner_send
+
+        return await _owner_send(
+            adapter=self, chat_id=chat_id, header_text=header_text, sessions=sessions,
+            session_key=session_key, source_dict=source_dict, metadata=metadata,
+        )
+
+    def _handle_resume_card_action(
+        self, *, event: Any, action_value: dict[str, Any], loop: Any,
+    ) -> Any:
+        from owner.feishu.resume_card import dispatch_resume_card_action
+
+        return dispatch_resume_card_action(self, event=event, action_value=action_value, loop=loop)
+
+    async def send_guide_card(
+        self, chat_id: str, source: Any, metadata: Optional[dict[str, Any]] = None,
+    ) -> None:
+        from owner.feishu.steer_card import send_guide_card as _owner_send
+
+        return await _owner_send(self, chat_id=chat_id, source=source, metadata=metadata)
+
+    def _handle_guide_card_action(
+        self, *, event: Any, action_value: dict[str, Any], loop: Any,
+    ) -> Any:
+        from owner.feishu.steer_card import dispatch_guide_card_action
+
+        return dispatch_guide_card_action(self, event=event, action_value=action_value, loop=loop)
+
+    async def send_queue_status_card(
+        self, *, chat_id: str, user_input: str, user_name: str, queue_token: str,
+        depth: int = 0, source: Any = None, metadata: Optional[dict[str, Any]] = None,
+    ) -> Any:
+        from owner.feishu.queue_card import send_queue_status_card as _owner_send
+
+        return await _owner_send(
+            self, chat_id=chat_id, user_input=user_input, user_name=user_name,
+            queue_token=queue_token, depth=depth, source=source, metadata=metadata,
+        )
+
+    def _handle_queue_card_action(
+        self, *, event: Any, action_value: dict[str, Any], loop: Any,
+    ) -> Any:
+        from owner.feishu.queue_card import dispatch_queue_card_action
+
+        return dispatch_queue_card_action(self, event=event, action_value=action_value, loop=loop)
+
+    # ── 卡片回调分发（覆盖插件版本）─────────────────────────────────────
+    def _on_card_action_trigger(self, data: Any) -> Any:
+        """同步 SDK 卡片回调：归一化 action.value（含 JSON 串 / form_value）后
+        先走 owner 分支表，未命中再回落插件路由表 / 合成事件命令。"""
+        loop = getattr(self, "_loop", None)
+        if not self._loop_accepts_callbacks(loop):
+            logger.warning("[Feishu] Dropping card action before adapter loop is ready")
+            return self._card_response()
+        event = getattr(data, "event", None)
+        action = getattr(event, "action", None)
+        action_value_raw = getattr(action, "value", {}) or {}
+        try:
+            from owner.feishu.card_action import normalise_card_action_value
+
+            action_value = normalise_card_action_value(action_value_raw)
+        except Exception:
+            action_value = action_value_raw if isinstance(action_value_raw, dict) else {}
+        form_value = getattr(action, "form_value", None)
+        if isinstance(form_value, str) and form_value.strip():
+            try:
+                parsed_fv = json.loads(form_value)
+                if isinstance(parsed_fv, dict):
+                    form_value = parsed_fv
+            except Exception:
+                pass
+        if form_value and isinstance(action_value, dict):
+            action_value = dict(action_value)
+            action_value["form_value"] = form_value
+        if isinstance(action_value, dict):
+            return self._dispatch_card_action(
+                event, action_value, loop, data=data, allow_profile_routing=True,
+            )
+        self._submit_on_loop(loop, self._handle_card_action_event(data))
+        return self._card_response()
+
+    def _dispatch_card_action(
+        self, event: Any, action_value: dict[str, Any], loop: Any, *,
+        data: Any = None, allow_profile_routing: bool = True,
+    ) -> Any:
+        """owner 分支表优先；返回 UNHANDLED 时走插件路由表（choice picker 等），
+        最后回落为合成事件命令（与 v2 ``_dispatch_card_action`` 顺序一致）。"""
+        try:
+            from owner.feishu.card_action import UNHANDLED, dispatch_card_action
+        except Exception:  # pragma: no cover
+            self._submit_on_loop(loop, self._handle_card_action_event(data))
+            return self._card_response()
+        result = dispatch_card_action(
+            self, event=event, action_value=action_value, loop=loop,
+            data=data, allow_profile_routing=allow_profile_routing,
+        )
+        if result is not UNHANDLED:
+            return result
+        if isinstance(action_value, dict):
+            for key, handler in getattr(self, "_CARD_ACTION_ROUTES", ()) or ():
+                if action_value.get(key):
+                    return getattr(self, handler)(event=event, action_value=action_value, loop=loop)
+        self._submit_on_loop(loop, self._handle_card_action_event(data))
+        return self._card_response()

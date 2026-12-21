@@ -13,6 +13,8 @@
 3. **note_link_up / note_retrying / drop_state**：包装 ``_ws_link_up``、
    ``_ws_link_retrying`` 与 ``_disable_websocket_auto_reconnect``，在链路恢复 /
    SDK 重连启动 / 断连清理时维护守卫状态。
+4. **OwnerFeishuAdapter（A1-4）**：``install_owner_adapter()`` 构造
+   ``OwnerCardsMixin + FeishuAdapter`` 动态子类并替换注册表 ``adapter_factory``。
 
 所有函数幂等、fail-open；插件未加载时返回 False，由调用方决定何时重试。
 """
@@ -194,8 +196,51 @@ def apply_ws_reconnect_patch() -> bool:
         return False
 
 
+def install_owner_adapter() -> bool:
+    """A1-4 机制 A：``OwnerFeishuAdapter(OwnerCardsMixin, FeishuAdapter)`` 动态子类，
+    并替换 ``platform_registry.get("feishu").adapter_factory``（幂等、fail-open）。
+
+    需要插件已 register（registry 有 feishu 条目）；否则返回 False 待重试。
+    子类继承插件类此前已挂上的结构性补丁（merge_forward / WS 守卫），
+    自身以 ``OwnerCardsMixin`` 为第一基类覆盖卡片分发与发送入口。
+    """
+    try:
+        from gateway.platform_registry import platform_registry
+        from owner.feishu.owner_cards_mixin import OwnerCardsMixin
+        from owner.plugin_bridge import plugin_module
+
+        adapter_mod = plugin_module("feishu", "adapter")
+        if adapter_mod is None:
+            return False
+        plugin_cls = getattr(adapter_mod, "FeishuAdapter", None)
+        if not isinstance(plugin_cls, type):
+            return False
+        entry = platform_registry.get("feishu")
+        if entry is None:
+            return False
+        current = getattr(entry, "adapter_factory", None)
+        if (
+            isinstance(current, type)
+            and issubclass(current, OwnerCardsMixin)
+            and issubclass(current, plugin_cls)
+        ):
+            return True
+        owner_cls = type(
+            "OwnerFeishuAdapter",
+            (OwnerCardsMixin, plugin_cls),
+            {"__module__": __name__, "__doc__": "OwnerCardsMixin + plugin FeishuAdapter"},
+        )
+        entry.adapter_factory = owner_cls
+        logger.debug("owner: feishu platform adapter_factory -> OwnerFeishuAdapter")
+        return True
+    except Exception:
+        logger.debug("owner: install_owner_adapter skipped (fail-open)", exc_info=True)
+        return False
+
+
 def apply_all() -> bool:
-    """应用全部结构性补丁；插件未加载时返回 False（可稍后重试）。"""
+    """应用全部结构性补丁并安装 owner 适配器子类；插件未加载时返回 False（可稍后重试）。"""
     ok_mf = apply_merge_forward_patch()
     ok_ws = apply_ws_reconnect_patch()
-    return ok_mf and ok_ws
+    ok_owner = install_owner_adapter()
+    return ok_mf and ok_ws and ok_owner
