@@ -140,10 +140,7 @@ def test_predict_empty_readonly_does_not_surface_warn(monkeypatch):
     monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
     monkeypatch.setattr(static_parser, "static_parse", lambda *_: [])
     monkeypatch.setattr(llm_predict, "llm_predict", lambda *a, **k: [])
-    monkeypatch.setattr(
-        "agent.tool_dispatch_helpers._is_destructive_command",
-        lambda cmd: False,
-    )
+    monkeypatch.setattr(static_parser, "destructive_signal", lambda cmd: False)
     agent = _agent()
     predict_and_checkpoint("ls -la", "/proj", agent)
     agent._checkpoint_mgr.ensure_checkpoint.assert_not_called()
@@ -151,15 +148,12 @@ def test_predict_empty_readonly_does_not_surface_warn(monkeypatch):
 
 
 def test_predict_empty_destructive_surfaces_warn(monkeypatch):
-    """静态+LLM 皆空但官方判定破坏性、且兜底未拍到 → 仍用户可见 warn。"""
+    """静态+LLM 皆空但存在破坏性写信号、且兜底未拍到 → 仍用户可见 warn。"""
     monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
     monkeypatch.setattr(static_parser, "static_parse", lambda *_: [])
     monkeypatch.setattr(llm_predict, "llm_predict", lambda *a, **k: [])
     # Force destructive=True but make fallback's ensure fail so we hit warn path.
-    monkeypatch.setattr(
-        "agent.tool_dispatch_helpers._is_destructive_command",
-        lambda cmd: True,
-    )
+    monkeypatch.setattr(static_parser, "destructive_signal", lambda cmd: True)
     agent = _agent()
     agent._checkpoint_mgr.ensure_checkpoint.side_effect = RuntimeError("snap fail")
     predict_and_checkpoint(r"find . -exec rm {} \;", "/proj", agent)
@@ -236,14 +230,11 @@ def test_llm_predict_failure_returns_empty(monkeypatch):
 
 
 def test_destructive_empty_static_falls_back_to_cwd(monkeypatch):
-    """静态为空 + 官方破坏性判定 → 仍 ensure_checkpoint(cwd) 并 warn。"""
+    """静态为空 + 破坏性写信号 → 仍 ensure_checkpoint(cwd) 并 warn。"""
     monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
     monkeypatch.setattr(static_parser, "static_parse", lambda *_: [])
     monkeypatch.setattr(llm_predict, "llm_predict", lambda *a, **k: [])
-    monkeypatch.setattr(
-        "agent.tool_dispatch_helpers._is_destructive_command",
-        lambda cmd: True,
-    )
+    monkeypatch.setattr(static_parser, "destructive_signal", lambda cmd: True)
     agent = _agent()
     predict_and_checkpoint("bash deploy.sh", "/proj", agent)
     agent._checkpoint_mgr.ensure_checkpoint.assert_called_once()
@@ -259,10 +250,7 @@ def test_destructive_fallback_skips_home_cwd(monkeypatch):
     monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
     monkeypatch.setattr(static_parser, "static_parse", lambda *_: [])
     monkeypatch.setattr(llm_predict, "llm_predict", lambda *a, **k: [])
-    monkeypatch.setattr(
-        "agent.tool_dispatch_helpers._is_destructive_command",
-        lambda cmd: True,
-    )
+    monkeypatch.setattr(static_parser, "destructive_signal", lambda cmd: True)
     home = str(__import__("pathlib").Path.home())
     agent = _agent()
     predict_and_checkpoint(r"find . -exec rm {} \;", home, agent)
@@ -276,10 +264,7 @@ def test_destructive_fallback_respects_false_return(monkeypatch):
     monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
     monkeypatch.setattr(static_parser, "static_parse", lambda *_: [])
     monkeypatch.setattr(llm_predict, "llm_predict", lambda *a, **k: [])
-    monkeypatch.setattr(
-        "agent.tool_dispatch_helpers._is_destructive_command",
-        lambda cmd: True,
-    )
+    monkeypatch.setattr(static_parser, "destructive_signal", lambda cmd: True)
     agent = _agent()
     agent._checkpoint_mgr.ensure_checkpoint.return_value = False
     predict_and_checkpoint(r"find . -exec rm {} \;", "/proj", agent)
@@ -417,9 +402,7 @@ def test_destructive_fallback_skips_blacklisted_cwd(monkeypatch):
     monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
     monkeypatch.setattr(static_parser, "static_parse", lambda *_: [])
     monkeypatch.setattr(llm_predict, "llm_predict", lambda *a, **k: [])
-    monkeypatch.setattr(
-        "agent.tool_dispatch_helpers._is_destructive_command", lambda cmd: True
-    )
+    monkeypatch.setattr(static_parser, "destructive_signal", lambda cmd: True)
     agent = _agent()
     predict_and_checkpoint("find . -delete", "/tmp", agent)
     agent._checkpoint_mgr.ensure_checkpoint.assert_not_called()
@@ -731,5 +714,76 @@ def test_predict_blacklists_secret_dirs(monkeypatch):
     ssh_dir = str(__import__("pathlib").Path.home() / ".ssh")
     agent._checkpoint_mgr.get_working_dir_for_path.side_effect = lambda p: ssh_dir
     predict_and_checkpoint("ssh-keygen -R host", ssh_dir, agent)
+    agent._checkpoint_mgr.ensure_checkpoint.assert_not_called()
+    agent._owner_warn_callback.assert_not_called()
+
+
+# ── 2>/dev/null 兜底误报 / sed & launchctl 只读放宽 (2026-12-22 线上回归) ────
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "sed -E 's/(password:).*/\\1 ***/' config.yaml",
+        "sed -e 's/PASSWORD=.*/PASSWORD=<hidden>/' .env",
+        "cd /data/hermes/skills/westcloud/xy-damodel/db-query 2>/dev/null && ls && "
+        "sed -n '1,60p' config/config.yaml 2>/dev/null | sed -E 's/(password:).*/\\1 ***/'",
+        "launchctl list 2>/dev/null | grep -i bbtag",
+        "launchctl print gui/501",
+    ],
+)
+def test_is_read_only_accepts_sed_filter_and_launchctl_inspection(cmd):
+    assert static_parser.is_read_only_command(cmd) is True
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "sed -i 's/a/b/' f.py",
+        "sed -i.bak 's/a/b/' f.py",
+        "sed --in-place=.bak 's/a/b/' f.py",
+        "sed -f script.sed f.py",
+        "sed 's/a/b/w out.txt' f.py",
+        "sed -n '1,10w out.txt' f.py",
+        "launchctl bootout gui/501/com.example.foo",
+        "launchctl load ~/Library/LaunchAgents/com.example.foo.plist",
+        "launchctl kickstart -k gui/501/com.example.foo",
+    ],
+)
+def test_is_read_only_rejects_mutating_sed_and_launchctl(cmd):
+    assert static_parser.is_read_only_command(cmd) is False
+
+
+def test_predict_sed_pipeline_with_dev_null_skips_llm_and_fallback(monkeypatch):
+    """线上 12-22: 含 2>/dev/null 和 sed -E 脱敏的只读命令不调 LLM、不兜底、不弹卡。"""
+    monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
+    called = {"llm": False}
+
+    def fake_llm(*a, **k):
+        called["llm"] = True
+        return []
+
+    monkeypatch.setattr(llm_predict, "llm_predict", fake_llm)
+    agent = _agent()
+    cmd = (
+        "cd /data/hermes/skills/westcloud/xy-damodel/db-query 2>/dev/null && ls && "
+        "sed -n '1,60p' config/config.yaml 2>/dev/null | sed -E 's/(password:).*/\\1 ***/'"
+    )
+    predict_and_checkpoint(cmd, "/data/hermes/skills/westcloud/xy-damodel/db-query", agent)
+    assert called["llm"] is False
+    agent._checkpoint_mgr.ensure_checkpoint.assert_not_called()
+    agent._owner_warn_callback.assert_not_called()
+
+
+def test_predict_non_readonly_with_dev_null_does_not_trigger_destructive_fallback(monkeypatch):
+    """线上 12-19: 非白名单命令带 2>/dev/null 且 LLM 返回空时，不得误触发破坏性 cwd 兜底。"""
+    monkeypatch.setattr(cp_config, "get_checkpoints_cfg", lambda: dict(cp_config._DEFAULTS))
+    monkeypatch.setattr(llm_predict, "llm_predict", lambda *a, **k: [])
+    agent = _agent()
+    cmd = (
+        "cd /srv/app/scripts && ls -la .env 2>/dev/null; "
+        "python3 damodel-cli.py --help 2>&1 | head -30"
+    )
+    predict_and_checkpoint(cmd, "/srv/app/scripts", agent)
     agent._checkpoint_mgr.ensure_checkpoint.assert_not_called()
     agent._owner_warn_callback.assert_not_called()

@@ -57,13 +57,19 @@ _READ_ONLY_SUBCOMMANDS = {
         "status", "show", "is-active", "is-enabled", "list-units",
         "list-unit-files", "cat", "--version",
     },
+    "launchctl": {
+        "list", "print", "print-disabled", "dumpstate", "error", "version",
+    },
 }
 
-# find 的写副作用 flag; awk 程序里的文件/IPC 写入。
+# find 的写副作用 flag; awk/sed 程序里的文件/IPC 写入。
 _FIND_WRITE_FLAGS = {
     "-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls",
 }
 _AWK_WRITE_RE = re.compile(r"(?:print|printf)\b[^;|]*?>>?\s*[\"']|\bsystem\s*\(")
+_SED_WRITE_RE = re.compile(
+    r"(?:^|[;\n])\s*[\d$,+\s!/\\]*[wW]\s+\S|/[gp0-9IiMm]*[wW]\s+\S"
+)
 
 # 子命令前可跳过的、带取值的全局 flag。
 _GLOBAL_FLAGS_WITH_VALUE = frozenset(
@@ -132,7 +138,7 @@ def _parse_simple(cmd_tokens: list[str]) -> list[str]:
         for tok in args:
             if _is_flag(tok):
                 bare = tok.lstrip("-")
-                if bare == "i" or bare.startswith("i.") or tok == "--in-place":
+                if bare == "i" or bare.startswith("i.") or tok == "--in-place" or tok.startswith("--in-place="):
                     has_inplace = True
                     break
         if not has_inplace:
@@ -351,6 +357,35 @@ def _strip_wrappers(toks: list[str]) -> list[str]:
     return toks
 
 
+def _sed_is_read_only(args: list[str]) -> bool:
+    """sed 无原地修改 (-i/--in-place)、无外部脚本 (-f) 且脚本不含 w/W 写文件时为只读。"""
+    scripts: list[str] = []
+    has_expr_flag = False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "-i" or (a.startswith("-i") and not a.startswith("--")) or a == "--in-place" or a.startswith("--in-place="):
+            return False
+        if a in {"-f", "--file"} or a.startswith("--file=") or (a.startswith("-f") and not a.startswith("--")):
+            return False
+        if a in {"-e", "--expression"}:
+            has_expr_flag = True
+            if i + 1 < len(args):
+                scripts.append(args[i + 1])
+                i += 2
+                continue
+        elif a.startswith("--expression="):
+            has_expr_flag = True
+            scripts.append(a.split("=", 1)[1])
+        elif a.startswith("-e") and not a.startswith("--"):
+            has_expr_flag = True
+            scripts.append(a[2:])
+        elif not _is_flag(a) and not has_expr_flag and not scripts:
+            scripts.append(a)
+        i += 1
+    return not any(_SED_WRITE_RE.search(s) for s in scripts)
+
+
 def _read_only_segment(seg: str) -> bool:
     """单段命令是否只读 (不含写信号)。"""
     try:
@@ -395,12 +430,7 @@ def _read_only_segment(seg: str) -> bool:
     if verb == "cd":
         return True
     if verb == "sed":
-        has_quiet = any(
-            a in {"-n", "--quiet", "--silent"} or (a.startswith("-n") and not a.startswith("--"))
-            for a in args
-        )
-        inplace = any(a == "-i" or a.startswith("-i") or a == "--in-place" for a in args)
-        return has_quiet and not inplace
+        return _sed_is_read_only(args)
     if verb == "awk":
         return not _AWK_WRITE_RE.search(" ".join(args))
     if verb == "xargs":
@@ -472,7 +502,9 @@ def destructive_signal(command: str) -> bool:
         if verb in _DESTRUCTIVE_VERBS:
             return True
         if verb == "sed" and any(
-            a == "-i" or a.startswith("-i") or a == "--in-place" for a in args
+            a == "-i" or (a.startswith("-i") and not a.startswith("--"))
+            or a == "--in-place" or a.startswith("--in-place=")
+            for a in args
         ):
             return True
         if verb == "find" and any(a in _FIND_WRITE_FLAGS for a in args):

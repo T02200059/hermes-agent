@@ -2,7 +2,7 @@
 
 数据流: 配置检查 → 解析 cd 前缀得生效目录 → 静态解析 → 只读命令短路 → (候选不足时)
 LLM 兜底 → 安全过滤 (丢弃 / 与 home, 丢弃凭据/临时/内部目录) → 有合法 root 则
-ensure_checkpoint；静态为空且官方判定破坏性时窄兜底拍 cwd。
+ensure_checkpoint；静态为空且存在破坏性写信号时窄兜底拍 cwd。
 
 warn 策略：只有真实写信号 (rm/cp/mv/sed -i/find -exec/引号外 >) 才用户可见；
 只读命令、落在 home/root 的非破坏性写入、以及落在黑名单目录的写入都只记 debug
@@ -131,22 +131,6 @@ def _emit_owner_warn(agent, msg: str) -> None:
             pass
 
 
-def _command_looks_destructive(command: str) -> bool:
-    """Reuse official destructive heuristic; fail-open False on import errors.
-
-    Strip heredoc bodies first so Python/script comparisons like ``n>=maxn`` /
-    ``printed>0`` inside ``<<EOF`` are not treated as shell redirects (and thus
-    do not surface a Feishu tip when the project root is filtered).
-    """
-    try:
-        from agent.tool_dispatch_helpers import _is_destructive_command
-
-        visible = static_parser.strip_heredoc_bodies(command)
-        return bool(_is_destructive_command(visible))
-    except Exception:
-        return False
-
-
 def _warn_uncheckpointed(command: str, cwd: str, reason: str, agent, *, surface: bool) -> None:
     """预测失败时记录；仅可能改文件的命令才走用户可见 warn。"""
     detail = (
@@ -180,11 +164,12 @@ def _cwd_is_unsafe_snapshot_root(cwd: str) -> bool:
 
 
 def _destructive_cwd_fallback(command: str, cwd: str, agent, mgr) -> bool:
-    """静态为空且官方破坏性判定为真 → 仍快照 cwd。返回是否已兜底。
+    """静态为空且存在破坏性写信号 → 仍快照 cwd。返回是否已兜底。
 
-    走 ``_command_looks_destructive``（已剥 heredoc），避免 Python 比较运算符误触发兜底/弹卡。
+    使用 ``static_parser.destructive_signal``（引号感知、已剥 heredoc、且排除
+    ``/dev/null`` 等无害重定向），避免 ``2>/dev/null`` 或引号内 ``>`` 误触发兜底/弹卡。
     """
-    if not _command_looks_destructive(command):
+    if not static_parser.destructive_signal(command):
         return False
     if _cwd_is_unsafe_snapshot_root(cwd):
         logger.debug(
@@ -255,7 +240,7 @@ def predict_and_checkpoint(command: str, cwd: str, agent) -> None:
         roots, blacklisted = _safe_roots(candidates, work_dir, agent)
 
         if not roots:
-            # 窄兜底：静态为空 + 官方破坏性判定 → 仍快照 cwd（恢复旧树覆盖面）
+            # 窄兜底：静态为空 + 破坏性写信号 → 仍快照 cwd（恢复旧树覆盖面）
             if not static_candidates and _destructive_cwd_fallback(command, work_dir, agent, mgr):
                 return
             destructive = static_parser.destructive_signal(command)
