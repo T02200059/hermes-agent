@@ -428,7 +428,7 @@ class OwnerCardsMixin:
         return await super().on_processing_complete(event, outcome)
 
     # ── C05：飞书 send_only 模式（仅建 client 发消息，不抢 Hub 的 WS 锁）────────
-    async def connect(self) -> bool:
+    async def connect(self, *args: Any, **kwargs: Any) -> bool:
         if getattr(self, "_connection_mode", "") == "send_only":
             if not getattr(self, "_app_id", "") or not getattr(self, "_app_secret", ""):
                 logger.error("[Feishu] FEISHU_APP_ID or FEISHU_APP_SECRET not set")
@@ -456,13 +456,13 @@ class OwnerCardsMixin:
             except Exception as exc:
                 logger.error("[Feishu] send_only connect failed: %s", exc, exc_info=True)
                 return False
-        return await super().connect()
+        return await super().connect(*args, **kwargs)
 
     # ── C25：飞书编辑次数上限 (230072 / 230075) 置 rotate=True ─────────────────
     async def edit_message(
-        self, chat_id: str, message_id: str, content: str, *, finalize: bool = False
+        self, chat_id: str, message_id: str, content: str, *, finalize: bool = False, **kwargs: Any
     ) -> Any:
-        result = await super().edit_message(chat_id, message_id, content, finalize=finalize)
+        result = await super().edit_message(chat_id, message_id, content, finalize=finalize, **kwargs)
         if (
             result is not None
             and not getattr(result, "success", True)
