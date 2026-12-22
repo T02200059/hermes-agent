@@ -524,7 +524,7 @@ def test_denied_toast_fallback_matches_owner_overlay_yaml():
     """代码兜底中文与 owner zh.yaml 覆盖键必须一致（漂移守卫）。"""
     from pathlib import Path
 
-    import yaml
+    from owner import yaml_compat as yaml
 
     overlay = (
         Path(__file__).resolve().parents[2]

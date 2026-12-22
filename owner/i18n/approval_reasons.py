@@ -42,6 +42,7 @@ REASON_ZH: dict[str, str] = {
     'reverse shell via /dev/tcp or /dev/udp redirect': '通过 /dev/tcp 或 /dev/udp 重定向建立反弹 shell',
     'reverse shell via netcat -e/-c': '通过 netcat -e/-c 建立反弹 shell',
     'reverse shell via socat EXEC:/SYSTEM:': '通过 socat EXEC:/SYSTEM: 建立反弹 shell',
+    'shut down or reboot a remote host (ssh)': '通过 SSH 关机或重启远端主机',
     'system shutdown/reboot (PowerShell)': '系统关机/重启（PowerShell）',
     'PowerShell destructive delete (Remove-Item)': 'PowerShell 破坏性删除（Remove-Item）',
     'PowerShell encoded command execution': 'PowerShell 编码命令执行',

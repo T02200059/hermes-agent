@@ -426,3 +426,47 @@ class OwnerCardsMixin:
         except Exception:
             logger.debug("[owner] mark_turn_delivered failed", exc_info=True)
         return await super().on_processing_complete(event, outcome)
+
+    # ── C05：飞书 send_only 模式（仅建 client 发消息，不抢 Hub 的 WS 锁）────────
+    async def connect(self) -> bool:
+        if getattr(self, "_connection_mode", "") == "send_only":
+            if not getattr(self, "_app_id", "") or not getattr(self, "_app_secret", ""):
+                logger.error("[Feishu] FEISHU_APP_ID or FEISHU_APP_SECRET not set")
+                return False
+            from owner.plugin_bridge import plugin_module
+
+            adapter_mod = plugin_module("feishu", "adapter")
+            load_sdk = getattr(adapter_mod, "_load_lark_oapi", None) if adapter_mod else None
+            if callable(load_sdk) and not load_sdk():
+                return False
+            try:
+                self._loop = asyncio.get_running_loop()
+                lark_domain = getattr(adapter_mod, "LARK_DOMAIN", "https://open.larksuite.com")
+                feishu_domain = getattr(adapter_mod, "FEISHU_DOMAIN", "https://open.feishu.cn")
+                domain = lark_domain if getattr(self, "_domain_name", "") == "lark" else feishu_domain
+                self._client = self._build_lark_client(domain)
+                try:
+                    self._user_store.bind_client(self._client)
+                except Exception:
+                    logger.debug("[Feishu] user_store bind_client failed", exc_info=True)
+                await self._hydrate_bot_identity()
+                self._mark_connected()
+                logger.info("[Feishu] Connected in send_only mode (no websocket, send-only)")
+                return True
+            except Exception as exc:
+                logger.error("[Feishu] send_only connect failed: %s", exc, exc_info=True)
+                return False
+        return await super().connect()
+
+    # ── C25：飞书编辑次数上限 (230072 / 230075) 置 rotate=True ─────────────────
+    async def edit_message(
+        self, chat_id: str, message_id: str, content: str, *, finalize: bool = False
+    ) -> Any:
+        result = await super().edit_message(chat_id, message_id, content, finalize=finalize)
+        if (
+            result is not None
+            and not getattr(result, "success", True)
+            and any(f"[{c}]" in (getattr(result, "error", None) or "") for c in ("230072", "230075"))
+        ):
+            result.rotate = True
+        return result

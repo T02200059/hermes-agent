@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 import pytest
-import yaml
+from owner import yaml_compat as yaml
 
 from owner.scripts import fleet_add as fleet_add_cli
 from owner.scripts.fleet_add_lib import (

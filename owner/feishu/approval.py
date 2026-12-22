@@ -47,6 +47,33 @@ class FeishuApprovalContext:
     sender_is_bot: bool = False
 
 
+_APPROVAL_FALLBACKS: dict[str, tuple[str, str]] = {
+    "platform.feishu.approval.resolved_once": ("已批准一次", "Approved once"),
+    "platform.feishu.approval.resolved_session": ("已批准（本会话）", "Approved for session"),
+    "platform.feishu.approval.resolved_always": ("已永久批准", "Always approved"),
+    "platform.feishu.approval.resolved_deny": ("已拒绝", "Denied"),
+    "platform.feishu.approval.resolved_fallback": ("已处理", "Handled"),
+    "platform.feishu.approval.resolved_by_user": ("{icon} {label}（操作人：{user}）", "{icon} {label} (by {user})"),
+}
+
+
+def _t_approval(key: str, **kwargs: Any) -> str:
+    val = t(key, **kwargs)
+    if val != key:
+        return val
+    pair = _APPROVAL_FALLBACKS.get(key)
+    if not pair:
+        return val
+    try:
+        from agent.i18n import get_language
+
+        lang = (get_language() or "en").lower()
+    except Exception:
+        lang = "en"
+    tpl = pair[0] if lang.startswith("zh") else pair[1]
+    return tpl.format(**kwargs) if kwargs else tpl
+
+
 def build_resolved_card(
     *, decision: str, user_name: str, body_text: str = ""
 ) -> dict:
@@ -57,18 +84,18 @@ def build_resolved_card(
     what was approved/denied, including the AI interpretation.
     """
     labels = {
-        "once": ("✅", t("platform.feishu.approval.resolved_once")),
-        "session": ("🔓", t("platform.feishu.approval.resolved_session")),
-        "always": ("♾️", t("platform.feishu.approval.resolved_always")),
-        "deny": ("❌", t("platform.feishu.approval.resolved_deny")),
+        "once": ("✅", _t_approval("platform.feishu.approval.resolved_once")),
+        "session": ("🔓", _t_approval("platform.feishu.approval.resolved_session")),
+        "always": ("♾️", _t_approval("platform.feishu.approval.resolved_always")),
+        "deny": ("❌", _t_approval("platform.feishu.approval.resolved_deny")),
     }
     icon, label = labels.get(
-        decision, ("✓", t("platform.feishu.approval.resolved_fallback"))
+        decision, ("✓", _t_approval("platform.feishu.approval.resolved_fallback"))
     )
     display = (user_name or "").strip() or t(
         "platform.feishu.approval.operator_fallback"
     )
-    decided = t(
+    decided = _t_approval(
         "platform.feishu.approval.resolved_by_user",
         icon=icon,
         label=label,

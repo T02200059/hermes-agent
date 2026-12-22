@@ -406,7 +406,7 @@ def render_compose_yaml(
 
     不执行 docker；不含密钥。``network_mode: host`` 时仍保留 ports 注释供对照。
     """
-    import yaml
+    from owner import yaml_compat as yaml
 
     svc_name = str(draft.get("service") or "hermes-unknown")
     env = draft.get("environment") or {}
@@ -1314,7 +1314,7 @@ def load_overlay_yaml(path: str) -> dict[str, Any]:
     """读 overlay YAML 为 dict；缺文件 → {}。不缓存、不写回。"""
     from pathlib import Path
 
-    import yaml
+    from owner import yaml_compat as yaml
 
     p = Path(path)
     if not p.is_file():
@@ -1490,7 +1490,7 @@ def deep_set_yaml(data: MutableMapping[str, Any], dotted: str, value: Any) -> No
 
 
 def load_yaml_dict(path: Path) -> dict[str, Any]:
-    import yaml
+    from owner import yaml_compat as yaml
 
     if not path.is_file():
         return {}
@@ -1499,7 +1499,7 @@ def load_yaml_dict(path: Path) -> dict[str, Any]:
 
 
 def dump_yaml_dict(path: Path, data: Mapping[str, Any]) -> None:
-    import yaml
+    from owner import yaml_compat as yaml
 
     path.parent.mkdir(parents=True, exist_ok=True)
     text = yaml.safe_dump(

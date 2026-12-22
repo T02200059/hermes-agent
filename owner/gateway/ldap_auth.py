@@ -183,7 +183,7 @@ def _ldap_config_broken_reason() -> Optional[str]:
     except Exception as exc:
         return f"hermes home unresolvable: {exc}"
 
-    import yaml
+    from owner import yaml_compat as yaml
 
     saw_any_file = False
     for path in _hermes_yaml_paths():

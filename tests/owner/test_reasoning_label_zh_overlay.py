@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import yaml
+from owner import yaml_compat as yaml
 
 # Source of truth tracked in-repo; runtime is ~/.hermes/locales -> this file.
 _OVERLAY = (

@@ -240,7 +240,7 @@ def _load_approval_segment(path: Path) -> dict[str, str]:
     ``parent.child``，以便 MESSAGE_KEYS 覆盖 v2 的 user_summary 文案。
     """
     try:
-        import yaml
+        from owner import yaml_compat as yaml
 
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except Exception:

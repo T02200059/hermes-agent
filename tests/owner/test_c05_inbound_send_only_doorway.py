@@ -34,10 +34,9 @@ def _make_server(monkeypatch, adapter):
             None,
         )
     )
-    monkeypatch.setattr(api_mod, "_owner_inbound_profile_rejection", lambda body: None)
+    monkeypatch.setattr("owner.gateway.api_server_extensions._inbound_profile_rejection", lambda body: None)
     monkeypatch.setattr(
-        api_mod,
-        "_owner_import",
+        "owner.gateway.api_server_extensions.owner_import",
         lambda mod, name: (lambda: adapter)
         if name == "_get_inprocess_feishu_adapter"
         else None,

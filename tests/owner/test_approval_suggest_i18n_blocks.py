@@ -26,6 +26,7 @@ def _make_db(path: Path) -> sqlite3.Connection:
             role TEXT NOT NULL,
             content TEXT,
             tool_call_id TEXT,
+            tool_name TEXT,
             tool_calls TEXT,
             timestamp REAL NOT NULL
         );
@@ -56,8 +57,8 @@ def _add_terminal_call(con, command: str, result: str, ts: float | None = None) 
         (tool_calls, ts),
     )
     con.execute(
-        "INSERT INTO messages (session_id, role, content, tool_call_id, timestamp) "
-        "VALUES ('s1', 'tool', ?, ?, ?)",
+        "INSERT INTO messages (session_id, role, content, tool_call_id, tool_name, timestamp) "
+        "VALUES ('s1', 'tool', ?, ?, 'terminal', ?)",
         (result, call_id, ts + 1),
     )
     con.commit()
@@ -133,14 +134,23 @@ def test_denied_commands_never_become_proposals_zh_copy(db_path, monkeypatch, la
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_approved_commands_still_become_proposals(db_path, monkeypatch, lang):
+    """DP5: upstream marks user-approved executions via JSON approval field matching _USER_APPROVED_NOTE."""
     _set_language(monkeypatch, lang)
     path, con = db_path
+    approved_payload = json.dumps(
+        {
+            "output": "restarted\n",
+            "exit_code": 0,
+            "approval": "Command required approval (docker restart/stop/kill (container lifecycle)) and was approved by the user.",
+        },
+        ensure_ascii=False,
+    )
     for _ in range(3):
-        _add_terminal_call(con, _SUGGESTIBLE_DANGEROUS, "pushed ok\n")
+        _add_terminal_call(con, "docker restart web", approved_payload)
     records = suggest.scan_approval_history(path, days=0)
     assert len(records) >= 3
     proposals = suggest.build_proposals(records, min_count=2)
-    assert any(p.pattern.startswith("git push") for p in proposals)
+    assert any(p.pattern.startswith("docker restart") for p in proposals)
 
 
 def test_status_field_alone_blocks_without_english_markers():

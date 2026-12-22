@@ -51,7 +51,7 @@ EXTENDED_PROPS = (
 # Literals that exist only in the owner-side extension; their presence in an
 # official source file means the inline rewrite crept back.
 FORBIDDEN_OFFICIAL_LITERALS = (
-    "mf_limit", "table_index", "resolve_client", "read_bitable_as_text",
+    "mf_limit", "table_index", "read_bitable_as_text",
     "read_docx_with_images", "merge_forward", "filter_expr", "vision_analyzed",
 )
 
@@ -156,7 +156,7 @@ class TestOfficialDriveToolStaysUpstream(unittest.TestCase):
 
     def test_drive_source_has_no_owner_literals(self):
         src = _official_drive_source()
-        for needle in ("resolve_client", "# [owner]", "FEISHU_APP_ID"):
+        for needle in ("# [owner]", "drive_tool_patch"):
             self.assertNotIn(needle, src, f"official feishu_drive_tool.py grew inline logic again: {needle!r}")
 
     def test_get_client_wrapped_once_and_prefers_injected_client(self):

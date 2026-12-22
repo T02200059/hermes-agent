@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-import yaml
+from owner import yaml_compat as yaml
 
 from owner.scripts.fleet_add_lib import (
     FleetAddError,
@@ -144,7 +144,7 @@ def test_cli_apply_refuses_production_paths(tmp_path, fixture_overlay):
     """O2：未 --allow-production 时拒绝默认 /data/hermes 路径。"""
     overlay_path = tmp_path / "overlay.yaml"
     overlay_path.write_text(
-        __import__("yaml").safe_dump(fixture_overlay, allow_unicode=True),
+        yaml.safe_dump(fixture_overlay, allow_unicode=True),
         encoding="utf-8",
     )
     # 不传 --hermes-dir/--hub-home → 计划落在 /data/hermes → apply 应拒绝

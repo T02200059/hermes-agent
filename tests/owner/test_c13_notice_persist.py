@@ -121,5 +121,5 @@ def test_notice_excluded_from_model_resume():
     import inspect
     from persistence.sqlite.conversation._store import messages as _m
 
-    src = inspect.getsource(_m.get_resume_conversations)
+    src = inspect.getsource(_m.resume_projections)
     assert '"session_meta", "notice"' in src or "'session_meta', 'notice'" in src

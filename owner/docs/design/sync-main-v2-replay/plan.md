@@ -415,8 +415,8 @@ python3 owner/scripts/scan_gaps.py
 | 2 · D3 shim 迁移 | 完成 | 本批次 | `approval/gate.py`（C01/C09 6 处薄挂点）+ `approval/clarify_gateway.py`（B17 2 处，丢弃会话级包装）；`terminal_backends/terminal_scope.py` 按 DP2 不改；3 个旧 shim 与 main 字面一致 |
 | 3.0 丢弃/退役项预裁决 | 完成 | 本批次 | DP2 / DP5 与 §4.1 全部条目已带源码证据拍板 |
 | 3 官方薄挂点重放 | 完成 | `5117db1ad0` + `8dc80e3227` + `0153a9aa10` + `08f53c0dcc` | 第一批（H/A/B）、第二批-上（C/E/F）、第二批-下（D 含 `api_server_extensions.py` 抽离）、第三批（G 组 Agent/其他平台/cron/pm/TUI/TS/docs + I 组官方测试适配与 4 个新增测试）；全组 Check 8 / ruff / oxlint / move shims 通过 |
-| 4 bug fix 处置 + locale | 完成 | 本批次 | §4.1 全表留痕；33 个 `locales/*.yaml` 用 `ruamel.yaml` round-trip 三方按键合并（保留 main 全部键，+2163 新增键、2734 键值对齐、51 处 `/reload mcp`+`💡` 自动合并）；`test_i18n` / `test_file_tools_guard_text_i18n` / `test_b17_feishu_clarify_timeout_stop` 通过 |
-| 5 整体验证与收口 | 未开始（**下一步**） | — | 合并全部完成后跑固化清单全量差集验证 + `scan_gaps` + `upstream_sync.yaml`；DP3/DP4 请用户拍板（不自动 push） |
+| 4 bug fix 处置 + locale | 完成 | `e681ed633b` | §4.1 全表留痕；33 个 `locales/*.yaml` 用 `ruamel.yaml` round-trip 三方按键合并（保留 main 全部键，+2163 新增键、2734 键值对齐、51 处 `/reload mcp`+`💡` 自动合并）；`test_i18n` / `test_file_tools_guard_text_i18n` / `test_b17_feishu_clarify_timeout_stop` 68/68 通过 |
+| 5 整体验证与收口 | 验证完成（**待拍板 DP3/DP4**） | 本批次 | `compileall` OK；`check_owner_markers --all` 157/157 OK；`scan_gaps` ERROR=0；`upstream_sync.yaml` 10/10 路径存在；`tests/owner/` **83 文件 1075/1075 全绿（0 failed, 2 skipped）**；25 文件基线套件同环境差集 **新增回归 = 0**（仅 16 原基线 + 1 已登记预存失败 `test_dangerous_command_deny`）；补齐 `owner/yaml_compat.py`、C05 `send_only`、C25 `edit_rotate`、飞书审批结算卡 locale 兜底 |
 
 ## 7. 风险与未验证项
 

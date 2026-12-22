@@ -196,17 +196,103 @@ class TestGatewayTextIntercept:
         cm.clear_session("sk-tf")
 
 
+# [owner] B17: cleanup/stop sentinel regression tests
+class TestClarifyStopSentinel:
+    """Cleanup-path stop: must not look like a genuine user-inactivity timeout."""
+
+    def setup_method(self):
+        _clear_clarify_state()
+
+    def test_stop_sentinel_matches_cancelled_wire_value(self):
+        from approval import clarify_gateway as cm
+        from tools.clarify_tool import CLARIFY_STOP_SENTINEL
+
+        assert CLARIFY_STOP_SENTINEL == cm.CANCELLED
+
+    def test_wait_returns_cancelled_when_entry_vanishes_before_wait(self):
+        """clear_session during card send must not look like inactivity timeout."""
+        from approval import clarify_gateway as cm
+
+        cm.register("idRace", "skRace", "Q?", ["A"])
+        assert cm.clear_session("skRace") == 1
+        result = cm.wait_for_response("idRace", timeout=10.0)
+        assert result == cm.CANCELLED
+
+    def test_wait_returns_cancelled_when_event_set_without_response(self):
+        """Event fired with no answer = cleanup, not timeout."""
+        from approval import clarify_gateway as cm
+
+        cm.register("idRace2", "skRace2", "Q?", ["A"])
+        with cm._lock:
+            entry = cm._entries.get("idRace2")
+        assert entry is not None
+        entry.event.set()
+        result = cm.wait_for_response("idRace2", timeout=10.0)
+        assert result == cm.CANCELLED
+
+    def test_wait_returns_cancelled_on_real_cancel(self):
+        """[owner] B17: clear_session during the wait is a genuine cancel."""
+        from approval import clarify_gateway as cm
+
+        cm.register("idCancel", "skCancel", "Q?", ["A"])
+
+        def canceller():
+            time.sleep(0.05)
+            cm.clear_session("skCancel")
+
+        threading.Thread(target=canceller).start()
+        result = cm.wait_for_response("idCancel", timeout=10.0)
+        assert result == cm.CANCELLED
+
+    def test_wait_returns_empty_string_answer_not_cancelled(self):
+        """[owner] B17: a submitted empty free-text answer resolves to "", not CANCELLED."""
+        from approval import clarify_gateway as cm
+
+        cm.register("idEmpty", "skEmpty", "Other value?", None)
+
+        def resolver():
+            time.sleep(0.05)
+            cm.resolve_gateway_clarify("idEmpty", "")
+
+        threading.Thread(target=resolver).start()
+        result = cm.wait_for_response("idEmpty", timeout=10.0)
+        assert result == ""
+        assert result != cm.CANCELLED
+
+    def test_whitespace_typed_reply_resolves_open_ended_clarify(self):
+        """[owner] B17: the text-intercept path also resolves (not cancels) on ""."""
+        from approval import clarify_gateway as cm
+
+        cm.register("idWs", "skWs", "Free form?", None)
+        assert cm.attempt_text_response("idWs", "   ") == cm.TEXT_RESOLVED
+        result = cm.wait_for_response("idWs", timeout=10.0)
+        assert result == ""
+        assert result != cm.CANCELLED
+
+    def test_wait_returns_none_on_genuine_deadline_timeout(self):
+        """A real user-inactivity deadline still returns None."""
+        from approval import clarify_gateway as cm
+
+        cm.register("idDeadline", "skDeadline", "Q?", ["A"])
+        result = cm.wait_for_response("idDeadline", timeout=0.2)
+        assert result is None
+
+
 class TestCoverageGaps:
     """Cover remaining branches: unknown-id wait, timeout config exception."""
 
     def setup_method(self):
         _clear_clarify_state()
 
-    def test_wait_for_response_unknown_id_returns_none(self):
-        """wait_for_response on a non-existent id returns None immediately."""
+    # [owner] B17: unknown / already-cleared id returns CANCELLED (CLARIFY_STOP_SENTINEL)
+    def test_wait_for_response_unknown_id_returns_cancelled(self):
+        """Unknown / already-cleared id is cleanup, not inactivity timeout."""
         from approval import clarify_gateway as cm
+        from tools.clarify_tool import CLARIFY_STOP_SENTINEL
 
-        assert cm.wait_for_response("nonexistent-id", timeout=0.1) is None
+        result = cm.wait_for_response("nonexistent-id", timeout=0.1)
+        assert result == cm.CANCELLED
+        assert result == CLARIFY_STOP_SENTINEL
 
 
     def test_get_clarify_timeout_exception_returns_default(self, monkeypatch):

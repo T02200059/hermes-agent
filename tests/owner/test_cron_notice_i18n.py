@@ -284,13 +284,13 @@ def test_deliver_result_hook_translates_for_zh(use_language, monkeypatch):
     sent: list[str] = []
 
     job = {"id": "ab12cd34", "name": "Morning brief", "deliver": "feishu"}
-    monkeypatch.setattr(delivery, "_resolve_delivery_targets", lambda job, for_failure=False: [
+    monkeypatch.setattr(delivery, "_resolve_delivery_targets", lambda job, for_failure=False, **kwargs: [
         {"platform": "feishu", "chat_id": "oc_test", "thread_id": None}
     ])
     monkeypatch.setattr(delivery, "_unresolved_delivery_outcome", lambda *a, **k: None)
-    monkeypatch.setattr(delivery, "_cron_delivery_notify_enabled", lambda cfg: True)
-    monkeypatch.setattr(delivery, "_cron_mirror_delivery_enabled", lambda job, cfg: False)
-    monkeypatch.setattr(delivery, "_redact_cron_payload", lambda text, _label: text)
+    monkeypatch.setattr(delivery, "_cron_delivery_notify_enabled", lambda *a, **k: True)
+    monkeypatch.setattr(delivery, "_cron_mirror_delivery_enabled", lambda *a, **k: False)
+    monkeypatch.setattr(delivery, "_redact_cron_payload", lambda text, *a, **k: text)
     monkeypatch.setattr(delivery, "_record_delivery_verification", lambda *a, **k: None)
     monkeypatch.setattr(
         "gateway.config.load_gateway_config",

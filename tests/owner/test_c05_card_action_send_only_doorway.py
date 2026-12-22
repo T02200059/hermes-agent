@@ -38,10 +38,9 @@ def _make_server(monkeypatch, adapter, card_handler):
             None,
         )
     )
-    monkeypatch.setattr(api_mod, "_owner_inbound_profile_rejection", lambda body: None)
+    monkeypatch.setattr("owner.gateway.api_server_extensions._inbound_profile_rejection", lambda body: None)
     monkeypatch.setattr(
-        api_mod,
-        "_owner_import",
+        "owner.gateway.api_server_extensions.owner_import",
         lambda mod, name: {
             "_get_inprocess_feishu_adapter": (lambda: adapter),
             "send_only_gate_rejection": send_only_gate_rejection,
@@ -106,10 +105,9 @@ async def test_card_action_gate_fails_closed_without_owner_checker(monkeypatch):
     server._read_json_body = AsyncMock(
         return_value=({"open_id": "ou_a", "target_profile": "yangtb"}, None)
     )
-    monkeypatch.setattr(api_mod, "_owner_inbound_profile_rejection", lambda body: None)
+    monkeypatch.setattr("owner.gateway.api_server_extensions._inbound_profile_rejection", lambda body: None)
     monkeypatch.setattr(
-        api_mod,
-        "_owner_import",
+        "owner.gateway.api_server_extensions.owner_import",
         lambda mod, name: (lambda: hub_adapter)
         if name == "_get_inprocess_feishu_adapter"
         else None,

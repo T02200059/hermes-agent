@@ -20,7 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import yaml
+from owner import yaml_compat as yaml
 
 from owner.sync.config import SyncConfig
 from owner.sync.models import FingerprintMatch, UpstreamCommit
