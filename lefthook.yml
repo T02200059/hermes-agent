@@ -57,6 +57,9 @@ pre-commit:
       run: python3 owner/validation/check_owner_markers.py --staged
 
 pre-push:
+  # [owner] 个人私有 fork（gitlab/origin）推送跳过上游 PR 级全仓 code_health/desktop 扫描；
+  # 提交质量由 pre-commit（ruff / move shims / oxlint / Check 8）与 tests/owner/ 保障。
+  skip: true
   jobs:
     - name: fast changed-files lint, typecheck, and guards
       use_stdin: true
