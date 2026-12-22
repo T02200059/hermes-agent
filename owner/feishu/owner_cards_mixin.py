@@ -19,8 +19,12 @@ FeishuAdapter)`` 动态子类 + 替换 ``platform_registry`` 的 ``adapter_facto
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
+from datetime import datetime
 import json
 import logging
+import threading
+from types import SimpleNamespace
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -134,6 +138,84 @@ class OwnerCardsMixin:
                 logger.debug("[Feishu] owner user_store init failed", exc_info=True)
                 return None
         return store
+
+    @property
+    def _bot_menu_dedup(self) -> dict:
+        val = self.__dict__.get("_owner_bot_menu_dedup")
+        if val is None:
+            val = {}
+            self.__dict__["_owner_bot_menu_dedup"] = val
+        return val
+
+    @_bot_menu_dedup.setter
+    def _bot_menu_dedup(self, value: dict) -> None:
+        self.__dict__["_owner_bot_menu_dedup"] = value
+
+    @property
+    def _bot_menu_event_ids(self) -> dict:
+        val = self.__dict__.get("_owner_bot_menu_event_ids")
+        if val is None:
+            val = {}
+            self.__dict__["_owner_bot_menu_event_ids"] = val
+        return val
+
+    @_bot_menu_event_ids.setter
+    def _bot_menu_event_ids(self, value: dict) -> None:
+        self.__dict__["_owner_bot_menu_event_ids"] = value
+
+    @property
+    def _bot_menu_dedup_lock(self) -> threading.Lock:
+        val = self.__dict__.get("_owner_bot_menu_dedup_lock")
+        if val is None:
+            val = threading.Lock()
+            self.__dict__["_owner_bot_menu_dedup_lock"] = val
+        return val
+
+    @_bot_menu_dedup_lock.setter
+    def _bot_menu_dedup_lock(self, value: Any) -> None:
+        self.__dict__["_owner_bot_menu_dedup_lock"] = value
+
+    @property
+    def _card_send_locks(self) -> OrderedDict:
+        val = self.__dict__.get("_owner_card_send_locks")
+        if val is None:
+            val = OrderedDict()
+            self.__dict__["_owner_card_send_locks"] = val
+        return val
+
+    @_card_send_locks.setter
+    def _card_send_locks(self, value: OrderedDict) -> None:
+        self.__dict__["_owner_card_send_locks"] = value
+
+    @property
+    def _model_picker_state(self) -> dict:
+        val = self.__dict__.get("_owner_model_picker_state")
+        if val is None:
+            val = {}
+            self.__dict__["_owner_model_picker_state"] = val
+        return val
+
+    @_model_picker_state.setter
+    def _model_picker_state(self, value: dict) -> None:
+        self.__dict__["_owner_model_picker_state"] = value
+
+    def _resolve_source_chat_type(
+        self, *, chat_info: dict[str, Any], event_chat_type: str
+    ) -> str:
+        """兼容新版飞书插件（已将 resolve_source_chat_type 抽到 cards.authz）。"""
+        try:
+            from owner.plugin_bridge import plugin_module
+
+            cards_mod = plugin_module("feishu", "cards")
+            fn = getattr(cards_mod, "resolve_source_chat_type", None) if cards_mod else None
+            if callable(fn):
+                return fn(chat_info=chat_info, event_chat_type=event_chat_type)
+        except Exception:
+            logger.debug("[Feishu] owner _resolve_source_chat_type delegate failed", exc_info=True)
+        resolved = str((chat_info or {}).get("type") or "").strip().lower()
+        if resolved in {"group", "forum"}:
+            return resolved
+        return "dm" if event_chat_type == "p2p" else "group"
 
     # ── DP1：关闭插件自带的 channel_prompts ──────────────────────────────
     def _resolve_channel_prompt(self, chat_id: str, parent_id: Optional[str] = None) -> Optional[str]:
@@ -457,6 +539,284 @@ class OwnerCardsMixin:
                 logger.error("[Feishu] send_only connect failed: %s", exc, exc_info=True)
                 return False
         return await super().connect(*args, **kwargs)
+
+    # ── C05：多 profile 入站路由（Hub → 子容器）与转发注入（子容器 doorway）────
+    async def _dispatch_inbound_event(self, event: Any) -> None:
+        """Hub 入站消息先经 C05 profile routing；已路由（或路由失败已通知）则不落 Hub 本地。
+
+        仅在非 ``send_only`` 且携带原始 SDK ``raw_message`` 时触发，避免子容器
+        ``inject_inbound`` / ``/v1/feishu/inbound`` 注入事件再次外发死循环。
+        """
+        raw = getattr(event, "raw_message", None)
+        if getattr(self, "_connection_mode", "") != "send_only" and raw is not None:
+            try:
+                from owner.feishu.profile_routing import try_route_inbound_message
+            except Exception:
+                try_route_inbound_message = None
+            if try_route_inbound_message is not None:
+                raw_ev = getattr(raw, "event", None)
+                raw_msg = getattr(raw_ev, "message", None) if raw_ev is not None else None
+                raw_sender = getattr(raw_ev, "sender", None) if raw_ev is not None else None
+                sender_id = getattr(raw_sender, "sender_id", None) if raw_sender is not None else None
+                source = getattr(event, "source", None)
+
+                open_id = str(getattr(sender_id, "open_id", None) or "").strip()
+                user_id = str(getattr(sender_id, "user_id", None) or "").strip()
+                union_id = str(getattr(sender_id, "union_id", None) or "").strip()
+                if not open_id and source is not None:
+                    # 兜底：从 source.user_id / user_id_alt 中识别 ou_*
+                    for cand in (getattr(source, "user_id", None), getattr(source, "user_id_alt", None)):
+                        s = str(cand or "").strip()
+                        if s.startswith("ou_"):
+                            open_id = s
+                            break
+                chat_id = str(
+                    getattr(raw_msg, "chat_id", None)
+                    or (getattr(source, "chat_id", None) if source is not None else None)
+                    or ""
+                ).strip()
+                raw_chat_type = str(getattr(raw_msg, "chat_type", None) or "").strip()
+                if not raw_chat_type and source is not None:
+                    src_ct = str(getattr(source, "chat_type", "") or "").strip().lower()
+                    raw_chat_type = "p2p" if src_ct in ("dm", "p2p") else (src_ct or "group")
+                msg_type_obj = getattr(event, "message_type", None)
+                msg_type_str = (
+                    msg_type_obj.value if hasattr(msg_type_obj, "value") else str(msg_type_obj or "text")
+                )
+                is_bot = bool(getattr(source, "is_bot", False)) if source is not None else False
+                thread_id = getattr(source, "thread_id", None) if source is not None else None
+                routed = await try_route_inbound_message(
+                    self,
+                    chat_id=chat_id,
+                    open_id=open_id,
+                    chat_type=raw_chat_type or "p2p",
+                    text=str(getattr(event, "text", "") or ""),
+                    message_id=getattr(event, "message_id", None),
+                    message_type=msg_type_str,
+                    user_id=user_id,
+                    union_id=union_id,
+                    is_bot=is_bot,
+                    thread_id=thread_id,
+                    reply_to_message_id=getattr(event, "reply_to_message_id", None),
+                    reply_to_text=getattr(event, "reply_to_text", None),
+                    raw_message_type=str(getattr(raw_msg, "message_type", None) or ""),
+                    raw_content=str(getattr(raw_msg, "content", None) or ""),
+                    media_expected=bool(getattr(event, "media_urls", None)),
+                )
+                if routed:
+                    return
+        await super()._dispatch_inbound_event(event)
+
+    async def _dispatch_synthetic_event(
+        self,
+        *,
+        text: str,
+        message_type: Any,
+        chat_id: str,
+        sender_id: Any,
+        event_chat_type: str,
+        raw_message: Any,
+        message_id: str,
+    ) -> None:
+        """Hub 合成事件（reaction / 未被 owner 拦截的卡片点击）同样走 C05 profile routing。"""
+        if getattr(self, "_connection_mode", "") != "send_only":
+            try:
+                from owner.feishu.profile_routing import try_route_inbound_message
+            except Exception:
+                try_route_inbound_message = None
+            if try_route_inbound_message is not None:
+                open_id = str(getattr(sender_id, "open_id", None) or "").strip()
+                msg_type_str = (
+                    message_type.value if hasattr(message_type, "value") else str(message_type or "text")
+                )
+                routed = await try_route_inbound_message(
+                    self,
+                    chat_id=chat_id,
+                    open_id=open_id,
+                    chat_type=event_chat_type,
+                    text=text,
+                    message_id=message_id or None,
+                    message_type=msg_type_str,
+                    user_id=str(getattr(sender_id, "user_id", None) or "").strip(),
+                    union_id=str(getattr(sender_id, "union_id", None) or "").strip(),
+                    is_bot=False,
+                    thread_id=None,
+                    reply_to_message_id=None,
+                    reply_to_text=None,
+                )
+                if routed:
+                    return
+        await super()._dispatch_synthetic_event(
+            text=text,
+            message_type=message_type,
+            chat_id=chat_id,
+            sender_id=sender_id,
+            event_chat_type=event_chat_type,
+            raw_message=raw_message,
+            message_id=message_id,
+        )
+
+    async def inject_inbound(
+        self,
+        *,
+        text: str,
+        open_id: str,
+        chat_id: str = "",
+        chat_type: str = "p2p",
+        message_id: Optional[str] = None,
+        message_type: str = "text",
+        user_id: str = "",
+        union_id: str = "",
+        is_bot: bool = False,
+        thread_id: Optional[str] = None,
+        reply_to_message_id: Optional[str] = None,
+        reply_to_text: Optional[str] = None,
+        raw_message_type: str = "",
+        raw_content: str = "",
+        media_expected: bool = False,
+    ) -> None:
+        """C05: 将 Hub 转发来的入站消息送入本容器原生入站管线。"""
+        event = await self.build_forwarded_inbound_event(
+            text=text,
+            open_id=open_id,
+            chat_id=chat_id,
+            chat_type=chat_type,
+            message_id=message_id,
+            message_type=message_type,
+            user_id=user_id,
+            union_id=union_id,
+            is_bot=is_bot,
+            thread_id=thread_id,
+            reply_to_message_id=reply_to_message_id,
+            reply_to_text=reply_to_text,
+            raw_message_type=raw_message_type,
+            raw_content=raw_content,
+            media_expected=media_expected,
+        )
+        if event is not None:
+            await self._dispatch_inbound_event(event)
+
+    async def build_forwarded_inbound_event(
+        self,
+        *,
+        text: str,
+        open_id: str,
+        chat_id: str = "",
+        chat_type: str = "p2p",
+        message_id: Optional[str] = None,
+        message_type: str = "text",
+        user_id: str = "",
+        union_id: str = "",
+        is_bot: bool = False,
+        thread_id: Optional[str] = None,
+        reply_to_message_id: Optional[str] = None,
+        reply_to_text: Optional[str] = None,
+        raw_message_type: str = "",
+        raw_content: str = "",
+        media_expected: bool = False,
+        defer_media: bool = False,
+    ) -> Any:
+        """C05: 由 ``/v1/feishu/inbound`` RPC 载荷重建 ``MessageEvent``。
+
+        ``defer_media=True`` 仅做信封校验与源信息解析，不下载媒体，以便 HTTP 202 快速返回。
+        """
+        from gateway.platforms.base import MessageEvent, MessageType
+
+        if (not text or not text.strip()) and not media_expected:
+            return None
+
+        is_dm = (chat_type or "").strip().lower() in ("p2p", "dm")
+        src_chat_type = "dm" if is_dm else "group"
+        src_chat_id = chat_id or (open_id if is_dm else "")
+        if not src_chat_id:
+            logger.warning(
+                "[Feishu] inject_inbound: no chat_id/open_id available; dropping"
+            )
+            return None
+
+        chat_name = "Feishu DM" if is_dm else src_chat_id
+        if not is_dm:
+            try:
+                info = await self.get_chat_info(src_chat_id)
+                chat_name = info.get("name") or src_chat_id
+            except Exception:
+                pass
+
+        sender_profile = await self._resolve_sender_profile(
+            SimpleNamespace(
+                open_id=open_id or None,
+                user_id=user_id or None,
+                union_id=union_id or None,
+            ),
+            is_bot=is_bot,
+        )
+        source = self.build_source(
+            chat_id=src_chat_id,
+            chat_name=chat_name,
+            chat_type=src_chat_type,
+            user_id=sender_profile["user_id"],
+            user_name=sender_profile["user_name"],
+            thread_id=thread_id,
+            user_id_alt=sender_profile["user_id_alt"],
+            is_bot=is_bot,
+            message_id=message_id,
+        )
+
+        try:
+            resolved_message_type = MessageType(str(message_type or "text"))
+        except ValueError:
+            resolved_message_type = MessageType.TEXT
+
+        media_urls: list[str] = []
+        media_types: list[str] = []
+        media_text_inlined: list[bool] = []
+        if media_expected:
+            if not message_id or not raw_message_type or not raw_content:
+                raise ValueError(
+                    "forwarded Feishu media requires message_id, "
+                    "raw_message_type, and raw_content"
+                )
+            if not defer_media:
+                media_message = SimpleNamespace(
+                    message_id=message_id,
+                    message_type=raw_message_type,
+                    content=raw_content,
+                    mentions=None,
+                )
+                (
+                    extracted_text,
+                    extracted_type,
+                    media_urls,
+                    media_types,
+                    media_text_inlined,
+                    _mentions,
+                ) = await self._extract_message_content(media_message)
+                if not media_urls:
+                    raise RuntimeError(
+                        f"failed to rehydrate forwarded Feishu media for {message_id}"
+                    )
+                resolved_message_type = extracted_type
+                if not text or not text.strip():
+                    text = extracted_text
+
+        event = MessageEvent(
+            text=text,
+            message_type=resolved_message_type,
+            source=source,
+            message_id=message_id,
+            media_urls=media_urls,
+            media_types=media_types,
+            media_text_inlined=media_text_inlined,
+            reply_to_message_id=reply_to_message_id,
+            reply_to_text=reply_to_text,
+            timestamp=datetime.now(),
+        )
+        logger.info(
+            "[Feishu] inject_inbound: dispatching routed message (chat_type=%s, "
+            "chat_id=%s, open_id=%s, has_msg_id=%s)",
+            src_chat_type, src_chat_id, open_id, bool(message_id),
+        )
+        return event
 
     # ── C25：飞书编辑次数上限 (230072 / 230075) 置 rotate=True ─────────────────
     async def edit_message(

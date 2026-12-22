@@ -164,12 +164,16 @@ def register(ctx) -> None:
     # note_retrying / drop_state). Idempotent, fail-open; no-op if the plugin is not
     # loaded yet (re-applied when the adapter is installed).
     try:
-        from owner.feishu.adapter_patches import apply_all as _apply_feishu_adapter_patches
+        from owner.feishu.adapter_patches import (
+            apply_all as _apply_feishu_adapter_patches,
+            install_deferred_register_hook as _install_feishu_register_hook,
+        )
 
+        _install_feishu_register_hook()
         if _apply_feishu_adapter_patches():
             logger.debug("owner: feishu plugin adapter structural patches applied")
         else:
-            logger.debug("owner: feishu plugin adapter patches deferred (plugin not loaded yet)")
+            logger.debug("owner: feishu plugin adapter patches armed via PlatformRegistry.register hook")
     except Exception:
         logger.warning("owner: feishu adapter structural patches failed", exc_info=True)
 
@@ -187,12 +191,16 @@ def register(ctx) -> None:
     # [owner] A1-7: qqbot plugin B15 runtime patch (rebuild _http_client on reconnect).
     # Idempotent, fail-open; no-op if qqbot plugin is not loaded.
     try:
-        from owner.patches.qqbot_adapter_patches import apply_all as _apply_qqbot_patches
+        from owner.patches.qqbot_adapter_patches import (
+            apply_all as _apply_qqbot_patches,
+            install_deferred_register_hook as _install_qqbot_register_hook,
+        )
 
+        _install_qqbot_register_hook()
         if _apply_qqbot_patches():
             logger.debug("owner: qqbot plugin B15 patch applied")
         else:
-            logger.debug("owner: qqbot plugin B15 patch deferred (plugin not loaded yet)")
+            logger.debug("owner: qqbot plugin B15 patch armed via PlatformRegistry.register hook")
     except Exception:
         logger.warning("owner: qqbot B15 patch failed", exc_info=True)
 

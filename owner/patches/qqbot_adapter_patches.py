@@ -92,6 +92,40 @@ def apply_b15_http_rebuild_patch() -> bool:
         return False
 
 
+_REGISTRY_HOOK_ATTR = "_owner_qqbot_register_hook_installed"
+
+
+def install_deferred_register_hook() -> bool:
+    """挂接 ``PlatformRegistry.register``：在 ``qqbot`` 插件晚于 ``owner-extensions`` 加载时自动补挂 B15。"""
+    try:
+        from gateway.platform_registry import PlatformRegistry
+
+        if getattr(PlatformRegistry, _REGISTRY_HOOK_ATTR, False):
+            return True
+
+        orig_register = PlatformRegistry.register
+
+        def _owner_qqbot_register(self, entry, *, scope=None):
+            result = orig_register(self, entry, scope=scope)
+            if getattr(entry, "name", None) == "qqbot":
+                try:
+                    apply_all()
+                except Exception:
+                    logger.debug(
+                        "owner: deferred qqbot B15 patch failed on register",
+                        exc_info=True,
+                    )
+            return result
+
+        PlatformRegistry.register = _owner_qqbot_register  # type: ignore[method-assign]
+        setattr(PlatformRegistry, _REGISTRY_HOOK_ATTR, True)
+        logger.debug("owner: installed deferred PlatformRegistry.register hook for qqbot")
+        return True
+    except Exception:
+        logger.debug("owner: qqbot install_deferred_register_hook skipped (fail-open)", exc_info=True)
+        return False
+
+
 def apply_all() -> bool:
     """应用全部 QQ 插件运行期补丁。"""
     return apply_b15_http_rebuild_patch()

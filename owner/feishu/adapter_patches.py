@@ -196,7 +196,7 @@ def apply_ws_reconnect_patch() -> bool:
         return False
 
 
-def install_owner_adapter() -> bool:
+def install_owner_adapter(entry=None) -> bool:
     """A1-4 机制 A：``OwnerFeishuAdapter(OwnerCardsMixin, FeishuAdapter)`` 动态子类，
     并替换 ``platform_registry.get("feishu").adapter_factory``（幂等、fail-open）。
 
@@ -209,22 +209,22 @@ def install_owner_adapter() -> bool:
         from owner.feishu.owner_cards_mixin import OwnerCardsMixin
         from owner.plugin_bridge import plugin_module
 
-        adapter_mod = plugin_module("feishu", "adapter")
-        if adapter_mod is None:
-            return False
-        plugin_cls = getattr(adapter_mod, "FeishuAdapter", None)
-        if not isinstance(plugin_cls, type):
-            return False
-        entry = platform_registry.get("feishu")
+        if entry is None:
+            entry = platform_registry.get("feishu")
         if entry is None:
             return False
+
         current = getattr(entry, "adapter_factory", None)
-        if (
-            isinstance(current, type)
-            and issubclass(current, OwnerCardsMixin)
-            and issubclass(current, plugin_cls)
-        ):
+        if isinstance(current, type) and issubclass(current, OwnerCardsMixin):
             return True
+
+        plugin_cls = current if isinstance(current, type) else None
+        if plugin_cls is None:
+            adapter_mod = plugin_module("feishu", "adapter")
+            plugin_cls = getattr(adapter_mod, "FeishuAdapter", None) if adapter_mod is not None else None
+        if not isinstance(plugin_cls, type):
+            return False
+
         owner_cls = type(
             "OwnerFeishuAdapter",
             (OwnerCardsMixin, plugin_cls),
@@ -238,9 +238,49 @@ def install_owner_adapter() -> bool:
         return False
 
 
-def apply_all() -> bool:
-    """应用全部结构性补丁并安装 owner 适配器子类；插件未加载时返回 False（可稍后重试）。"""
+_REGISTRY_HOOK_ATTR = "_owner_feishu_register_hook_installed"
+
+
+def install_deferred_register_hook() -> bool:
+    """挂接 ``PlatformRegistry.register``：在 ``feishu`` 插件晚于 ``owner-extensions`` 加载
+    （或通过 deferred loader 首次实例化 / 重载）时自动同步补挂全部补丁与 ``OwnerFeishuAdapter``。
+
+    背景：``plugins_discovery`` 先扫 bundled（含 ``plugins/owner-extensions``），再扫 user
+    （``$HERMES_HOME/plugins/feishu``）。若仅在 ``owner-extensions.register()`` 调一次
+    ``apply_all()``，在 node010 上会因 ``feishu`` 尚未加载而静默跳过。
+    """
+    try:
+        from gateway.platform_registry import PlatformRegistry
+
+        if getattr(PlatformRegistry, _REGISTRY_HOOK_ATTR, False):
+            return True
+
+        orig_register = PlatformRegistry.register
+
+        def _owner_feishu_register(self, entry, *, scope=None):
+            result = orig_register(self, entry, scope=scope)
+            if getattr(entry, "name", None) == "feishu":
+                try:
+                    apply_all(entry=entry)
+                except Exception:
+                    logger.debug(
+                        "owner: deferred feishu adapter patches failed on register",
+                        exc_info=True,
+                    )
+            return result
+
+        PlatformRegistry.register = _owner_feishu_register  # type: ignore[method-assign]
+        setattr(PlatformRegistry, _REGISTRY_HOOK_ATTR, True)
+        logger.debug("owner: installed deferred PlatformRegistry.register hook for feishu")
+        return True
+    except Exception:
+        logger.debug("owner: install_deferred_register_hook skipped (fail-open)", exc_info=True)
+        return False
+
+
+def apply_all(*, entry=None) -> bool:
+    """应用全部结构性补丁并安装 owner 适配器子类；插件未加载时返回 False（可由 register 钩子补挂）。"""
     ok_mf = apply_merge_forward_patch()
     ok_ws = apply_ws_reconnect_patch()
-    ok_owner = install_owner_adapter()
+    ok_owner = install_owner_adapter(entry=entry)
     return ok_mf and ok_ws and ok_owner
