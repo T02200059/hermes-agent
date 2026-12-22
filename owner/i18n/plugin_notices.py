@@ -34,6 +34,10 @@ def _zh_names(names: str) -> str:
     return text.replace(", ", "、")
 
 
+def _detail_suffix(detail: str) -> str:
+    return f"（{detail}）" if detail else ""
+
+
 _TEMPLATES: Sequence[_Template] = (
     (
         re.compile(
@@ -43,6 +47,39 @@ _TEMPLATES: Sequence[_Template] = (
         lambda m: (
             f"✓ 插件已自动更新：{_zh_names(m.group('names'))}。"
             f"如需关闭，请运行 `{m.group('command')}`。"
+        ),
+    ),
+    (
+        re.compile(
+            r"^Plugin update for (?P<name>\S+) needs your review; nothing was changed\. "
+            r"Run `hermes plugins update (?P=name)` in a terminal\. \((?P<detail>.*)\)$"
+        ),
+        lambda m: (
+            f"插件 {m.group('name')} 的更新需要你审核，未做任何更改。"
+            f"请在终端中运行 `hermes plugins update {m.group('name')}`。"
+            f"{_detail_suffix(m.group('detail'))}"
+        ),
+    ),
+    (
+        re.compile(
+            r"^Plugin update for (?P<name>\S+) needs a newer Hermes; nothing was changed\. "
+            r"Run `hermes update`, and it applies on the next check\. \((?P<detail>.*)\)$"
+        ),
+        lambda m: (
+            f"插件 {m.group('name')} 的更新需要更新版本的 Hermes，未做任何更改。"
+            f"请运行 `hermes update`，它会在下次检查时应用。{_detail_suffix(m.group('detail'))}"
+        ),
+    ),
+    (
+        re.compile(
+            r"^Plugin update for (?P<name>\S+) could not be applied automatically\. "
+            r"Run `hermes plugins update (?P=name)` in a terminal to see why\. "
+            r"\((?P<detail>.*)\)$"
+        ),
+        lambda m: (
+            f"插件 {m.group('name')} 的更新无法自动应用。"
+            f"请在终端中运行 `hermes plugins update {m.group('name')}` 查看原因。"
+            f"{_detail_suffix(m.group('detail'))}"
         ),
     ),
 )

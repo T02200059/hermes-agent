@@ -83,6 +83,13 @@ def test_gave_up_zh(use_language):
     assert "5" in zh
 
 
+def test_compaction_complete_zh(use_language):
+    use_language("zh")
+    assert translate_diagnostic_notice(
+        "✓ Context compaction complete — continuing turn..."
+    ) == "✓ 上下文压缩完成 — 继续本轮…"
+
+
 def test_en_passthrough(use_language):
     use_language("en")
     assert translate_diagnostic_notice(USER_LADDER) == USER_LADDER

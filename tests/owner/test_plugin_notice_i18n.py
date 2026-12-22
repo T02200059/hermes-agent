@@ -79,6 +79,34 @@ def test_cadence_notice_lines_round_trip(use_language):
     )
 
 
+def test_told_once_lines_zh_keep_name_command_and_detail(use_language):
+    use_language("zh")
+    review = (
+        "Plugin update for notes needs your review; nothing was changed. "
+        "Run `hermes plugins update notes` in a terminal. (New hook)"
+    )
+    assert translate_plugin_notice(review) == (
+        "插件 notes 的更新需要你审核，未做任何更改。"
+        "请在终端中运行 `hermes plugins update notes`。（New hook）"
+    )
+    newer = (
+        "Plugin update for demo needs a newer Hermes; nothing was changed. "
+        "Run `hermes update`, and it applies on the next check. (requires_hermes: 2.0)"
+    )
+    assert translate_plugin_notice(newer) == (
+        "插件 demo 的更新需要更新版本的 Hermes，未做任何更改。"
+        "请运行 `hermes update`，它会在下次检查时应用。（requires_hermes: 2.0）"
+    )
+    failed = (
+        "Plugin update for demo could not be applied automatically. "
+        "Run `hermes plugins update demo` in a terminal to see why. (RuntimeError: boom)"
+    )
+    assert translate_plugin_notice(failed) == (
+        "插件 demo 的更新无法自动应用。"
+        "请在终端中运行 `hermes plugins update demo` 查看原因。（RuntimeError: boom）"
+    )
+
+
 def test_startup_warning_hook_translates_cli_and_notice_paths(use_language):
     use_language("zh")
     from agent.status_output import StatusOutputMixin

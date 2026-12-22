@@ -64,11 +64,11 @@ def config_set_live_note(key: str) -> Optional[str]:
     # that installs it), now instead of at the next turn someone sees.
     from hermes_cli.left_core_migration import claim_kept_notices
     kept = claim_kept_notices()
-    # [owner] plugin auto-update notice display i18n (see owner/i18n/plugin_notices.py)
+    # [owner] plugin auto-update notice display i18n (see owner/i18n/agent_notices.py)
     try:
-        from owner.i18n.plugin_notices import translate_plugin_notice
+        from owner.i18n.agent_notices import translate_agent_notice
 
-        kept = [translate_plugin_notice(n) or n for n in kept]
+        kept = [translate_agent_notice(n) or n for n in kept]
     except Exception:
         pass
     lines = [f"  {notice}" for notice in kept]

@@ -184,6 +184,10 @@ def _templates() -> Sequence[_Template]:
             ),
             lambda m: f"↻ 模型只返回了推理、没有最终答案 — 正在请它继续（{m.group(1)}/3）",
         ),
+        (
+            re.compile(r"^✓ Context compaction complete — continuing turn\.\.\.$"),
+            lambda m: "✓ 上下文压缩完成 — 继续本轮…",
+        ),
     )
 
 

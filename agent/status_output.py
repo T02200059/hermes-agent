@@ -139,11 +139,11 @@ class StatusOutputMixin:
         messaging gateway wires its callbacks per turn, after init, so a notice raised before then waits
         for :meth:`_replay_startup_warnings` on the first turn."""
         message = message.strip()
-        # [owner] plugin auto-update notice display i18n (see owner/i18n/plugin_notices.py)
+        # [owner] startup/plugin notice display i18n (see owner/i18n/agent_notices.py)
         try:
-            from owner.i18n.plugin_notices import translate_plugin_notice
+            from owner.i18n.agent_notices import translate_agent_notice
 
-            message = translate_plugin_notice(message) or message
+            message = translate_agent_notice(message) or message
         except Exception:
             pass
         if (getattr(self, "platform", None) or "cli") == "cli":
@@ -223,6 +223,17 @@ class StatusOutputMixin:
     def _emit_notice(self, notice: AgentNotice) -> None:
         """Fire a structured ``AgentNotice`` to the active driver (TUI / CLI). The annotation is the
         contract the plugin host uses to rebuild a notice a hosted provider sent over the wire."""
+        # [owner] AgentNotice display i18n (see owner/i18n/agent_notices.py)
+        try:
+            from dataclasses import replace
+
+            from owner.i18n.agent_notices import translate_agent_notice
+
+            text = translate_agent_notice(getattr(notice, "text", ""))
+            if text and text != getattr(notice, "text", None):
+                notice = replace(notice, text=text)
+        except Exception:
+            pass
         self._call_callback("notice_callback", notice, origin="_emit_notice")
 
     def _emit_notice_clear(self, key: str, *, scope: str | None = None) -> None:
