@@ -1,10 +1,10 @@
-# ─── v2 上游同步锚点文件（D2 红线）───
+# ─── v3 上游同步锚点文件（D2 红线）───
 #
 # 语义（owner/sync/classifier.py::_check_d2）：上游 commit 触及下列任一文件
 # 即触发红线 → MANUAL_REVIEW。锚点应是「owner 逻辑本体 / 官方树内的 owner seam」——
 # 这些文件被上游改动时几乎必然需要人工解冲。
 #
-# 选取原则（与老 owner 分支 anchors.yaml 的口径一致，数据换 v2 实态）：
+# 选取原则：
 #   a. owner/ 下的核心运行时模块（上游历史从不触碰，出现即异常）；
 #   b. 官方文件内的 owner 薄胶水 seam（上游重构极易冲掉）。
 # D3（重度侵入官方文件，来自配置 d3_heavily_intruded_files）与 D2 互补：

@@ -85,7 +85,7 @@ class MergeResult:
 
 @dataclass
 class HealthCheckResult:
-    """Result of running the D6 health-check script (v2: scan_gaps.py)."""
+    """Result of running the D6 health-check script (v3: scan_gaps.py)."""
 
     exit_code: int  # 0=passed, 1=failed
     passed: bool

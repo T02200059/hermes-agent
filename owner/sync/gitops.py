@@ -141,7 +141,7 @@ class GitOps:
         """Return True when the tracked tree has no uncommitted changes.
 
         Uses ``git status --porcelain -uno``: untracked files are ignored.
-        Rationale (v2 移植适配，2026-12-03)：本工作区长期持有数十个未跟踪的
+        Rationale（移植适配）：本工作区长期持有数十个未跟踪的
         本地运维脚本（owner/scripts/*.py 等），它们是有意的常驻状态而非合并
         障碍；若计入 untracked，预检将永远 SKIPPED。真正的路径冲突不会静默——
         上游新增同名文件时 ``git merge`` 会以

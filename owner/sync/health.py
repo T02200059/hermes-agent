@@ -2,7 +2,7 @@
 
 Both stages run while the merge is staged (``git merge --no-commit`` has
 updated the working tree but HEAD is unchanged). The health checker shells
-out to the configured health-check script (D6; on v2 this is
+out to the configured health-check script (D6; on v3 this is
 ``owner/scripts/scan_gaps.py``) and ``pytest tests/owner/``
 (D7), capturing exit codes and stdout for the report.
 
