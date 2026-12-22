@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-_VALID_MODES = frozenset({"auto", "native", "text"})
+_VALID_MODES = frozenset({"auto", "native", "text", "prefer-native"})  # [owner] 收录 prefer-native 模式
 
 
 # Extensions extract_image_refs() auto-attaches. Documents/archives are excluded:
@@ -511,12 +511,14 @@ def decide_image_input_mode(
     """Return ``"native"`` or ``"text"`` for the given turn (``cfg`` None behaves as
     auto; ``requested_provider`` is the identity before runtime canonicalization)."""
     mode_cfg = _coerce_mode(_dict_or_empty(_dict_or_empty(cfg).get("agent")).get("image_input_mode"))
+    extra = {"requested_provider": requested_provider} if requested_provider else {}
+    # [owner] prefer-native 分支:主模型 supports_vision 优先,显式 aux 仅兜底
+    if mode_cfg == "prefer-native":
+        return "native" if _lookup_supports_vision(provider, model, cfg, **extra) is True else "text"
     if mode_cfg != "auto":
         return mode_cfg
     if _explicit_aux_vision_override(cfg):  # auto: an explicit auxiliary.vision backend wins
         return "text"
-    # Keep the three-argument call contract for callers/tests that replace the lookup hook.
-    extra = {"requested_provider": requested_provider} if requested_provider else {}
     return "native" if _lookup_supports_vision(provider, model, cfg, **extra) is True else "text"
 
 

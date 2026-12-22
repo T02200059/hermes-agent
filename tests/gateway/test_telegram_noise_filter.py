@@ -286,6 +286,49 @@ def test_local_surface_keeps_terminal_eos_control_token():
     assert _sanitize_gateway_final_response("local", "normal answer<|eos|>") == "normal answer<|eos|>"
 
 
+# [owner] O8: DeepSeek fullwidth BOS/EOS token strip regression
+_DEEPSEEK_BOS = "<｜begin▁of▁sentence｜>"
+_DEEPSEEK_EOS = "<｜end▁of▁sentence｜>"
+
+
+@pytest.mark.parametrize("platform", [*CHAT_PLATFORMS, Platform.BLUEBUBBLES])
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (_DEEPSEEK_BOS + "你好，需要我做什么？", "你好，需要我做什么？"),
+        ("已经处理完了。" + _DEEPSEEK_EOS, "已经处理完了。"),
+        (_DEEPSEEK_BOS + _DEEPSEEK_EOS, ""),
+        (_DEEPSEEK_EOS + "\n", ""),
+        ("前半句" + _DEEPSEEK_EOS + "后半句", "前半句后半句"),
+        ("普通回答，没有任何特殊符。", "普通回答，没有任何特殊符。"),
+        ("<|eos|> stays for its own terminal-only rule", "<|eos|> stays for its own terminal-only rule"),
+        ("A｜B", "A｜B"),
+    ],
+)
+def test_chat_gateways_strip_leaked_deepseek_special_tokens(platform, raw, expected):
+    """DeepSeek-wire BOS/EOS glyph runs are transport metadata, never chat content."""
+    assert _sanitize_gateway_final_response(platform, raw) == expected
+
+
+def test_local_surface_keeps_deepseek_special_tokens():
+    """The raw pass-through contract is unchanged: programmatic consumers get bytes as produced."""
+    raw = _DEEPSEEK_BOS + "答案" + _DEEPSEEK_EOS
+    assert _sanitize_gateway_final_response("local", raw) == raw
+
+
+# [owner] C08: status/interim path reuses O8 strip (local passthrough unchanged)
+def test_status_prepare_strips_leaked_deepseek_special_tokens():
+    """Messaging status/interim bubbles strip DeepSeek BOS/EOS; local keeps raw."""
+    raw = _DEEPSEEK_BOS + "工具调用前旁白" + _DEEPSEEK_EOS
+    assert _prepare_gateway_status_message(Platform.TELEGRAM, "lifecycle", raw) == "工具调用前旁白"
+    assert _prepare_gateway_status_message("feishu", "lifecycle", raw) == "工具调用前旁白"
+    assert _prepare_gateway_status_message("local", "lifecycle", raw) == raw
+
+
+def test_status_prepare_pure_deepseek_specials_drop():
+    assert _prepare_gateway_status_message(Platform.TELEGRAM, "lifecycle", _DEEPSEEK_BOS + _DEEPSEEK_EOS) is None
+
+
 @pytest.mark.parametrize("platform", CHAT_PLATFORMS)
 @pytest.mark.parametrize("raw", [
     "❌ API failed after 3 retries — HTTP 400: request blocked because "

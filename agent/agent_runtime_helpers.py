@@ -686,6 +686,13 @@ def _apply_primary_runtime_fields(agent, rt: dict[str, Any]) -> None:
     agent.model = rt["model"]
     agent.provider = rt["provider"]
     agent.requested_provider = rt.get("requested_provider", agent.provider)
+    # [owner] C02 — restore named-custom attribution from primary snapshot
+    try:
+        from owner.attribution import bind_agent_attribution
+
+        bind_agent_attribution(agent, rt.get("owner_provider_name"))
+    except Exception:
+        agent.owner_provider_name = rt.get("owner_provider_name", agent.provider)
     agent.base_url = rt["base_url"]           # setter updates _base_url_lower
     from hermes_cli.providers import is_actual_route
     agent.api_mode = "chat_completions" if is_actual_route(agent.provider, agent.base_url) else rt["api_mode"]
@@ -1403,6 +1410,11 @@ def anthropic_prompt_cache_policy(
     from agent.prompt_caching import ALIBABA_FAMILY_PROVIDERS, is_qwen_model
     if provider_lower in ALIBABA_FAMILY_PROVIDERS and is_qwen_model(model_lower):
         return True, False
+    # [owner] damodel cache_control — OpenAI-wire accepts Anthropic-style markers (owner/providers/damodel.py)
+    from owner.providers.damodel import is_damodel_route
+
+    if is_damodel_route(provider_lower, eff_base_url):
+        return True, False
     return False, False
 
 
@@ -1614,6 +1626,8 @@ _SWITCH_SNAPSHOT_FIELDS = (
     "_anthropic_client", "_anthropic_api_key", "_anthropic_base_url", "_is_anthropic_oauth",
     "_config_context_length", "_reasoning_echo_flag", "runtime_capabilities",
     "_credential_pool", "_credential_pool_entry_id", *ROUTE_VERDICT_FIELDS,
+    # [owner] C02 — roll back named-custom attribution with the switch snapshot
+    "owner_provider_name",
 )
 _MISSING = object()
 
@@ -1926,6 +1940,23 @@ def switch_model(
         _swap_switch_runtime(
             agent, new_model, new_provider, api_key, base_url, api_mode, old_provider, old_norm, new_norm
         )
+        # [owner] C02 — rebind attribution to the switched-to identity (alias or wire name).
+        try:
+            from owner.attribution import bind_agent_attribution
+
+            attribution_name = new_provider
+            if str(new_provider or "").strip().lower() == "custom":
+                try:
+                    from hermes_cli.runtime_provider_custom import canonical_custom_identity
+
+                    attribution_name = canonical_custom_identity(
+                        base_url=base_url or getattr(agent, "base_url", None), model=new_model,
+                    ) or new_provider
+                except Exception:
+                    logger.debug("switch_model: custom identity recovery failed; attributing wire name")
+            bind_agent_attribution(agent, attribution_name)
+        except Exception:
+            agent.owner_provider_name = new_provider or getattr(agent, "provider", None)
     except Exception:
         _restore_switch_snapshot(agent, snapshot)
         raise

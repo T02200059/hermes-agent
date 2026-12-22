@@ -170,6 +170,7 @@ export {
 } from './skin'
 export {
   type AliasCommandDispatchResponse,
+  type ChainCommandDispatchResponse, // [owner] C19 chained ;;
   type CommandDispatchResponse,
   type ExecCommandDispatchResponse,
   hyphenatedSlashName,

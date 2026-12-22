@@ -366,6 +366,10 @@ def test_execute_code_smart_deny_owner_override_is_one_operation(gw_session, mon
 
 def test_smart_escalate_still_persists_session_choice(gw_session, monkeypatch):
     """The DENY restriction must not alter Smart ESCALATE's manual choices."""
+    # [owner] C01: 本用例验证 Smart ESCALATE 的选择持久化，需要 Always 档存在
+    from owner.approval import permanent_policy
+
+    monkeypatch.setattr(permanent_policy, "get_allow_permanent", lambda: True)
     key = "smart-escalate-persistence"
     with A._lock:
         A._session_approved.get(gw_session, set()).discard(key)

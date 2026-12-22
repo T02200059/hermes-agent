@@ -511,7 +511,7 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
 
     @property
     def _EA_HEADER(self) -> str:
-        return f"⚠️ *{ea_header_text()}*\n\n"
+        return f"💡 *{ea_header_text()}*\n\n"  # [owner]
 
     _EA_CODE_CLOSE = "\n```\n\n"
     _EA_CARD_CAP = 1024  # interactive.body.text cap; past it _truncate_body would cut the deadline line

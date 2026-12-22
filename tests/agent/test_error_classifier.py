@@ -453,6 +453,34 @@ class TestClassifyApiError:
         assert result.reason == FailoverReason.rate_limit
         assert result.retryable is True
 
+    # [owner] O5: 429 天/周级配额墙判 billing 不再重试(分钟/小时级仍可重试)
+    @pytest.mark.parametrize(
+        "phrase",
+        [
+            "GoUsageLimitError: Weekly usage limit reached. Resets in 2 days.",
+            "usage limit reached, reset after 1 week",
+            "usage limit reached; resets in 3 days",
+        ],
+    )
+    def test_429_usage_limit_day_or_week_wall_is_terminal_billing(self, phrase):
+        e = MockAPIError(phrase, status_code=429)
+        result = classify_api_error(e, provider="opencode-go", model="glm-5")
+        assert result.reason == FailoverReason.billing, phrase
+        assert result.retryable is False, phrase
+
+    def test_429_explicit_rate_limit_wording_wins_over_a_long_window(self):
+        e = MockAPIError("Rate limit exceeded; resets in 2 days.", status_code=429)
+        result = classify_api_error(e, provider="anthropic", model="claude-opus-5")
+        assert result.reason == FailoverReason.rate_limit
+        assert result.retryable is True
+
+    def test_429_long_window_from_a_reset_field_is_terminal_billing(self):
+        e = MockAPIError("Weekly usage limit reached.", status_code=429)
+        e.body = {"error": {"resets_in_seconds": 172_800}}
+        result = classify_api_error(e, provider="opencode-go", model="glm-5")
+        assert result.reason == FailoverReason.billing
+        assert result.retryable is False
+
     def test_alibaba_rate_increased_too_quickly(self):
         """Alibaba/DashScope returns a unique throttling message.
 

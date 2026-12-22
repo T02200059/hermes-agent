@@ -43,6 +43,11 @@ class ImageGenProvider(CatalogProviderBase):
         keeps non-overriding providers backward compatible."""
         return {"modalities": ["text"], "max_reference_images": 0}
 
+    # [owner] Provider-scoped image_generate schema/dispatch extension.
+    def tool_parameter_overrides(self) -> dict[str, dict[str, Any]]:
+        """Return optional JSON Schema properties this backend consumes."""
+        return {}
+
     @abc.abstractmethod
     def generate(
         self,

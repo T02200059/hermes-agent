@@ -549,6 +549,7 @@ def _apply_output_hooks(
 
 def apply_llm_output_transform(
     agent, final_response, *, turn_id, platform=None, logger=None,
+    interrupted=None, reasoning_text=None,
 ) -> tuple[Any, bool, Optional[Any]]:
     """Fire ``transform_llm_output`` once per turn and return
     ``(final_response, transformed, pre_transform_response)``.
@@ -567,14 +568,28 @@ def apply_llm_output_transform(
     recorded = getattr(agent, "_llm_output_transform", None)
     if isinstance(recorded, tuple) and len(recorded) == 3 and recorded[0] == turn_id:
         _, transformed, pre_transform = recorded
+        # [owner] C14: return the folded text recorded on first fire, not stale pre-transform
+        if transformed:
+            folded = getattr(agent, "_llm_output_transform_text", None)
+            if isinstance(folded, str) and folded:
+                return folded, True, pre_transform
         return final_response, transformed, pre_transform
     if not final_response:
         return final_response, False, None
     if platform is None:
         platform = getattr(agent, "platform", None) or ""
+    if interrupted is None:
+        interrupted = bool(getattr(agent, "_interrupt_requested", False))
+    if reasoning_text is None:
+        reasoning_text = (
+            getattr(agent, "_current_streamed_reasoning_text", None)
+            or getattr(agent, "_last_reasoning_text", None)
+            or ""
+        )
     transformed, pre_transform = False, None
     payload = dict(response_text=final_response, session_id=agent.session_id or "", model=agent.model,
-                   platform=platform, turn_id=turn_id)  # turn_id: per-turn identity for the hook callback gate
+                   platform=platform, turn_id=turn_id,  # [owner] C14: forward interrupted + reasoning_text
+                   interrupted=interrupted, reasoning_text=reasoning_text or "")
     held = getattr(agent, "_held_transforms", None) if getattr(agent, "_hold_stream", False) else None
     if held:
         rewrite = _run_held_transforms(held, payload, logger)
@@ -585,6 +600,7 @@ def apply_llm_output_transform(
     if rewrite:
         pre_transform, final_response, transformed = final_response, rewrite, True
     agent._llm_output_transform = (turn_id, transformed, pre_transform)
+    agent._llm_output_transform_text = final_response if transformed else None
     return final_response, transformed, pre_transform
 
 
@@ -808,9 +824,12 @@ def finalize_turn(
         # earlier seam transformed; the normal text turn already did this before its flush and
         # gets the recorded outcome back. Either way the tail close below writes the text the
         # user will see, never the raw model text (#44239).
-        if final_response and not interrupted:
+        # [owner] C14 C1: still fold interrupted partials that carry visible text
+        if final_response:
             _raw = final_response
-            final_response, _, _ = apply_llm_output_transform(agent, final_response, turn_id=turn_id, logger=logger)
+            final_response, _, _ = apply_llm_output_transform(
+                agent, final_response, turn_id=turn_id, logger=logger, interrupted=interrupted,
+            )
             _store_rewrite_on_tail(agent, messages, _raw, final_response)
         _close_transcript_tail(agent, messages, final_response, interrupted, _recovered_from_stream)
         if not interrupted and not failed and not vetoed:

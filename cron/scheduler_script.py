@@ -452,6 +452,7 @@ def _script_argv(
 def _run_job_script(
     script_path: str, workdir: Optional[str] = None,
     cancel_event: Optional[_CancelEventLike] = None, interpreter: Optional[str] = None,
+    args: Optional[dict] = None,
 ) -> tuple[bool, str]:
     """Execute a cron job's script and return ``(success, output)``; on failure *output* is the
     error message for the LLM to report. Env goes through ``build_subprocess_env`` (SECURITY.md
@@ -474,7 +475,12 @@ def _run_job_script(
     try:
         argv, env_overlay, err = _script_argv(path, interpreter)
         if argv is None:
-            return False, err or "invalid script command"
+            return False, err
+        # [owner] §11.2 / C23: map stored job args → CLI --key value (logic in owner/cron/job_args.py)
+        if args:
+            from owner.cron.job_args import extend_argv_with_job_args
+
+            extend_argv_with_job_args(argv, args) or "invalid script command"
         from terminal_backends.local import build_subprocess_env
         # Lossy decode only: keep the platform-default (locale) encoding — gating ``encoding=``
         # to win32 was deliberate (#66566: unconditional UTF-8 leaked into POSIX) — but
@@ -583,8 +589,11 @@ def _run_job_script_with_claim_heartbeat(
     Recurring/unclaimed runs have no durable claim → no thread. The owner is captured from the
     dispatched job, never re-read, so a stale runner cannot extend a replacement owner's claim."""
     def run() -> tuple[bool, str]:
-        return _run_job_script(script_path, workdir=workdir, cancel_event=cancel_event,
-                               interpreter=job.get("interpreter"))
+        # [owner] §11.2 / C23: pass job["args"] through to CLI mapping in _run_job_script
+        return _run_job_script(
+            script_path, workdir=workdir, cancel_event=cancel_event,
+            interpreter=job.get("interpreter"), args=job.get("args"),
+        )
 
     schedule = job.get("schedule")
     claim = job.get("run_claim")

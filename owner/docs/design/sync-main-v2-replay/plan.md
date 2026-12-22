@@ -1,6 +1,6 @@
 # 基于新 main 开集成支、按层重放 v2 改动 —— 执行计划
 
-> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-21（Phase 2 收口 + DP2/DP5 拍板）· 状态：**进行中 —— Phase 0 / 1 / 2 全部完成（含 A1-6/7/8 + Clarify 方案 B + D3），DP2/DP5 已定，下一步进入 Phase 3 官方薄挂点重放**
+> 制定日期：2026-12-21（UTC+8）· 修订：2026-12-22（Phase 3 全部 9 组完成）· 状态：**进行中 —— Phase 0 / 1 / 2 / 3 全部完成，下一步进入 Phase 4（33 个 locale 按键合并 + §4.1 留痕）**
 > 仓库：本机 `~/.hermes/hermes-agent`（`/Users/yangtb/.hermes/hermes-agent`）；remote：`upstream` = NousResearch/hermes-agent，`origin` = GitHub T02200059/hermes-agent，`gitlab` = 内网 gitlab.westhpc.net
 > 本文面向**没有任何前序对话上下文**的新会话：先读 §0.1（当前进度/断点/下一步），再按需读 §1 → §9。
 > **最新进度在集成支 worktree `~/worktrees/hermes-integrate-v2` 的本文件里；主工作区 `~/.hermes/hermes-agent`（v2）上的同一文件停在冻结 tag `be7d36d4d4`（Phase 0 前），不要以它为准。**
@@ -414,8 +414,8 @@ python3 owner/scripts/scan_gaps.py
 | 2 · A1-8 | 完成 | 本批次 | `test_feishu_ws_reconnect_guard.py` 改运行期断言；`test_c12_feishu_doc_tool_thin.py` 改纯上游插件字面断言；新增 `tests/owner/test_a1_plugin_patches.py`；更新 `owner/config/upstream_sync.yaml` |
 | 2 · D3 shim 迁移 | 完成 | 本批次 | `approval/gate.py`（C01/C09 6 处薄挂点）+ `approval/clarify_gateway.py`（B17 2 处，丢弃会话级包装）；`terminal_backends/terminal_scope.py` 按 DP2 不改；3 个旧 shim 与 main 字面一致 |
 | 3.0 丢弃/退役项预裁决 | 完成 | 本批次 | DP2 / DP5 与 §4.1 全部条目已带源码证据拍板 |
-| 3 官方薄挂点重放 | 进行中（H/A/B + C/E/F + D 组已完成） | `5117db1ad0` + `8dc80e3227` + 本批次 | 第一批（`5117db1ad0`）：H + A + B。第二批-上（`8dc80e3227`）：C + E + F。第二批-下（本批次）：D 组 Gateway 全部 22 文件，其中 `api_server.py` 370 行重度侵入完整抽入 `owner/gateway/api_server_extensions.py`（官方文件仅留 31 行薄委托）。下一步：第三批（G 组 Agent/其他平台/cron/TUI + I 组官方测试） |
-| 4 bug fix 处置 + locale | 未开始 | — | §4.1 留痕 + 33 locale |
+| 3 官方薄挂点重放 | 完成 | `5117db1ad0` + `8dc80e3227` + `0153a9aa10` + 本批次 | 第一批（H/A/B）、第二批-上（C/E/F）、第二批-下（D 含 `api_server_extensions.py` 抽离）、第三批（本批次：G 组 Agent/其他平台/cron/pm/TUI/TS/docs + I 组官方测试适配与 4 个新增测试）；全组 Check 8 / ruff / move shims 通过 |
+| 4 bug fix 处置 + locale | 未开始（**下一步**） | — | §4.1 留痕 + 33 locale 按键合并 |
 | 5 整体验证与收口 | 未开始 | — | 合并全部完成后才跑固化清单全量；DP3 收口（push 不自动） |
 
 ## 7. 风险与未验证项

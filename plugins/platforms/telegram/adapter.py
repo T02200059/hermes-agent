@@ -3832,7 +3832,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
     # translated text is HTML-escaped BEFORE the <b> wrapper (a stray ``&``/``<`` would break the card).
     @property
     def _EA_HEADER(self) -> str:
-        return f"⚠️ <b>{_html.escape(t('gateway.exec_approval.header'))}</b>\n\n"
+        return f"💡 <b>{_html.escape(t('gateway.exec_approval.header'))}</b>\n\n"  # [owner]
 
     _EA_CODE_OPEN = "<pre>"
     _EA_CODE_CLOSE = "</pre>\n\n"
@@ -4094,7 +4094,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
         shown = len(models)
         extra = f"\n*{t('platform.telegram.picker.more_available', count=str(total - shown))}*" if total > shown else ""
         # Window plans: the limit line under the provider (absent for every other account).
-        plan_line = f"\n⚠️ {provider['plan_line']}" if provider and provider.get("plan_line") else ""
+        plan_line = f"\n💡 {provider['plan_line']}" if provider and provider.get("plan_line") else ""  # [owner]
         await self._picker_edit(
             query,
             f"⚙ *{t('platform.telegram.picker.title')}*\n\n"

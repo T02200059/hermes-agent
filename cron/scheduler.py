@@ -1469,7 +1469,7 @@ def _run_no_agent_job(
     if not ok:
         # Deliver the error: a silently broken watchdog is the worst-case outcome.
         alert = (
-            f"⚠ Cron watchdog '{job_name}' script failed\n\n"
+            f"💡 Cron watchdog '{job_name}' script failed\n\n"  # [owner]
             f"{output}\n\n"
             f"Time: {now_iso}"
         )
@@ -1509,7 +1509,7 @@ def _apply_monitor_gate(
         # stop watching. Stored hash untouched.
         logger.error("Job '%s': monitor source failed: %s", job_id, _mon.error)
         _mon_alert = (
-            f"⚠ Cron monitor '{job_name}' source failed\n\n"
+            f"💡 Cron monitor '{job_name}' source failed\n\n"  # [owner]
             f"{_mon.error}\n\n"
             f"Time: {_mon_now}"
         )
@@ -2313,6 +2313,8 @@ def _construct_cron_agent(AIAgent, job: dict, _cfg: dict, setup: _CronAgentSetup
         api_key=runtime.get("api_key"),
         base_url=runtime.get("base_url"),
         provider=runtime.get("provider"),
+        # [owner] C02 attribution passthrough
+        owner_provider_name=runtime.get("owner_provider_name"),
         requested_provider=runtime.get("requested_provider"),
         api_mode=runtime.get("api_mode"),
         request_overrides=runtime.get("request_overrides"),
@@ -2409,6 +2411,8 @@ def run_job(
                                             owner_prepared(owner_execution, job, extra_prompt))
         if early is not None:
             return early
+        # [owner] C04: append [Cron context] session_id on the user prompt (not system prompt)
+        prompt = f"{prompt}\n\n---\n[Cron context]\nsession_id: {_cron_session_id}\n---"
         prompt_text = prompt or ""
         from run_agent import AIAgent
 

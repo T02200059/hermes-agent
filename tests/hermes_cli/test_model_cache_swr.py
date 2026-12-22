@@ -49,8 +49,9 @@ class TestProviderModelsSWR:
     def test_stale_entry_served_immediately_with_background_refresh(self):
         import hermes_cli.models as mod
 
-        # 2h old — beyond the 1h TTL, within the 7d stale-serve window.
-        cache = {"openrouter": self._cache_entry(["m1", "m2"], age_seconds=7200)}
+        # [owner] 过期年龄改由 _PROVIDER_MODELS_CACHE_TTL 推导(TTL 常量化)
+        age = mod._PROVIDER_MODELS_CACHE_TTL + 60
+        cache = {"openrouter": self._cache_entry(["m1", "m2"], age_seconds=age)}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
              patch.object(mod, "_credential_fingerprint", return_value="fp"), \
              patch.object(mod, "_spawn_swr_refresh") as spawn, \
@@ -187,7 +188,7 @@ class TestProviderModelsSWR:
         import hermes_cli.models as mod
 
         models = ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6-sol"]
-        cache = {"openai-codex": self._cache_entry(models, age_seconds=7200)}
+        cache = {"openai-codex": self._cache_entry(models, age_seconds=mod._PROVIDER_MODELS_CACHE_TTL + 60)}  # [owner] TTL 常量化
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
              patch.object(mod, "_credential_fingerprint", return_value="fp"), \
              patch.object(mod, "_spawn_swr_refresh") as spawn, \

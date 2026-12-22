@@ -184,6 +184,8 @@ class StreamDeliveryMixin:
         self._native_reasoning_streamed = False
         # Next stream re-reads plugins.stream_reasoning_deltas (config edits land per request).
         self._stream_reasoning_hooks_enabled = None
+        # [owner] C14: clear stream_guard stop latch for the next model response
+        self._stream_stop_requested = False
 
         def deliver(tail: str) -> None:
             # Recorded only once shown (as ``_fire_stream_delta``): a held tail must not become an
@@ -267,6 +269,16 @@ class StreamDeliveryMixin:
         """Think-stripped, redacted commentary text ("" when nothing visible remains)."""
         return visible_commentary(text, strip_thinking=self._strip_think_blocks)
 
+    @staticmethod
+    def _owner_scrub_outbound_specials(visible: str) -> str:
+        """[owner] Strip leaked DeepSeek BOS/EOS before interim outbound (C08)."""
+        try:
+            from owner.outbound_special_token_scrub import scrub_outbound_text as _owner_scrub_specials
+
+            return _owner_scrub_specials(visible)
+        except Exception:
+            return visible
+
     def _extract_codex_interim_visible_text(self, assistant_msg: dict[str, Any]) -> str:
         """All visible Codex commentary joined, for comparison/fallback."""
         return "\n\n".join(self._extract_codex_interim_visible_parts(assistant_msg)).strip()
@@ -317,6 +329,8 @@ class StreamDeliveryMixin:
         if getattr(self, "interim_assistant_callback", None) is None or not isinstance(text, str):
             return
         visible = self._visible_commentary(text)
+        # [owner] C08 interim outbound BOS/EOS
+        visible = self._owner_scrub_outbound_specials(visible)
         if not visible or visible == "(empty)" or self._interim_text_was_delivered(visible):
             return
         self._deliver_interim(visible, already_streamed=False, record=[visible])
@@ -347,6 +361,8 @@ class StreamDeliveryMixin:
         visible = clarify_content or (
             "\n\n".join(undelivered_parts).strip() if commentary_parts else self._interim_assistant_visible_text(assistant_msg)
         )
+        # [owner] C08 interim outbound BOS/EOS
+        visible = self._owner_scrub_outbound_specials(visible)
         if not visible or visible == "(empty)" or self._interim_text_was_delivered(visible):
             return
         already_streamed = self._interim_content_fully_streamed(visible)
@@ -430,7 +446,30 @@ class StreamDeliveryMixin:
             "model": self.model or "",
             "provider": self.provider or "",
             "surface": self.platform or "cli",
+            # [owner] C14: stream_guard interrupt — callable stop for on_stream_delta
+            "request_stop": self._request_stream_stop,
         }
+
+    def _request_stream_stop(self, reason: str = "", turn_id: str = "") -> bool:
+        """[owner] Soft-stop the in-flight stream (stream_guard interrupt path)."""
+        current = getattr(self, "_current_turn_id", "") or ""
+        if turn_id and current and turn_id != current:
+            return False
+        already = bool(getattr(self, "_stream_stop_requested", False))
+        try:
+            self._interrupt_requested = True
+        except Exception:
+            pass
+        self._stream_stop_requested = True
+        if reason and not already:
+            try:
+                self._vprint(
+                    f"{getattr(self, 'log_prefix', '')}⏹ stream stop requested: {reason}",
+                    force=True,
+                )
+            except Exception:
+                pass
+        return True
 
     def _emit_stream_start(self) -> None:
         self._enqueue_stream_hook("on_stream_start")
@@ -444,6 +483,9 @@ class StreamDeliveryMixin:
         if self._stream_writer_superseded():
             # See #65991.
             self._note_dropped_stream_writer("_fire_stream_delta")
+            return
+        # [owner] C14: stream_guard interrupt latch — drop further visible deltas
+        if getattr(self, "_stream_stop_requested", False):
             return
         # One paragraph break before the first text delta after a tool iteration, without
         # stacking blank lines across back-to-back tool iterations.
@@ -488,6 +530,9 @@ class StreamDeliveryMixin:
             # Single-writer guard (#65991): fence out a superseded stream's reasoning deltas the same way as
             # content deltas.
             self._note_dropped_stream_writer("_fire_reasoning_delta")
+            return
+        # [owner] C14: stream_guard interrupt latch
+        if getattr(self, "_stream_stop_requested", False):
             return
         if not inline or getattr(self, "reasoning_callback", None) is not None:  # inline <think>: only where shown
             note_first_output(self, "reasoning")

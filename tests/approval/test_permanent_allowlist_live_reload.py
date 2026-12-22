@@ -74,6 +74,10 @@ def test_removal_synced_while_an_always_save_is_pending_is_not_written_back(allo
     """An [a]lways save snapshots the allowlist, drops ``_lock`` and then writes. If another
     thread's check syncs a hand removal in that window, the save must not treat the removed
     entry in its stale snapshot as a new grant and write it back."""
+    # [owner] C01: 默认策略下 _persist_choice("always") 会降级为 session，这里验证保存路径本身
+    from owner.approval import permanent_policy
+
+    monkeypatch.setattr(permanent_policy, "get_allow_permanent", lambda: True)
     allowlist_file(["rm -rf build", "ls *"])
     approval.load_permanent_allowlist()
 

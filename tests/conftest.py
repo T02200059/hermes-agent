@@ -284,6 +284,16 @@ from tests._fixtures.fake_llm import _module_fake_llm, fake_llm  # fixture regis
 from tests._fixtures.hermes_home import hermes_home  # fixture registers here
 from tests._fixtures.model_peer import model_peer  # fixture registers here
 from tests._fixtures.platform_gating import _platforms_gate_reason, _reject_contradictory_platform_marks
+
+
+# [owner] 测试隔离增强:按 env 基线比对恢复(新增名删除、改动复原)
+def _restore_environment(baseline: dict) -> None:
+    """Delete the env names a test added and put back the ones it changed."""
+    for name in [k for k in os.environ if k not in baseline and not k.startswith("PYTEST_")]:
+        del os.environ[name]
+    for name, value in baseline.items():
+        if os.environ.get(name) != value:
+            os.environ[name] = value
 from tests._fixtures.pooled_hooks import (
     flush_pooled_report,
     maybe_shuffle_items,
@@ -449,6 +459,15 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     monkeypatch.setenv("LC_ALL", "C.UTF-8")
     monkeypatch.setenv("PYTHONHASHSEED", "0")
 
+    # [owner] 固定 HERMES_LANGUAGE=en:开发机 zh 环境会翻转 i18n 断言(缓存同步重置)
+    monkeypatch.setenv("HERMES_LANGUAGE", "en")
+    try:
+        from agent.i18n import reset_language_cache
+
+        reset_language_cache()
+    except Exception:
+        pass
+
     # 4b. Disable AWS IMDS lookups. Without this, any test that ends up
     #     calling has_aws_credentials() / resolve_aws_auth_env_var()
     #     (e.g. provider auto-detect, status command, cron run_job) burns
@@ -486,6 +505,11 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     # the generic credential-shaped env-var filter above.
     monkeypatch.delenv("GMI_API_KEY", raising=False)
     monkeypatch.delenv("GMI_BASE_URL", raising=False)
+
+    # [owner] Snapshot sanitized env and restore after each test
+    env_baseline = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")}
+    yield
+    _restore_environment(env_baseline)
 
 
 @pytest.fixture(autouse=True)

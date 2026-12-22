@@ -593,6 +593,14 @@ def get_tool_verb(tool_name: str) -> str | None:
     return _tool_verb(tool_name) if _friendly_tool_labels else None
 
 
+def format_running_tool(tool_name: str | None) -> str:
+    """User-facing 'currently doing …' phrase for a bare tool id (busy ack / heartbeat / progress)."""
+    # [owner] impl in owner/i18n/running_tool.py — thin delegate, keep display.py sync-friendly
+    from owner.i18n.running_tool import format_running_tool as _impl
+
+    return _impl(tool_name)
+
+
 def tool_verb_connector(tool_name: str) -> str:
     """Return the connector between a verb and its preview (" for " or " ")."""
     return t("display.verb_connector.search" if tool_name in _TOOL_VERBS_FOR_CONNECTOR else "display.verb_connector.default")
