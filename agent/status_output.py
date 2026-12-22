@@ -139,6 +139,13 @@ class StatusOutputMixin:
         messaging gateway wires its callbacks per turn, after init, so a notice raised before then waits
         for :meth:`_replay_startup_warnings` on the first turn."""
         message = message.strip()
+        # [owner] plugin auto-update notice display i18n (see owner/i18n/plugin_notices.py)
+        try:
+            from owner.i18n.plugin_notices import translate_plugin_notice
+
+            message = translate_plugin_notice(message) or message
+        except Exception:
+            pass
         if (getattr(self, "platform", None) or "cli") == "cli":
             if getattr(self, "_gateway_session_key", None):
                 self._pending_startup_prints = [*getattr(self, "_pending_startup_prints", ()), message]

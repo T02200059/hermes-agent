@@ -63,7 +63,15 @@ def config_set_live_note(key: str) -> Optional[str]:
     # What the gateway's plugin recovery said for this profile (installed, or why not and the command
     # that installs it), now instead of at the next turn someone sees.
     from hermes_cli.left_core_migration import claim_kept_notices
-    lines = [f"  {notice}" for notice in claim_kept_notices()]
+    kept = claim_kept_notices()
+    # [owner] plugin auto-update notice display i18n (see owner/i18n/plugin_notices.py)
+    try:
+        from owner.i18n.plugin_notices import translate_plugin_notice
+
+        kept = [translate_plugin_notice(n) or n for n in kept]
+    except Exception:
+        pass
+    lines = [f"  {notice}" for notice in kept]
     if answer.get("reason") == "config_unreadable":
         lines.append(f"  ⚠ Running gateway did not apply it: {answer.get('error')}")
     elif answer.get("pending"):
