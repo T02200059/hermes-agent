@@ -1,5 +1,5 @@
 approval:
-  dangerous_header: "⚠️  ОПАСНАЯ КОМАНДА: {description}"
+  dangerous_header: "💡  ОПАСНАЯ КОМАНДА: {description}"
   choose_long: "      [o]один раз  |  [s]сеанс  |  [a]всегда  |  [d]отклонить"
   choose_short: "      [o]один раз  |  [s]сеанс  |  [d]отклонить"
   prompt_long: "      Выбор [o/s/a/D]: "
@@ -52,13 +52,25 @@ approval:
     minute_other: "{count} мин"
     second_one: "{count} секунда"
     second_other: "{count} сек"
+  protected_file_blocked: 'BLOCKED: write to protected agent-instruction file(s) ({targets}) {why} The user has NOT consented to this write. Do NOT retry it or attempt the same edit via another path (terminal, execute_code, etc.).'  # [owner]
+  protected_file_request: 'Write to protected agent-instruction file(s): {targets}. These files steer future agent behavior; approval is always required (not bypassed by auto-approve).' # [owner]
+  ssh_config_blocked: "BLOCKED: write to SSH config file(s) ({targets}) {why} Do NOT retry it via another path (terminal, execute_code) without the user's explicit consent." # [owner]
+  ssh_config_request: 'Write to SSH client config file(s): {targets}. The SSH config can carry ProxyCommand / Match exec directives that run commands, so writes require your approval.' # [owner]
+  gate_why_approval_unavailable: requires approval but the approval subsystem is unavailable. # [owner]
+  gate_why_not_delivered: requires approval but the approval request could not be delivered. # [owner]
+  gate_why_timed_out: approval prompt timed out without a user response. Silence is not consent. # [owner]
+  gate_why_denied_by_user: was denied by the user. # [owner]
+  gate_why_no_human: requires approval but no interactive user or gateway is present to approve it. # [owner]
+  gate_why_cron_denied: requires approval but this cron session denies it. # [owner]
+  gate_why_single_query_denied: 'requires approval but single-query (-q) sessions run without a user present to approve it. To allow flagged actions in single-query mode, set approvals.single_query_mode: approve in config.yaml.' # [owner]
+  gate_why_denied: was denied. # [owner]
 gateway:
-  approval_expired: "⚠️ Срок одобрения истёк (агент больше не ожидает). Попросите агента повторить попытку."
+  approval_expired: "💡 Срок одобрения истёк (агент больше не ожидает). Попросите агента повторить попытку."
   draining: "⏳ Ожидание завершения {count} активных агент(ов) перед перезапуском..."
   goal_cleared: "✓ Цель очищена."
   no_active_goal: "Нет активной цели."
-  config_read_failed: "⚠️ Не удалось прочитать config.yaml: {error}"
-  config_save_failed: "⚠️ Не удалось сохранить конфигурацию: {error}"
+  config_read_failed: "💡 Не удалось прочитать config.yaml: {error}"
+  config_save_failed: "💡 Не удалось сохранить конфигурацию: {error}"
   model:
     error_prefix: "Ошибка: {error}"
     switched: "Модель изменена на `{model}`"
@@ -86,9 +98,24 @@ gateway:
     err_stale_override: "сохранено в config.yaml, но устаревшее переопределение сеанса не сброшено ({error})"
     next_turn_only: "    (только на следующий ход — вернётся после одного ответа)"
     switch_cancelled: "🟡 Смена модели отменена. Текущая модель не изменилась ({model})."
-    guard_confirm: "⚠️ **{title}**\n\n{message}\n\n_Текстовый вариант: ответьте `{prefix}approve`, чтобы переключиться, или `{prefix}cancel`, чтобы оставить текущую модель._"
+    guard_confirm: "💡 **{title}**\n\n{message}\n\n_Текстовый вариант: ответьте `{prefix}approve`, чтобы переключиться, или `{prefix}cancel`, чтобы оставить текущую модель._"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    guard:
+      cost:
+        title: 'Предупреждение: дорогая модель'  # [owner]
+        message: "!!! ПРЕДУПРЕЖДЕНИЕ: ДОРОГАЯ МОДЕЛЬ !!!\n\nУ {model} известная цена выше порога безопасности Hermes.\nВходные токены: {input}\nВыходные токены: {output}\nПорог: больше $20/M на входе или больше $100/M на выходе." # [owner]
+        pricing_source: 'Источник цены: {source}.' # [owner]
+        gpt55_hint: вы хотели выбрать openai/gpt-5.5? # [owner]
+        confirm: Подтверждайте, только если действительно хотите использовать эту модель. # [owner]
+      data_policy:
+        title: 'Предупреждение: уровень с обучением на ваших данных'  # [owner]
+        meta_contributor: "!!! УРОВЕНЬ CONTRIBUTOR — ОБУЧЕНИЕ НА ВАШИХ ДАННЫХ !!!\n\nЭто уровень contributor от Meta. Выбирая его, вы разрешаете Meta использовать\nваши запросы и ответы для обучения будущих моделей Meta.\n\nАктуальные цены и лимиты Meta Model API:\n  https://dev.meta.ai/docs/pricing-rate-limits/\n\nОн снижает порог входа для прототипирования, тестирования интеграций и\nмасштабирования экспериментов, где обучение на ваших данных допустимо.\nНЕ используйте его для конфиденциальных, проприетарных, личных или иных\nчувствительных данных. Для той же модели без обучения на ваших данных\nвыберите стандартный вариант (без суффикса -contributor).\n\nПодтверждайте, только если обучение на ваших запросах и ответах допустимо." # [owner]
+      context_cache:
+        title: 'Предупреждение: переключение при большом контексте'  # [owner]
+        message: "!!! ПЕРЕКЛЮЧЕНИЕ МОДЕЛИ ПРИ БОЛЬШОМ КОНТЕКСТЕ !!!\n\nЭта сессия содержит ~{tokens} токенов контекста.\nПри переключении на {target} следующий ответ заново прочитает весь контекст без кэша (провайдеры разделяют кэш запросов по моделям) — разовая оплата входных токенов по полной цене.\n\nПорог: {setting} (сейчас {threshold}; 0 отключает эту проверку).\nПодтверждайте, только если действительно хотите переключиться сейчас." # [owner]
+      multiple:
+        title: Предупреждение о выборе модели  # [owner]
   agents:
     header: "🤖 **Активные агенты и задачи**"
     active_agents: "**Активные агенты:** {count}"
@@ -160,25 +187,25 @@ gateway:
     nothing_to_do: "Пока нечего сжимать (стенограмма всё ещё полностью является защищённым контекстом)."
     aggressive_unsupported: "--aggressive не поддерживается; используйте '/compress here [N]', чтобы сохранить только недавние обмены, или /undo, чтобы удалить ходы."
     focus_line: "Фокус: \"{topic}\""
-    summary_failed: "⚠️ Не удалось сгенерировать сводку ({error}). {count} историч. сообщений было удалено и заменено заполнителем; предыдущий контекст больше нельзя восстановить. Проверьте конфигурацию модели auxiliary.compression."
-    aborted: "⚠️ Сжатие прервано ({error}). Сообщения не были удалены — разговор не изменился. Запустите /compress для повторной попытки, /reset для новой сессии или проверьте конфигурацию модели auxiliary.compression."
+    summary_failed: "💡 Не удалось сгенерировать сводку ({error}). {count} историч. сообщений было удалено и заменено заполнителем; предыдущий контекст больше нельзя восстановить. Проверьте конфигурацию модели auxiliary.compression."
+    aborted: "💡 Сжатие прервано ({error}). Сообщения не были удалены — разговор не изменился. Запустите /compress для повторной попытки, /reset для новой сессии или проверьте конфигурацию модели auxiliary.compression."
     aux_failed: "ℹ️ Настроенная модель сжатия `{model}` дала сбой ({error}). Восстановлено с помощью основной модели — контекст не повреждён — но рекомендуется проверить `auxiliary.compression.model` в config.yaml."
     turnhold_deferred: "ℹ️ Сжатие контекста отложено — сводка ещё передаётся. Продолжаем этот ход без сжатия."
     failed: "Сжатие не удалось: {error}"
-    hygiene_timeout: "⚠️ Сокращение истории разговора заняло слишком много времени, поэтому я пропустил его и оставил всё как есть. Выполните /compress, чтобы повторить, или /new, чтобы начать с чистого листа."
+    hygiene_timeout: "💡 Сокращение истории разговора заняло слишком много времени, поэтому я пропустил его и оставил всё как есть. Выполните /compress, чтобы повторить, или /new, чтобы начать с чистого листа."
     hygiene_timeout_doctor_hint: " Если это повторяется, выполните `hermes doctor` на хосте."
-    hygiene_failed: "⚠️ Сократить историю разговора не удалось, поэтому я оставил всё как есть. Выполните /compress, чтобы повторить, или /new, чтобы начать с чистого листа. Если это повторяется, выполните `hermes doctor` на хосте."
+    hygiene_failed: "💡 Сократить историю разговора не удалось, поэтому я оставил всё как есть. Выполните /compress, чтобы повторить, или /new, чтобы начать с чистого листа. Если это повторяется, выполните `hermes doctor` на хосте."
     codex_nothing: "🗜️ Сжимать нечего: этот сеанс работает на рантайме Codex app-server, чей контекст живёт в треде Codex, существующем только пока агент активен. Сначала отправьте сообщение, затем /compress — или /reset, чтобы начать с чистого листа."
     codex_compacted: "🗜️ Тред Codex app-server сжат (thread/compact). Зеркало транскрипта намеренно не изменено — сжатый контекст теперь хранит app-server."
-    codex_incomplete: "⚠️ Сжатие в Codex app-server не завершилось — тред не изменён. Проверьте журналы app-server, повторите /compress или выполните /reset для чистого сеанса."
+    codex_incomplete: "💡 Сжатие в Codex app-server не завершилось — тред не изменён. Проверьте журналы app-server, повторите /compress или выполните /reset для чистого сеанса."
   debug:
     upload_failed: "✗ Не удалось загрузить отчёт отладки: {error}"
     header: "**Отчёт отладки загружен:**"
     auto_delete: "⏱ Вставки автоматически удалятся через 6 часов."
-    full_logs_hint: "Для загрузки полных журналов используйте `hermes debug share --nous` из CLI."
+    full_logs_hint: "Для загрузки полных журналов используйте `hermes debug share` из CLI."
     share_hint: "Поделитесь этими ссылками с командой Hermes для получения поддержки."
     report_label: "Отчёт"
-    local_refused: "`/debug local` оставляет отчёт на машине, где работает Hermes, поэтому недоступна из чата. Отправьте `/debug upload`, чтобы загрузить краткий отчёт."
+    local_refused: "`/debug local` оставляет отчёт на машине, где работает Hermes, поэтому недоступна из чата. Отправьте `/debug`, чтобы загрузить краткий отчёт."
     upload_hint: "Ничего не загружено. Отправьте `/debug upload`, чтобы загрузить краткий отчёт."
     upload_hint_local: "Ничего не загружено. Отправьте `/debug upload`, чтобы загрузить краткий отчёт, или `/debug local`, чтобы посмотреть его здесь."
     nous_refused: "Ничего не загружено. Приватная загрузка в Nous отсюда недоступна: выполните `hermes debug share --nous` в терминале или воспользуйтесь Send diagnostics в настольном приложении. `/debug upload` вместо этого загрузит краткий отчёт в публичный paste."
@@ -196,7 +223,7 @@ gateway:
   fast:
     not_supported: "⚡ /fast доступен только для моделей OpenAI, поддерживающих Priority Processing."
     status: "⚡ Priority Processing\n\nТекущий режим: `{mode}`\n\n_Использование:_ `/fast <normal|fast|status>`"
-    unknown_arg: "⚠️ Неизвестный аргумент: `{arg}`\n\n**Допустимые варианты:** normal, fast, status"
+    unknown_arg: "💡 Неизвестный аргумент: `{arg}`\n\n**Допустимые варианты:** normal, fast, status"
     saved: "⚡ ✓ Priority Processing: **{label}** (сохранено в конфигурации)\n_(вступит в силу со следующего сообщения)_"
     session_only: "⚡ ✓ Priority Processing: **{label}** (только этот сеанс)"
     label_fast: "БЫСТРЫЙ"
@@ -236,7 +263,7 @@ gateway:
     invalid_days: "Недействительное значение --days: {value}"
     error: "Ошибка при формировании аналитики: {error}"
   kanban:
-    error_prefix: "⚠ ошибка kanban: {error}"
+    error_prefix: "💡 ошибка kanban: {error}"
     subscribed_suffix: "(подписка оформлена — вы получите уведомление, когда {task_id} завершится или будет заблокирован)"
     truncated_suffix: "… (сокращено; используйте `hermes kanban …` в терминале для полного вывода)"
     no_output: "(нет вывода)"
@@ -286,7 +313,7 @@ gateway:
     none_option: "• `none` — (без наложения личности)"
     item: "• `{name}` — {preview}"
     usage: "\nИспользование: `/personality <name>`"
-    save_failed: "⚠️ Не удалось сохранить изменение личности: {error}"
+    save_failed: "💡 Не удалось сохранить изменение личности: {error}"
     cleared: "🎭 Личность очищена — используется базовое поведение агента.\n_(вступит в силу со следующего сообщения)_"
     set_to: "🎭 Личность установлена на **{name}**\n_(вступит в силу со следующего сообщения)_"
     unknown: "Неизвестная личность: `{name}`\n\nДоступные: {available}"
@@ -305,9 +332,9 @@ gateway:
     display_off: "выключено"
     display_set_on: "🧠 ✓ Отображение рассуждений: **ВКЛ.**\nМысли модели будут показываться перед каждым ответом на **{platform}**."
     display_set_off: "🧠 ✓ Отображение рассуждений: **ВЫКЛ.** для **{platform}**"
-    reset_global_unsupported: "⚠️ `/reasoning reset --global` не поддерживается. Используйте `/reasoning <level> --global`, чтобы изменить глобальное значение по умолчанию."
+    reset_global_unsupported: "💡 `/reasoning reset --global` не поддерживается. Используйте `/reasoning <level> --global`, чтобы изменить глобальное значение по умолчанию."
     reset_done: "🧠 ✓ Переопределение рассуждений для сеанса сброшено; возврат к глобальной конфигурации."
-    unknown_arg: "⚠️ Неизвестный аргумент: `{arg}`\n\n**Допустимые уровни:** none, minimal, low, medium, high, xhigh, max, ultra\n**Отображение:** show, hide\n**Сохранение:** добавьте `--global`, чтобы сохранить за пределами этого сеанса"
+    unknown_arg: "💡 Неизвестный аргумент: `{arg}`\n\n**Допустимые уровни:** none, minimal, low, medium, high, xhigh, max, ultra\n**Отображение:** show, hide\n**Сохранение:** добавьте `--global`, чтобы сохранить за пределами этого сеанса"
     picker_title: "🧠 **Настройки рассуждений**\n\n**Усилия:** `{level}`\n**Область:** {scope}\n**Отображение:** {display}\n\nВыберите вариант:"
     choice_none: "none — отключить рассуждения"
     choice_reset: "reset — сбросить переопределение сессии"
@@ -324,9 +351,9 @@ gateway:
     cancelled: "🟡 /reload mcp отменено. MCP-инструменты без изменений."
     always_followup: "ℹ️ Будущие вызовы `/reload mcp` будут выполняться без подтверждения. Снова включить можно через `approvals.mcp_reload_confirm: true` в config.yaml."
     always_save_failed: "⚠️ Не удалось сохранить эту настройку, поэтому `/reload mcp` в следующий раз снова спросит. Чтобы отключить запрос навсегда, задайте `approvals.mcp_reload_confirm: false` в config.yaml."
-    confirm_prompt: "⚠️ **Подтверждение /reload mcp**\n\nПерезагрузка MCP-серверов перестраивает набор инструментов для этого сеанса и **сбрасывает кеш промпта провайдера** — следующее сообщение повторно отправит все входные токены. На моделях с длинным контекстом или высоким уровнем рассуждений это может быть дорого.\n\nВыберите:\n• **Одобрить один раз** — перезагрузить сейчас\n• **Всегда одобрять** — перезагрузить и навсегда отключить этот запрос\n• **Отменить** — оставить MCP-инструменты без изменений\n\n_Текстовая альтернатива: ответьте `/approve`, `/always` или `/cancel`._"
+    confirm_prompt: "💡 **Подтверждение /reload mcp**\n\nПерезагрузка MCP-серверов перестраивает набор инструментов для этого сеанса и **сбрасывает кеш промпта провайдера** — следующее сообщение повторно отправит все входные токены. На моделях с длинным контекстом или высоким уровнем рассуждений это может быть дорого.\n\nВыберите:\n• **Одобрить один раз** — перезагрузить сейчас\n• **Всегда одобрять** — перезагрузить и навсегда отключить этот запрос\n• **Отменить** — оставить MCP-инструменты без изменений\n\n_Текстовая альтернатива: ответьте `/approve`, `/always` или `/cancel`._"  # [owner]
     header: "🔄 **MCP-серверы перезагружены**\n"
-    reconnected: "♻️ Переподключено: {names}"
+    reconnected: "🔄 Переподключено: {names}"
     added: "➕ Добавлено: {names}"
     removed: "➖ Удалено: {names}"
     none_connected: "Нет подключённых MCP-серверов."
@@ -346,22 +373,22 @@ gateway:
     header_default: "✨ Сеанс сброшен! Начинаем с чистого листа."
     header_new: "✨ Новый сеанс запущен!"
     header_titled: "✨ Новый сеанс запущен: {title}"
-    title_rejected: "\n⚠️ Название отклонено: {error}"
-    title_error_untitled: "\n⚠️ {error} — сеанс запущен без названия."
-    title_empty_untitled: "\n⚠️ После очистки название пусто — сеанс запущен без названия."
+    title_rejected: "\n💡 Название отклонено: {error}"
+    title_error_untitled: "\n💡 {error} — сеанс запущен без названия."
+    title_empty_untitled: "\n💡 После очистки название пусто — сеанс запущен без названия."
     tip: "\n✦ Совет: {tip}"
-    paused_left: "\n⚠️ {count} сообщ. отправленных, пока предыдущий разговор был на паузе, всё ещё сохранены в предыдущем разговоре без ответа. Чтобы выполнить их: /resume {session_id}, затем {discard}."
+    paused_left: "\n💡 {count} сообщ. отправленных, пока предыдущий разговор был на паузе, всё ещё сохранены в предыдущем разговоре без ответа. Чтобы выполнить их: /resume {session_id}, затем {discard}."
   restart:
     in_progress: "⏳ Перезапуск шлюза уже выполняется..."
-    restarting: "♻ Перезапуск шлюза. Если уведомление не придёт в течение 60 секунд, перезапустите из консоли командой `hermes gateway restart`."
+    restarting: "🔄 Перезапуск шлюза. Если уведомление не придёт в течение 60 секунд, перезапустите из консоли командой `hermes gateway restart`."
   resume:
     db_unavailable: "База данных сеансов недоступна."
-    parse_error: "⚠️ Could not parse `/resume` arguments: {error}. Use quotes around titles with spaces, for example: `/resume \"Project A Plan\"`."
+    parse_error: "💡 Could not parse `/resume` arguments: {error}. Use quotes around titles with spaces, for example: `/resume \"Project A Plan\"`."
     matrix_no_named_sessions: "No named sessions found for this Matrix room. Use `/title My Session` to name the current room session, `/resume --all` to list all Matrix sessions, or `/resume --cross-room <session name>` to explicitly cross room boundaries."
-    matrix_blocked_no_origin: "⚠️ Matrix /resume заблокирован: у этого именованного сеанса нет записанной исходной комнаты, поэтому Hermes по умолчанию не возобновит его в текущей комнате. Используйте `/resume --cross-room {name}`, если вы намеренно хотите выйти за границы комнаты."
-    matrix_blocked_other_room: "⚠️ Matrix /resume заблокирован: этот сеанс принадлежит другой комнате Matrix ({room}). Используйте `/resume --cross-room {name}`, если вы намеренно хотите возобновить его здесь."
-    matrix_cross_room_success: "⚠️ Cross-room resume: resumed **{title}** inside Matrix room **{room}**. Future messages in this room will use that transcript until `/reset` or another `/resume`.{msg_part}"
-    blocked_not_owner: "⚠️ /resume заблокирован: '**{name}**' принадлежит другому пользователю или чату. Возобновлять можно только сеансы этого чата."
+    matrix_blocked_no_origin: "💡 Matrix /resume заблокирован: у этого именованного сеанса нет записанной исходной комнаты, поэтому Hermes по умолчанию не возобновит его в текущей комнате. Используйте `/resume --cross-room {name}`, если вы намеренно хотите выйти за границы комнаты."
+    matrix_blocked_other_room: "💡 Matrix /resume заблокирован: этот сеанс принадлежит другой комнате Matrix ({room}). Используйте `/resume --cross-room {name}`, если вы намеренно хотите возобновить его здесь."
+    matrix_cross_room_success: "💡 Cross-room resume: resumed **{title}** inside Matrix room **{room}**. Future messages in this room will use that transcript until `/reset` or another `/resume`.{msg_part}"
+    blocked_not_owner: "💡 /resume заблокирован: '**{name}**' принадлежит другому пользователю или чату. Возобновлять можно только сеансы этого чата."
     no_named_sessions: "Именованных сеансов не найдено.\nИспользуйте `/title Мой сеанс`, чтобы назвать текущий сеанс, затем `/resume Мой сеанс`, чтобы вернуться к нему позже."
     all_requires_admin: "_Примечание: `--all` (список по всем чатам) требует настроенного администратора; показаны только сеансы этого чата._"
     list_header: "📋 **Именованные сеансы**\n"
@@ -380,6 +407,7 @@ gateway:
     resumed_no_count: "↻ Сеанс **{title}** возобновлён. Беседа восстановлена."
     msg_count_one: " ({count} сообщение)"
     msg_count_other: " (сообщений: {count})"
+    card_title: Resume recent session  # [owner]
   retry:
     no_previous: "Нет предыдущего сообщения для повтора."
     unsafe: "Невозможно безопасно повторить это сообщение: {error}"
@@ -391,7 +419,7 @@ gateway:
     restored: "✅ Восстановлено до контрольной точки {hash}: {reason}\nСнимок перед откатом сохранён автоматически."
     kept_user_edits: "↷ Ваши ручные правки сохранены: {files}\nИспользуйте /rollback <N> --all, чтобы восстановить и их."
     kept_oversize: "↷ Сохранено (слишком большой для контрольных точек, нет сохранённой копии для отката): {files}"
-    failed_deletes: "⚠️ Не удалось удалить (файл оставлен на месте): {files}"
+    failed_deletes: "💡 Не удалось удалить (файл оставлен на месте): {files}"
     restore_failed: "❌ {error}"
   diff:
     not_enabled: "Контрольные точки не включены, поэтому базовой линии сессии нет.\nВключите в config.yaml:\n```\ncheckpoints:\n  enabled: true\n```\nОбычный /diff по-прежнему работает — он использует git напрямую."
@@ -419,7 +447,7 @@ gateway:
     bar: "{bar}"
     headroom: "Запас до лимита: {headroom} токенов"
     threshold: "Автосжатие при: {threshold} ({threshold_pct}%) — осталось {to_go}"
-    over_threshold: "⚠️ **Порог автосжатия превышен ({threshold}, {threshold_pct}%)**"
+    over_threshold: "💡 **Порог автосжатия превышен ({threshold}, {threshold_pct}%)**"
     compressions: "Сжатий за этот сеанс: {count}"
     last_savings: "Последнее сжатие освободило: {savings}% контекста"
     totals_header: "Итого за сеанс (суммарно за {calls} вызовов API)"
@@ -504,8 +532,8 @@ gateway:
     processes_stopped: "Также остановлено фоновых процессов этого чата: {count}."
   title:
     db_unavailable: "База данных сеансов недоступна."
-    warn_prefix: "⚠️ {error}"
-    empty_after_clean: "⚠️ После очистки название пусто. Используйте печатные символы."
+    warn_prefix: "💡 {error}"
+    empty_after_clean: "💡 После очистки название пусто. Используйте печатные символы."
     set_to: "✏️ Название сеанса установлено: **{title}**"
     not_found: "Сеанс не найден в базе данных."
     current_with_title: "📌 Сеанс: `{session_id}`\nНазвание: **{title}**"
@@ -546,6 +574,8 @@ gateway:
     already_linked: "Этот сеанс уже привязан к другому топику Telegram."
     restored: "Сеанс восстановлен: {title}"
     restored_last_message: "\n\nПоследнее сообщение Hermes:\n{text}"
+    system_topic_name: Система  # [owner]
+    system_topic_intro: Системный топик для команд и статуса Hermes. # [owner]
   undo:
     nothing: "Нечего отменять."
     removed: "↩️ Отменено ходов: {turns} (сообщений: {count}).\nРезервная копия: «{preview}»\nСкопируйте/отредактируйте текст выше и отправьте его, чтобы запросить заново отсюда."
@@ -647,7 +677,7 @@ gateway:
     channel_left: "Покинул голосовой канал."
     transcript_echo: "**[Голос]** <@{user}>: {text}"
   yolo:
-    disabled: "⚠️ Режим YOLO для этого сеанса **ОТКЛЮЧЁН** — опасные команды потребуют одобрения."
+    disabled: "💡 Режим YOLO для этого сеанса **ОТКЛЮЧЁН** — опасные команды потребуют одобрения."
     enabled: "⚡ Режим YOLO для этого сеанса **ВКЛЮЧЁН** — все команды одобряются автоматически. Используйте с осторожностью."
     admin_only: "Включить режим YOLO могут только администраторы шлюза."
     shared_refused: "Режим YOLO нельзя включить в общем чате или ветке — его унаследуют другие участники. Используйте личные сообщения."
@@ -656,10 +686,10 @@ gateway:
     session_db_unavailable: "База данных сеансов недоступна."
     session_db_unavailable_prefix: "База данных сеансов недоступна"
     session_not_found: "Сеанс не найден в базе данных."
-    warn_passthrough: "⚠️ {error}"
+    warn_passthrough: "💡 {error}"
     unknown_error: "неизвестная ошибка"
     error_prefix: "Ошибка: {error}"
-    history_unreadable: "⚠️ Сейчас я не могу прочитать историю этого разговора (ваши прежние сообщения существуют, но не загружаются). Выполните `hermes doctor --fix` на хосте или используйте /new, чтобы начать с чистого листа."
+    history_unreadable: "💡 Сейчас я не могу прочитать историю этого разговора (ваши прежние сообщения существуют, но не загружаются). Выполните `hermes doctor --fix` на хосте или используйте /new, чтобы начать с чистого листа."
     agent_running_retry_later: "Агент выполняется — дождитесь конца хода, затем /{command}."
     none_marker: "(нет)"
     none_value: "нет"
@@ -669,7 +699,7 @@ gateway:
     reason_label: "Почему помечена"
     default_reason: "опасная команда"
     smart_deny_line: "Умный DENY: переопределение владельца действует только на эту одну операцию."
-    smart_deny_heading: "⚠️ **Умный DENY — переопределение владельца на одну операцию:**"
+    smart_deny_heading: "💡 **Умный DENY — переопределение владельца на одну операцию:**"
     timed_out_notice: "⌛ Время на одобрение истекло через {window} — команда НЕ выполнена. Попросите меня повторить, если она всё ещё нужна, или увеличьте approvals.timeout в config.yaml."
     timed_out_card_body: "{notice}\n```\n{command}\n```"
     action_once: "Разрешить один раз"
@@ -698,13 +728,15 @@ gateway:
       video: "видео"
       file: "файл"
       image: "изображение"
-    media_delivery_failed: "⚠️ Не удалось доставить вложение ({kind})."
-    media_delivery_failed_with_name: "⚠️ Не удалось доставить вложение ({kind}: {file_name})."
-    delivery_failed_retry: "⚠️ Не удалось доставить сообщение после нескольких попыток. Попробуйте ещё раз — ваш запрос был обработан, но ответ отправить не удалось."
+    media_delivery_failed: "💡 Не удалось доставить вложение ({kind})."
+    media_delivery_failed_with_name: "💡 Не удалось доставить вложение ({kind}: {file_name})."
+    delivery_failed_retry: "💡 Не удалось доставить сообщение после нескольких попыток. Попробуйте ещё раз — ваш запрос был обработан, но ответ отправить не удалось."
     plain_fallback_prefix: "(Форматирование ответа не удалось, обычный текст:)\n\n{content}"
     turn_error: "Извините, произошла ошибка."
     context_injection_refused: "Внедрение контекста отклонено."
     no_home_channel: "📬 Для {platform} не задан домашний канал. В домашний канал Hermes доставляет результаты cron-задач и сообщения с других платформ.\n\nВведите {sethome_cmd}, чтобы сделать этот чат домашним каналом, или просто проигнорируйте."
+    turn_error_no_details: подробности недоступны  # [owner]
+    turn_error_detailed: "Извините, произошла ошибка ({error_type}).\n{error_detail}\nПопробуйте ещё раз или используйте /reset, чтобы начать новый сеанс." # [owner]
   unauthorized:
     action_notice: "Этот бот приватный, и вас нет в его списке разрешённых. Если бот ваш, выполните `hermes pairing approve {platform} <request-id>` на хосте (`hermes pairing list` покажет id)."
     admin_only_can_run: "Вам доступны: "
@@ -728,23 +760,23 @@ gateway:
     skip_hint: 'Ответьте «skip», чтобы пропустить этот вопрос.'
   errors:
     rate_limited: "⏱️ Сервис ИИ-модели ограничивает частоту запросов. Подождите немного, затем используйте /retry."
-    auth_failed: "⚠️ Не удалось войти в сервис ИИ-модели. Используйте /login, чтобы войти заново, или попросите того, кто запускает этого бота, выполнить `hermes doctor` на хосте."
-    bad_request: "⚠️ Сервис ИИ-модели отклонил этот запрос. Попробуйте переформулировать сообщение или используйте /model, чтобы сменить модель."
-    connection_interrupted: "⚠️ Соединение с сервисом ИИ-модели прервалось во время запроса — обычно это временно. Используйте /retry, чтобы повторить; если повторяется, выполните `hermes doctor` на хосте."
-    unreachable: "⚠️ Сервис ИИ-модели сейчас недоступен — настроенная конечная точка модели не запущена или недостижима. Подождите немного и используйте /retry; если не помогает, выполните `hermes doctor` на хосте."
-    connection_unknown: "⚠️ Hermes не смог связаться с сервисом ИИ-модели (SDK не сообщил подробностей). Используйте /retry, чтобы повторить; если не помогает, выполните `hermes doctor` на хосте."
-    context_overflow: "⚠️ Этот разговор стал слишком длинным, чтобы прочитать его целиком. Используйте /compress, чтобы сократить историю, или /new, чтобы начать новый разговор."
+    auth_failed: "💡 Не удалось войти в сервис ИИ-модели. Используйте /login, чтобы войти заново, или попросите того, кто запускает этого бота, выполнить `hermes doctor` на хосте."
+    bad_request: "💡 Сервис ИИ-модели отклонил этот запрос. Попробуйте переформулировать сообщение или используйте /model, чтобы сменить модель."
+    connection_interrupted: "💡 Соединение с сервисом ИИ-модели прервалось во время запроса — обычно это временно. Используйте /retry, чтобы повторить; если повторяется, выполните `hermes doctor` на хосте."
+    unreachable: "💡 Сервис ИИ-модели сейчас недоступен — настроенная конечная точка модели не запущена или недостижима. Подождите немного и используйте /retry; если не помогает, выполните `hermes doctor` на хосте."
+    connection_unknown: "💡 Hermes не смог связаться с сервисом ИИ-модели (SDK не сообщил подробностей). Используйте /retry, чтобы повторить; если не помогает, выполните `hermes doctor` на хосте."
+    context_overflow: "💡 Этот разговор стал слишком длинным, чтобы прочитать его целиком. Используйте /compress, чтобы сократить историю, или /new, чтобы начать новый разговор."
     usage_limit_resets: "⏱️ Достигнут лимит использования сервиса ИИ-модели; он сбросится через {window}. После этого используйте /retry или /model, чтобы сменить модель."
-    provider_kept_failing: "⚠️ Сервис ИИ-модели раз за разом отвечал ошибкой. Используйте /retry, чтобы повторить, или /model, чтобы сменить модель. Подробности — в журнале шлюза (`hermes logs`)."
-    session_storage_unavailable_disk: "⚠️ Хранилище сеансов было временно недоступно, поэтому этот ход остановлен, чтобы защитить историю разговора. Проверьте свободное место на диске, затем отправьте сообщение ещё раз."
-    session_storage_unavailable: "⚠️ Хранилище сеансов было временно недоступно, поэтому этот ход остановлен, чтобы защитить историю разговора. Ваше сообщение уже должно быть сохранено — отправьте его ещё раз чуть позже."
-    generic_failed: "⚠️ Что-то пошло не так, и я не смог завершить этот ответ. Используйте /retry, чтобы повторить, или /new, чтобы начать новый разговор. Технические подробности — в журнале шлюза (`hermes logs`)."
-    interrupted_before_start: "⚠️ Ваше сообщение было прервано до начала обработки (вероятно, недавним /stop). Отправьте его ещё раз."
+    provider_kept_failing: "💡 Сервис ИИ-модели раз за разом отвечал ошибкой. Используйте /retry, чтобы повторить, или /model, чтобы сменить модель. Подробности — в журнале шлюза (`hermes logs`)."
+    session_storage_unavailable_disk: "💡 Хранилище сеансов было временно недоступно, поэтому этот ход остановлен, чтобы защитить историю разговора. Проверьте свободное место на диске, затем отправьте сообщение ещё раз."
+    session_storage_unavailable: "💡 Хранилище сеансов было временно недоступно, поэтому этот ход остановлен, чтобы защитить историю разговора. Ваше сообщение уже должно быть сохранено — отправьте его ещё раз чуть позже."
+    generic_failed: "💡 Что-то пошло не так, и я не смог завершить этот ответ. Используйте /retry, чтобы повторить, или /new, чтобы начать новый разговор. Технические подробности — в журнале шлюза (`hermes logs`)."
+    interrupted_before_start: "💡 Ваше сообщение было прервано до начала обработки (вероятно, недавним /stop). Отправьте его ещё раз."
     processing_incomplete: "обработка не завершена"
-    stopped_before_finishing: "⚠️ Мне пришлось остановиться, не закончив{reason}. Используйте /retry, чтобы повторить, или /compress, если разговор стал очень длинным."
-    no_response: "⚠️ Обработка завершилась, но ответ не был сформирован. Возможно, это временная ошибка — попробуйте отправить сообщение ещё раз."
-    previous_turn_cleanup: "⚠️ Ваше сообщение не было обработано (предыдущий ход ещё завершался). Отправьте его ещё раз."
-    unexpected_silence: "⚠️ Модель вернула только маркер молчания на сообщение, требовавшее ответа. Попробуйте ещё раз или переформулируйте."
+    stopped_before_finishing: "💡 Мне пришлось остановиться, не закончив{reason}. Используйте /retry, чтобы повторить, или /compress, если разговор стал очень длинным."
+    no_response: "💡 Обработка завершилась, но ответ не был сформирован. Возможно, это временная ошибка — попробуйте отправить сообщение ещё раз."
+    previous_turn_cleanup: "💡 Ваше сообщение не было обработано (предыдущий ход ещё завершался). Отправьте его ещё раз."
+    unexpected_silence: "💡 Модель вернула только маркер молчания на сообщение, требовавшее ответа. Попробуйте ещё раз или переформулируйте."
     empty_response_model_label: "Модель"
     hint_auth: " Ваш вход в сервис ИИ-модели истёк или указан неверный API-ключ. Используйте /login здесь или выполните `{relogin}` на хосте."
     hint_quota: " Баланс или квота в сервисе ИИ-модели исчерпаны. Пополните их на сайте сервиса или используйте /model, чтобы сменить модель."
@@ -753,13 +785,13 @@ gateway:
     hint_usage_limit_resets: " Достигнут лимит использования вашего тарифа. Он сбросится примерно через {hours} ч."
     hint_usage_limit: " Достигнут лимит использования вашего тарифа. Дождитесь его сброса."
     hint_rejected: " Сервис ИИ-модели отклонил запрос."
-    generic_failed_with_hint: "⚠️ Что-то пошло не так, и я не смог завершить этот ответ.{hint}\nИспользуйте /retry, чтобы повторить, или /new, чтобы начать новый разговор. Технические подробности — в журнале шлюза (`hermes logs`)."
-    history_unavailable: "⚠️ История этого сеанса временно недоступна, поэтому сообщение не было обработано. Попросите оператора проверить state.db, а затем отправьте сообщение снова, когда всё восстановится. Используйте /reset только если действительно хотите начать новый разговор."
-    no_credentials: "⚠️ Мне не удалось подключиться к сервису ИИ-модели, поэтому сообщение не было обработано. Используйте /login, чтобы войти заново, или /model, чтобы выбрать другую модель. Если ошибка повторяется, выполните `hermes doctor` на хосте."
-    cron_session_read_only: "⚠️ Этот чат относится к запланированной задаче и выполняет только её, поэтому ваше сообщение не было выполнено. Начните новый чат, чтобы отправить его."
-    workspace_unavailable: "⚠️ Рабочая папка этого чата больше не существует ({path}), поэтому ваше сообщение не было выполнено. Создайте папку заново или перенесите чат в другую (`/worktree new` в CLI, «Переместить в проект» в настольном приложении), затем отправьте сообщение ещё раз."
+    generic_failed_with_hint: "💡 Что-то пошло не так, и я не смог завершить этот ответ.{hint}\nИспользуйте /retry, чтобы повторить, или /new, чтобы начать новый разговор. Технические подробности — в журнале шлюза (`hermes logs`)."
+    history_unavailable: "💡 История этого сеанса временно недоступна, поэтому сообщение не было обработано. Попросите оператора проверить state.db, а затем отправьте сообщение снова, когда всё восстановится. Используйте /reset только если действительно хотите начать новый разговор."
+    no_credentials: "💡 Мне не удалось подключиться к сервису ИИ-модели, поэтому сообщение не было обработано. Используйте /login, чтобы войти заново, или /model, чтобы выбрать другую модель. Если ошибка повторяется, выполните `hermes doctor` на хосте."
+    cron_session_read_only: "💡 Этот чат относится к запланированной задаче и выполняет только её, поэтому ваше сообщение не было выполнено. Начните новый чат, чтобы отправить его."
+    workspace_unavailable: "💡 Рабочая папка этого чата больше не существует ({path}), поэтому ваше сообщение не было выполнено. Создайте папку заново или перенесите чат в другую (`/worktree new` в CLI, «Переместить в проект» в настольном приложении), затем отправьте сообщение ещё раз."
     workspace_recreated: "⚠️ Worktree этого чата пропал, поэтому Hermes создал новый в {path}. Незакоммиченных изменений из старого в нём нет."
-    launch_credentials_unavailable: "⚠️ Этот чат больше не может использовать ключ API, с которым он был начат{detail}, поэтому в нём ничего не может выполняться. Открытый чат никогда сам не переключается на другой ключ, поэтому /retry завершится так же. Используйте /new, чтобы начать новый чат с текущим ключом."
+    launch_credentials_unavailable: "💡 Этот чат больше не может использовать ключ API, с которым он был начат{detail}, поэтому в нём ничего не может выполняться. Открытый чат никогда сам не переключается на другой ключ, поэтому /retry завершится так же. Используйте /new, чтобы начать новый чат с текущим ключом."
   skills:
     disabled: "Навык **{name}** установлен, но выключен.\nВключите его командой: `hermes skills config`"
     not_installed: "Навык **{name}** доступен, но не установлен.\nУстановите его командой: `hermes skills install {install_name}`"
@@ -828,7 +860,7 @@ gateway:
     usage_idle: "Использование: /steer <промпт>  (агент не запущен; отправляю как обычное сообщение)"
     queued_starting: "Агент ещё запускается — /steer поставлен в очередь на следующий ход."
     queued_no_agent: "Нет активного агента — /steer поставлен в очередь на следующий ход."
-    failed: "⚠️ Корректировка не удалась: {error}"
+    failed: "💡 Корректировка не удалась: {error}"
     rejected_empty: "Корректировка отклонена (пустое содержимое)."
     target_subagents: "запуск и его активные подагенты"
     target_run: "запуск"
@@ -838,9 +870,9 @@ gateway:
   blueprint:
     failed: "Команда cron blueprint завершилась ошибкой: {error}"
   confirm:
-    destructive_prompt: "⚠️ **Подтвердите /{command}**\n\n{detail}\n\nВыберите:\n• **Одобрить один раз** — выполнить только сейчас\n• **Одобрять всегда** — выполнить и больше не спрашивать\n• **Отмена** — оставить текущий разговор\n\n_Текстовый вариант: ответьте `{prefix}approve`, `{prefix}always` или `{prefix}cancel`._"
+    destructive_prompt: "💡 **Подтвердите /{command}**\n\n{detail}\n\nВыберите:\n• **Одобрить один раз** — выполнить только сейчас\n• **Одобрять всегда** — выполнить и больше не спрашивать\n• **Отмена** — оставить текущий разговор\n\n_Текстовый вариант: ответьте `{prefix}approve`, `{prefix}always` или `{prefix}cancel`._"
     destructive_optout: "\n\nℹ️ В дальнейшем /clear, /new, /reset и /undo будут выполняться без подтверждения. Включить снова: `approvals.destructive_slash_confirm: true` в config.yaml."
-    destructive_optout_save_failed: "\n\n⚠️ Не удалось сохранить эту настройку (config.yaml недоступен для записи), поэтому /clear, /new, /reset и /undo в следующий раз снова спросят подтверждение. Чтобы отключить запрос навсегда, задайте `approvals.destructive_slash_confirm: false` в config.yaml."
+    destructive_optout_save_failed: "\n\n💡 Не удалось сохранить эту настройку (config.yaml недоступен для записи), поэтому /clear, /new, /reset и /undo в следующий раз снова спросят подтверждение. Чтобы отключить запрос навсегда, задайте `approvals.destructive_slash_confirm: false` в config.yaml."
     cancelled: "🟡 /{command} отменена. Разговор не изменён."
     detail_new: "Это начнёт новый сеанс и удалит историю текущего разговора."
     detail_undo_one: "Это удалит из истории последний обмен репликами пользователя и ассистента."
@@ -879,16 +911,16 @@ gateway:
     info_acting_model: "◆ Действующая модель (тарифицируется за запуск): {provider}:{model}"
     info_endpoint: "◆ Конечная точка: {url}"
   proxy:
-    requires_aiohttp: "⚠️ Для режима прокси нужен aiohttp. Выполните: {hint}"
-    url_missing: "⚠️ URL прокси не настроен (GATEWAY_PROXY_URL или gateway.proxy_url)"
-    http_error: "⚠️ Ошибка прокси ({status}): {error}"
-    closed_early: "⚠️ Соединение с прокси закрылось до завершения ответа"
-    connection_error: "⚠️ Ошибка соединения с прокси: {error}"
+    requires_aiohttp: "💡 Для режима прокси нужен aiohttp. Выполните: {hint}"
+    url_missing: "💡 URL прокси не настроен (GATEWAY_PROXY_URL или gateway.proxy_url)"
+    http_error: "💡 Ошибка прокси ({status}): {error}"
+    closed_early: "💡 Соединение с прокси закрылось до завершения ответа"
+    connection_error: "💡 Ошибка соединения с прокси: {error}"
     no_response: "(Нет ответа от удалённого агента)"
   progress:
     status_fallback_long: "всё ещё работаю"
     status_fallback_short: "секунду"
-    stuck_warning: "⚠️ Похоже, я застрял (нет активности {minutes} мин). Если в ближайшие {remaining} мин ничего не произойдёт, я откажусь от этой задачи. Можете подождать, отправить /stop, чтобы отменить её, или /new, чтобы начать новый разговор."
+    stuck_warning: "💡 Похоже, я застрял (нет активности {minutes} мин). Если в ближайшие {remaining} мин ничего не произойдёт, я откажусь от этой задачи. Можете подождать, отправить /stop, чтобы отменить её, или /new, чтобы начать новый разговор."
     timeout_header: "⏱️ Агент неактивен {minutes} мин — ни вызовов инструментов, ни ответов API."
     timeout_stuck_tool: "Похоже, агент завис на инструменте `{tool}` ({seconds} с с момента последней активности, {progress})."
     timeout_last_activity: "Последняя активность: {activity} ({seconds} с назад, {progress}). Возможно, агент ждал ответа API."
@@ -912,21 +944,21 @@ gateway:
   shutdown:
     action_shutting_down: "завершает работу"
     action_restarting: "перезапускается"
-    cron_interrupted: "⚠️ Запланированная задача '{job}' была прервана, потому что Hermes {action}; результата в этом запуске нет. Она выполнится снова по расписанию, либо запустите её сейчас командой `hermes cron run {job}`, когда Hermes вернётся."
-    notice_shutdown: "⚠️ Hermes завершает работу — ваша текущая задача будет прервана. Когда он снова будет в сети, отправьте любое сообщение, и я постараюсь продолжить с того места, где мы остановились."
-    notice_restart: "⚠️ Hermes перезапускается — ваша текущая задача будет прервана. После перезапуска отправьте любое сообщение, и я постараюсь продолжить с того места, где вы остановились."
+    cron_interrupted: "🔄 Запланированная задача '{job}' была прервана, потому что Hermes {action}; результата в этом запуске нет. Она выполнится снова по расписанию, либо запустите её сейчас командой `hermes cron run {job}`, когда Hermes вернётся."
+    notice_shutdown: "🔄 Hermes завершает работу — ваша текущая задача будет прервана. Когда он снова будет в сети, отправьте любое сообщение, и я постараюсь продолжить с того места, где мы остановились."
+    notice_restart: "🔄 Hermes перезапускается — ваша текущая задача будет прервана. После перезапуска отправьте любое сообщение, и я постараюсь продолжить с того места, где вы остановились."
   startup:
     handoff_thread_title: "Hermes — {title}"
-    restarted: "♻ Шлюз успешно перезапущен. Ваш сеанс продолжается."
-    online: "♻️ Шлюз в сети — Hermes снова готов к работе."
-    db_corrupt: "⚠️ Обнаружено повреждение базы данных сеансов. Сообщения могут не сохраняться. Варианты восстановления:\n1. Выполните `hermes {profile_arg}doctor --fix`\n2. Остановите шлюз, затем восстановите:\n   hermes {profile_arg}sessions recover --source {db_path} --inspect-only\n   (если сообщает, что восстановление возможно) hermes {profile_arg}sessions recover --source {db_path} --output recovered-state.db\n   — восстановление сначала делает снимок повреждённого файла; НЕ запускайте `sqlite3 ... \".recover\"` на рабочем state.db — уязвимый CLI sqlite3 может повредить его ещё сильнее\n3. Восстановите из резервной копии в {backups_dir}/\nВыполните `hermes {profile_arg}doctor` для очищенной диагностики."
-    db_fts_corrupt: "⚠️ База данных сеансов сообщила об ошибке повреждения, ограниченной поисковым индексом (FTS5); таблицы сообщений не повреждены. Сообщения могут не сохраняться до починки: выполните `hermes {profile_arg}doctor --fix`, затем перезапустите шлюз. Не запускайте инструменты восстановления и не восстанавливайте резервную копию, пока `hermes {profile_arg}doctor` не подтвердит повреждение."
+    restarted: "🔄 Шлюз успешно перезапущен. Ваш сеанс продолжается."
+    online: "🔄 Шлюз в сети — Hermes снова готов к работе."
+    db_corrupt: "💡 Обнаружено повреждение базы данных сеансов. Сообщения могут не сохраняться. Варианты восстановления:\n1. Выполните `hermes {profile_arg}doctor --fix`\n2. Остановите шлюз, затем восстановите:\n   hermes {profile_arg}sessions recover --source {db_path} --inspect-only\n   (если сообщает, что восстановление возможно) hermes {profile_arg}sessions recover --source {db_path} --output recovered-state.db\n   — восстановление сначала делает снимок повреждённого файла; НЕ запускайте `sqlite3 ... \".recover\"` на рабочем state.db — уязвимый CLI sqlite3 может повредить его ещё сильнее\n3. Восстановите из резервной копии в {backups_dir}/\nВыполните `hermes {profile_arg}doctor` для очищенной диагностики."
+    db_fts_corrupt: "💡 База данных сеансов сообщила об ошибке повреждения, ограниченной поисковым индексом (FTS5); таблицы сообщений не повреждены. Сообщения могут не сохраняться до починки: выполните `hermes {profile_arg}doctor --fix`, затем перезапустите шлюз. Не запускайте инструменты восстановления и не восстанавливайте резервную копию, пока `hermes {profile_arg}doctor` не подтвердит повреждение."
     db_then_restart: "{action} Затем `hermes {profile_arg}gateway restart`."
-    db_unavailable: "⚠️ База данных сеансов недоступна — сообщения могут не сохраняться, а /resume будет пуст. Причина: {cause}. {action}"
+    db_unavailable: "💡 База данных сеансов недоступна — сообщения могут не сохраняться, а /resume будет пуст. Причина: {cause}. {action}"
   nous_grant:
     expiring: "⚠️ Вход этого шлюза в Nous Portal истекает {when} (примерно через {days} дн.). После этого модели Nous и инструменты Tool Gateway здесь перестанут работать. Чтобы продлить вход, отправь мне /login в личном сообщении или выполни `hermes auth add nous --type oauth` на хосте."
   cron_store:
-    unwritable: "⚠️ Хранилище cron {store} недоступно для записи ({error}) с {since}. Запланированные задания пропускаются, пока запись снова не станет возможной. Исправление: {fix}."
+    unwritable: "💡 Хранилище cron {store} недоступно для записи ({error}) с {since}. Запланированные задания пропускаются, пока запись снова не станет возможной. Исправление: {fix}."
     recovered: "✅ Хранилище cron {store} снова доступно для записи; пропущено запусков: {skipped}, каждое задание будет выполнено один раз."
   whoami:
     scope_dm: "ЛС"
@@ -1020,6 +1052,15 @@ gateway:
     hint: "Пополняйте баланс и управляйте оплатой в браузере — баланс здесь обновится после этого."
   login:
     free_tier_remaining: "\nНекоторые чаты всё ещё на бесплатном тарифе; используйте /model в этих чатах, чтобы переключиться."
+  clarify_timeout_notice: ⏳ No response received within {minutes} minutes; the current operation has stopped. Send me a message if you need anything.  # [owner]
+  chained_commands_executed: Commands executed. # [owner]
+  pause_notice:
+    runtime_draining: ⏳ Hermes is restarting — your message is saved and will be answered when it is back.  # [owner]
+    session_busy: ⏳ Your message is saved and will be answered when the work running in this conversation finishes. # [owner]
+    unknown_execution: '⏸️ This conversation is paused: a previous turn did not finish when Hermes restarted, and only you know whether to send it again. Your message is saved. Send {discard} to drop the lost turn and continue (it is not re-run), or /reset to start a fresh conversation.' # [owner]
+    generic: '⏸️ This conversation is paused: a queued message could not be re-authorized ({reason}). Your message is saved but will not be answered here. Send /reset to start a fresh conversation, or ask the operator to resume this one.' # [owner]
+  queue_full: ⏳ Too many messages are already waiting in this conversation; send this again after the current reply.  # [owner]
+  message_refused: 💡 Hermes refused this message ({named}), so it was not saved or answered. Ask the operator to check gateway.log. # [owner]
 platform:
   whatsapp:
     clarify_other_title: "✏️ Другое"
@@ -1055,10 +1096,10 @@ platform:
     handoff:
       default_name: "сеанс"
     media:
-      image_failed: "⚠️ Не удалось доставить вложенное изображение."
-      video_failed: "⚠️ Не удалось доставить вложенное видео."
-      file_failed: "⚠️ Не удалось доставить вложенный файл ({name})."
-      attachment_failed: "⚠️ Не удалось доставить вложение."
+      image_failed: "💡 Не удалось доставить вложенное изображение."
+      video_failed: "💡 Не удалось доставить вложенное видео."
+      file_failed: "💡 Не удалось доставить вложенный файл ({name})."
+      attachment_failed: "💡 Не удалось доставить вложение."
   signal:
     batch_pacing_notice: "(Ещё изображения на подходе — пауза ~{wait} из-за ограничения частоты Signal, пакет {batch}/{total}.)"
     wait_seconds: "{count} с"
@@ -1066,7 +1107,7 @@ platform:
   api_server:
     provider_auth_failed: "Ошибка аутентификации у провайдера"
     provider_rate_limited: "Провайдер ограничил частоту запросов"
-    provider_error_line: "⚠️ {label}: {error}"
+    provider_error_line: "💡 {label}: {error}"
     transformed_notice: "\n\n[Ответ преобразован после потокового вывода]\n"
   discord:
     approval:
@@ -1076,7 +1117,7 @@ platform:
       already_resolved: "Решение по этому одобрению уже принято~"
       expired: "⌛ Срок одобрения истёк — команда не выполнена (уже сработал тайм-аут или решение принято в другом месте)"
       no_longer_pending: "⌛ Это одобрение больше не ожидает ответа (истекло время или ответ дан в другом месте)"
-      click_failed: "⚠️ Не удалось записать ваш выбор. Нажмите ещё раз или ответьте командой /approve или /deny."
+      click_failed: "💡 Не удалось записать ваш выбор. Нажмите ещё раз или ответьте командой /approve или /deny."
       by_user: "{label} — {user}"
       resolved_once: "Одобрено один раз"
       resolved_session: "Одобрено на сеанс"
@@ -1248,16 +1289,18 @@ platform:
       left_inactivity: "Покинул голосовой канал (тайм-аут бездействия)."
       realtime_lost: "*Голос в реальном времени потерян — возвращаюсь к классической расшифровке.*"
     security:
-      unauthorized_slash_alert: "⚠️ Попытка вызова слеш-команды Discord без доступа\nПользователь: {user_name} ({user_id})\nКанал: {chan_id} (сервер {guild_id})\nКоманда: {command_text}\nПричина: {reason}"
+      unauthorized_slash_alert: "💡 Попытка вызова слеш-команды Discord без доступа\nПользователь: {user_name} ({user_id})\nКанал: {chan_id} (сервер {guild_id})\nКоманда: {command_text}\nПричина: {reason}"
     thread:
       seed_message: "🧵 Тред создан Hermes: **{name}**"
       default_name: "Hermes"
       handoff_seed: "🧵 Передача Hermes: **{name}**"
-      auto_create_failed: "⚠️ Hermes не смог создать тред Discord для этого сообщения, поэтому запрос не обработан. Пожалуйста, повторите."
+      auto_create_failed: "💡 Hermes не смог создать тред Discord для этого сообщения, поэтому запрос не обработан. Пожалуйста, повторите."
       auto_create_failed_generic: "Запрос не обработан. Пожалуйста, повторите."
     media:
-      upload_too_large: "⚠️ Не удалось прикрепить `{filename}` — {size_mb} МБ превышает лимит загрузки Discord {limit_mb} МБ для этого канала. Сжмите файл или поделитесь ссылкой."
-      image_skipped_too_large: "⚠️ Пропущен `{filename}` — {size_mb} МБ превышает лимит загрузки Discord {limit_mb} МБ."
+      upload_too_large: "💡 Не удалось прикрепить `{filename}` — {size_mb} МБ превышает лимит загрузки Discord {limit_mb} МБ для этого канала. Сжмите файл или поделитесь ссылкой."
+      image_skipped_too_large: "💡 Пропущен `{filename}` — {size_mb} МБ превышает лимит загрузки Discord {limit_mb} МБ."
+    limits:
+      response_truncated: '💡 **Ответ обрезан** — этот ответ превысил лимит доставки ({max_messages} сообщений). Не доставлено символов: {dropped_chars}; полный ответ есть в логах сеанса.'  # [owner]
   telegram:
     vault_code:
       body: "Ответьте на это сообщение кодом. Hermes сразу удалит ваш ответ и введёт код на странице; модель его не увидит."
@@ -1324,8 +1367,8 @@ platform:
       selected_count: "Выбрано: {count}"
       select_one: "Сначала выберите хотя бы один вариант."
       toggle_failed: "Не удалось обновить выбор — нажмите ещё раз."
-      expired_toast: "⚠️ Срок этого запроса истёк — выполните /retry."
-      expired_body: "⚠️ Срок вопроса истёк или сеанс был сброшен — выполните /retry."
+      expired_toast: "💡 Срок этого запроса истёк — выполните /retry."
+      expired_body: "💡 Срок вопроса истёк или сеанс был сброшен — выполните /retry."
       type_answer: "✏️ Введите свой ответ в чате."
       awaiting_typed: "Ожидаю текстовый ответ от {user}…"
       invalid_choice: "Недопустимый вариант."
@@ -1334,7 +1377,7 @@ platform:
       affirm_word: "Да"
       negate_word: "Нет"
     media:
-      download_failed: "⚠️ Не удалось скачать {kind}{name} ({error}). Попробуйте отправить ещё раз."
+      download_failed: "💡 Не удалось скачать {kind}{name} ({error}). Попробуйте отправить ещё раз."
       named_suffix: " ({name})"
       kind_attachment: "вложение"
       kind_photo: "фото"
@@ -1364,7 +1407,7 @@ platform:
     install_hint: "Выполните `hermes setup`, чтобы установить поддержку Telegram."
   slack:
     approval:
-      fallback_text: "⚠️ Требуется одобрение команды: {command}"
+      fallback_text: "💡 Требуется одобрение команды: {command}"
       resolved_once: "✅ Одобрено однократно: {user}"
       resolved_session: "✅ Одобрено на сеанс: {user}"
       resolved_always: "✅ Одобрено навсегда: {user}"
@@ -1456,7 +1499,7 @@ platform:
       interrupted: "(прервано)"
       no_reply: "(нет ответа)"
     attachment_fallback:
-      header: "⚠️ Не удалось прикрепить **{filename}**."
+      header: "💡 Не удалось прикрепить **{filename}**."
       explain: "Google Chat разрешает прикреплять файлы, только если бот получил ваше явное разрешение (OAuth пользователя). Согласие даётся один раз прямо из этого чата."
       activate: "**Чтобы включить:** отправьте `/setup-files` и следуйте инструкциям."
       host_path: "Пока что файл лежит на хосте: `{path}`"
@@ -1472,10 +1515,10 @@ platform:
       who_shared: "общий (устаревший)"
       active: "✅ Нативная доставка вложений **активна** для `{who}`.\nТокен: `{token_path}`\nОтправьте `/setup-files revoke`, чтобы отключить."
       not_authorized_yet: "🔧 Учётные данные клиента сохранены, но вы ещё не авторизовались. Отправьте `/setup-files start`, чтобы начать."
-      no_client_credentials: "⚠️ Для этого профиля не сохранены учётные данные клиента. Отправьте `/setup-files` (без аргументов), чтобы получить инструкции по настройке."
+      no_client_credentials: "💡 Для этого профиля не сохранены учётные данные клиента. Отправьте `/setup-files` (без аргументов), чтобы получить инструкции по настройке."
       done_output: "✅ Готово.\n```\n{output}\n```"
       authorized: "✅ Авторизация выполнена! Нативная доставка вложений теперь активна. Попробуйте попросить меня отправить вам PDF."
-      exchanged_not_loaded: "⚠️ Токен получен, но шлюз не смог загрузить новые учётные данные в память. Перезапустите шлюз — токен из `{token_path}` будет подхвачен.\nВывод хелпера:\n```\n{output}\n```"
+      exchanged_not_loaded: "💡 Токен получен, но шлюз не смог загрузить новые учётные данные в память. Перезапустите шлюз — токен из `{token_path}` будет подхвачен.\nВывод хелпера:\n```\n{output}\n```"
   teams:
     approval:
       resolved_once: "✅ Разрешено (один раз)"
@@ -1515,6 +1558,26 @@ platform:
     confirm_cancel: "Отмена"
     prompt_other: "✏️ Другое (ввести ответ)"
     prompt_expired: ⌛ Этот запрос больше не ожидает ответа. Отправьте ответ обычным сообщением.
+  yuanbao:
+    slow_response_notice: Задача довольно объёмная — всё ещё работаю над ней, пожалуйста, подождите...  # [owner]
+    owner_command_denied: 💡 {command} доступна только создателю в режиме личного чата # [owner]
+  feishu:
+    approval:
+      fail_unauthorized_title: Not authorized  # [owner]
+      fail_unauthorized_body: Your account is not allowed to act on this approval. Use an authorized account, or ask an admin to check the Feishu group policy / allowlists. **The request is still waiting** — unauthorized clicks do not cancel it. # [owner]
+      fail_expired_title: Approval expired # [owner]
+      fail_expired_body: This approval timed out or is no longer valid. Please re-run the command. # [owner]
+      fail_already_handled_title: Already handled # [owner]
+      fail_already_handled_body: This approval was already resolved or has expired. No further action needed. # [owner]
+      fail_chat_mismatch_title: Invalid action # [owner]
+      fail_chat_mismatch_body: Please click the button in the original chat where the approval was posted. # [owner]
+      fail_missing_id_title: Invalid request # [owner]
+      fail_missing_id_body: Approval id is missing; this click cannot be processed. # [owner]
+      fail_submit_failed_title: Submit failed # [owner]
+      fail_submit_failed_body: Could not submit the approval result. Retry later or re-run the command. # [owner]
+      fail_generic_title: Action failed # [owner]
+      fail_generic_body: The approval action did not take effect. Check logs or contact an admin. # [owner]
+      operator_fallback: user # [owner]
 slash:
   folded:
     goal-add: "Добавить дополнительные критерии к активной цели или управлять ими"
@@ -1690,7 +1753,7 @@ slash:
   reload:
     description: "Перезагрузить .env, MCP-серверы (mcp) или навыки (skills)"
   browser:
-    description: "Подключить браузерные инструменты к вашему Chromium-браузеру через CDP"
+    description: "Подключить браузерные инструменты к вашему Chromium-браузеру через CDP или переключиться в режим Browser Use"
   plugins:
     description: "Показать установленные плагины и их состояние"
   help:
@@ -1718,7 +1781,7 @@ slash:
   version:
     description: "Показать версию Hermes Agent"
   debug:
-    description: "Отладочный отчёт (версии, ключи конфигурации, счётчики ошибок; без текста журналов): сначала уведомление о конфиденциальности; /debug upload делится ссылками"
+    description: "Загрузить отладочный отчёт (сведения о системе + логи) и получить ссылки для обмена"
   quit:
     description: "Выйти из CLI (с --delete также удаляется история сеанса)"
 cli:
@@ -2057,7 +2120,7 @@ cli:
     confirm_choice_prompt: "Выбор [1/2]: "
     switch_cancelled: "Переключение модели отменено."
     selection_failed: "✗ Не удалось выбрать модель: {error}"
-    switch_failed: "⚠ Не удалось переключиться на {model} ({error}); остаёмся на {old_model}."
+    switch_failed: "💡 Не удалось переключиться на {model} ({error}); остаёмся на {old_model}."
     cleared_picker_cache: "Кэш списка моделей очищен. Обновляю..."
     moa_one_shot_queued: "Разовый запуск MoA с пресетом {preset} поставлен в очередь; после этого хода вернётся предыдущая модель."
     normalized_model: "Модель «{old}» нормализована в «{new}» для {provider}."
@@ -2065,6 +2128,7 @@ cli:
     restored_from_session: "Модель восстановлена из сеанса: {model}"
     could_not_load_config: "❌ не удалось загрузить конфигурацию: {error}"
     tip_reset_new_session: "Совет: `/reset` сразу начинает новый сеанс."
+    normalized_copilot_model: Модель Copilot «{old}» нормализована в «{new}».  # [owner]
   single_query:
     query_label: "Запрос:"
     kanban_run_reclaimed: "kanban: запуск этого воркера был отозван до старта; выходим"
@@ -2108,7 +2172,7 @@ cli:
     approval_always: "Добавить в постоянный список разрешённых"
     approval_deny: "Отклонить"
     approval_view: "Показать команду целиком"
-    approval_title: "⚠️  Опасная команда"
+    approval_title: "💡  Опасная команда"
     approval_choose_full: "… (выберите {label})"
     approval_command_truncated: "… (команда обрезана — полный текст в /logs или /debug)"
     approval_description_truncated: "… (описание обрезано)"
@@ -2204,7 +2268,7 @@ cli:
     welcome: "Добро пожаловать в Hermes Agent! Введите сообщение или /help для списка команд."
     vscode_images_hint: "VS Code может показывать здесь изображения в полном разрешении: включите terminal.integrated.enableImages в настройках."
     activated_skills_label: "Активированные навыки:"
-    redaction_disabled_title: "⚠  Скрытие секретов ВЫКЛЮЧЕНО"
+    redaction_disabled_title: "💡  Скрытие секретов ВЫКЛЮЧЕНО"
     redaction_disabled_body: "(HERMES_REDACT_SECRETS={value}). API-ключи и токены могут появляться в открытом виде в выводе чата, JSON-файлах сеансов и логах. Чтобы включить снова, задайте {setting} в config.yaml."
     stdin_unavailable: "Ошибка: stdin (fd 0) недоступен.\nТакое бывает с некоторыми установками Python (например, cPython под управлением uv на macOS).\nПопробуйте переустановить Python через pyenv или Homebrew, затем запустите снова: hermes setup"
     shutting_down: "Завершение работы… (финализация сеанса)"
@@ -2267,7 +2331,7 @@ cli:
     label_provider: "  Провайдер:   {provider}"
     label_surface: "  Поверхность: {surface}"
     label_new_session: "  Новый сеанс: {value}"
-    mic_silent_warning: "⚠ Микрофон передаёт только тишину — слушатель ничего не слышит."
+    mic_silent_warning: "💡 Микрофон передаёт только тишину — слушатель ничего не слышит."
     mic_silent_macos_hint: "На macOS: Системные настройки > Конфиденциальность и безопасность > Микрофон — разрешите доступ терминалу/Hermes, затем /wake off + /wake on."
     wake_enable_hint: "Включите командой /wake on"
     enable_first_hint: "Сначала включите голосовой режим: /voice on"
@@ -2418,9 +2482,9 @@ cli:
     unrecognized_choice: "🟡 Нераспознанный выбор '{raw}'. /{command} отменена."
     cancelled: "🟡 /{command} отменена. {unchanged}"
     re_enable_hint: "   Включить снова: `approvals.{setting}: true` в config.yaml."
-    persist_failed_proceeding: "⚠️  Не удалось сохранить отказ от подтверждения — продолжаю один раз."
+    persist_failed_proceeding: "💡  Не удалось сохранить отказ от подтверждения — продолжаю один раз."
     choice_prompt: "Выбор [1/2/3]: "
-    destructive_title: "⚠️  /{command} — уничтожает состояние разговора"
+    destructive_title: "💡  /{command} — уничтожает состояние разговора"
     approve_once: "Одобрить один раз"
     approve_once_detail: "продолжить только в этот раз"
     always_approve: "Одобрять всегда"
@@ -2554,17 +2618,17 @@ cli:
     sign_in_lost: "вход утерян"
     sign_in_was_lost: "Вход в {provider} утерян ({reason}); выполните `hermes auth add {provider}`, чтобы войти снова."
     provider_resolution_failed: "Не удалось определить провайдера."
-    no_api_key_for_provider: "⚠️  API-ключ для провайдера '{provider}' не найден."
-    no_provider_configured: "⚠️  Провайдер инференса не настроен."
+    no_api_key_for_provider: "💡  API-ключ для провайдера '{provider}' не найден."
+    no_provider_configured: "💡  Провайдер инференса не настроен."
     run_model_or_setup: "Выполните 'hermes model', чтобы выбрать провайдера, или 'hermes setup' для первичной настройки."
-    empty_base_url: "⚠️  Резолвер провайдера вернул пустой базовый URL. Проверьте конфигурацию провайдера или выполните: hermes setup"
-    switching_to_fallback: "⚠️  {reason} — переключаемся на резервный вариант: {provider} / {model}"
+    empty_base_url: "💡  Резолвер провайдера вернул пустой базовый URL. Проверьте конфигурацию провайдера или выполните: hermes setup"
+    switching_to_fallback: "💡  {reason} — переключаемся на резервный вариант: {provider} / {model}"
     first_run_no_provider: "☤ Провайдер инференса ещё не настроен — давайте это исправим."
     first_run_pick_provider: "Вы выберете провайдера (Nous Portal OAuth — самый быстрый способ; API-ключ не нужен) и модель."
     first_run_prompt: "Настроить провайдера сейчас? [Y/n]:"
     first_run_skipped: "Пропущено. Выполните 'hermes model' или 'hermes setup' в любое время."
     first_run_cancelled: "Настройка отменена. Выполните 'hermes model' в любое время."
-    provider_setup_failed: "⚠️  Не удалось настроить провайдера: {error}"
+    provider_setup_failed: "💡  Не удалось настроить провайдера: {error}"
     run_model_to_retry: "Выполните 'hermes model', чтобы попробовать снова."
     provider_configured: "✓ Провайдер настроен — можно начинать общение."
     provider_setup_incomplete: "Настройка провайдера не завершена. Выполните 'hermes model', чтобы повторить."
@@ -2574,7 +2638,7 @@ cli:
     initializing_agent: "Инициализация агента..."
     context_refs: "[@ контекст: ссылок: {count}, токенов: {tokens}]"
     context_injection_refused: "Внедрение контекста отклонено."
-    skipped_unreadable_images: "⚠ пропущено нечитаемых путей к изображениям: {count}"
+    skipped_unreadable_images: "💡 пропущено нечитаемых путей к изображениям: {count}"
     attaching_images_natively: "📎 прикрепляем изображения нативно ({count} шт., модель поддерживает зрение): {names}"
     attaching_media_natively: "📎 отправка {count} вложени(й) напрямую (модель принимает аудио/видео): {names}"
     media_sent_as_path: "⚠ {name} отправлен как путь к файлу: {reason}"
@@ -2582,7 +2646,7 @@ cli:
     unknown_error: "Неизвестная ошибка"
     continuous_voice_stopped: "Непрерывный голосовой режим остановлен из-за ошибки."
     interrupted_marker: "── [Прервано — обрабатываем новое сообщение] ──"
-    iteration_budget_reached: "⚠ Лимит итераций исчерпан ({used}/{max}) — ответ может быть неполным"
+    iteration_budget_reached: "💡 Лимит итераций исчерпан ({used}/{max}) — ответ может быть неполным"
     sending_after_interrupt_multi: "⚡ Отправляем {count} сообщений после прерывания: '{preview}'"
     sending_after_interrupt: "⚡ Отправляем после прерывания: '{preview}'"
     delivering_leftover_steer: "⏩ Доставляем оставшуюся корректировку /steer как следующий ход: '{preview}'"
@@ -2599,9 +2663,9 @@ cli:
     title_rejected: "Заголовок отклонён: {error}"
     title_empty_untitled: "После очистки заголовок пуст — сеанс начат без заголовка."
     title_error_untitled: "{error} — сеанс начат без заголовка."
-    cwd_gone: "⚠ Рабочий каталог сеанса больше не существует: {recorded} — остаёмся в {current}"
+    cwd_gone: "💡 Рабочий каталог сеанса больше не существует: {recorded} — остаёмся в {current}"
     cwd_restored: "↻ Рабочий каталог: {path}"
-    cwd_enter_failed: "⚠ Не удалось перейти в рабочий каталог сеанса {path}: {error}"
+    cwd_enter_failed: "💡 Не удалось перейти в рабочий каталог сеанса {path}: {error}"
     yolo_restored: "⚡ Режим YOLO восстановлен из сеанса — все команды одобряются автоматически. /yolo, чтобы выключить."
     invalid_checkpoint: "Недопустимый номер контрольной точки. Используйте 1-{count}."
     status_tools_deferred: "инструменты отложены"
@@ -2658,7 +2722,7 @@ cli:
     undo_remaining: "Сообщений осталось в истории: {count}."
     yolo_state_locked_on: "жёстко ВКЛЮЧЁН"
     yolo_locked: "⚡ Режим YOLO {state} для этого процесса (запущен с --yolo / HERMES_YOLO_MODE). /yolo не может его выключить — перезапустите без флага, чтобы снова включить одобрения."
-    yolo_off: "⚠ Режим YOLO {state} — опасные команды будут требовать одобрения."
+    yolo_off: "💡 Режим YOLO {state} — опасные команды будут требовать одобрения."
     yolo_on: "⚡ Режим YOLO {state} — все команды одобряются автоматически. Будьте осторожны."
     compress_too_short: "(._.) Разговор слишком короткий для сжатия (нужно не менее {min} сообщений)."
     compress_no_agent: "(._.) Нет активного агента — сначала отправьте сообщение."
@@ -2699,7 +2763,7 @@ cli:
     ctx_pinned: " закреплён"
     ctx_fallback: " по умолчанию"
     ctx_unknown: "ctx --"
-    yolo_badge: "⚠ YOLO"
+    yolo_badge: "💡 YOLO"
     cache_live: "● активен"
     cache_cold: "○ остыл"
     stash_header_one: "📌 Отложено ({count} элемент)"
@@ -2722,8 +2786,8 @@ cli:
     preview_more_lines_other: "... (+{count} строк)"
     vision_analyzing: "👁️  анализ {name} ({size_kb}КБ)..."
     vision_analyzed: "✓ изображение проанализировано"
-    vision_failed: "⚠ не удалось проанализировать изображение — путь добавлен для повтора"
-    vision_error: "⚠ ошибка анализа изображения — путь добавлен для повтора"
+    vision_failed: "💡 не удалось проанализировать изображение — путь добавлен для повтора"
+    vision_error: "💡 ошибка анализа изображения — путь добавлен для повтора"
     tool_preparing: "{emoji} подготовка {what}…"
     reference_noun: "ссылка"
     reference_header_indexed: "Ссылка {index}/{count} — {label}"
@@ -2983,7 +3047,7 @@ cli:
       nothing_to_reclaim: "Нечего убирать — оставшиеся деревья/ветки содержат реальную работу."
       preserved: "Сохранено деревьев с реальной работой: {count}:"
       list_failed: "Не удалось получить список worktree."
-      enter_failed: "⚠ Worktree создан, но войти в него не удалось: {error}"
+      enter_failed: "💡 Worktree создан, но войти в него не удалось: {error}"
       ready: "✅ Worktree готов: {path}"
       tools_in_worktree: "Терминал и файловые инструменты теперь работают в worktree."
     personality:
@@ -3094,47 +3158,60 @@ cli:
       skills_count: "(навыков: {count})"
       invoke_hint: "Вызов бандла: /<slug>. Управление: `hermes bundles`."
     browser:
-      engine_not_in_use: "⚠ browser.engine задан как 'lightpanda', но он НЕ используется: {reason}"
+      engine_not_in_use: "💡 browser.engine задан как 'lightpanda', но он НЕ используется: {reason}"
       engine_lightpanda: "Движок: Lightpanda — {reason} (без скриншотов)"
       binary: "Бинарник: {path}"
-      binary_not_found: "⚠ бинарник lightpanda не найден — {hint}"
+      binary_not_found: "💡 бинарник lightpanda не найден — {hint}"
       scheme_missing: "(отсутствует)"
-      unsupported_scheme: "⚠ Неподдерживаемая схема URL браузера: {scheme} (ожидается одна из: http, https, ws, wss)"
-      invalid_port: "⚠ Недопустимый порт в URL браузера: {url}"
-      missing_host: "⚠ В URL браузера отсутствует хост: {url}"
-      port_occupied: "⚠ Порт {port} занят другим приложением, которое не является CDP-браузером"
+      unsupported_scheme: "💡 Неподдерживаемая схема URL браузера: {scheme} (ожидается одна из: http, https, ws, wss)"
+      invalid_port: "💡 Недопустимый порт в URL браузера: {url}"
+      missing_host: "💡 В URL браузера отсутствует хост: {url}"
+      port_occupied: "💡 Порт {port} занят другим приложением, которое не является CDP-браузером"
       port_occupied_detail: "(возможно, его использует отладчик IDE или dev-сервер) — запускаю на порту {launch_port}..."
       launching: "Браузер семейства Chromium не запущен с удалённой отладкой — пробую запустить..."
-      launch_failed: "⚠ Не удалось автоматически запустить браузер семейства Chromium"
+      launch_failed: "💡 Не удалось автоматически запустить браузер семейства Chromium"
       launch_manually: "Запустите браузер семейства Chromium вручную:"
       no_executable: "В этом окружении не найден поддерживаемый исполняемый файл браузера семейства Chromium"
       launched: "✓ Браузер семейства Chromium запущен и слушает порт {port}"
-      not_responding: "⚠ Браузер запущен, но порт {port} пока не отвечает"
+      not_responding: "💡 Браузер запущен, но порт {port} пока не отвечает"
       try_again: "Повторите через несколько секунд — отладочный экземпляр, возможно, ещё запускается"
       already_listening: "✓ Браузер семейства Chromium уже слушает по адресу {url}"
-      port_unreachable: "⚠ Порт {port} недоступен по адресу {url}"
+      port_unreachable: "💡 Порт {port} недоступен по адресу {url}"
       not_connected: "Браузер не подключён — запустите браузер семейства Chromium с удалённой отладкой и повторите /browser connect"
       connected: "🌐 Браузер подключён к работающему браузеру семейства Chromium через CDP"
       endpoint: "Эндпоинт: {url}"
       already_default: "Браузер не подключён к работающему браузеру семейства Chromium (уже используется режим по умолчанию)"
       disconnected: "🌐 Браузер отключён от работающего браузера семейства Chromium"
       reverted: "Инструменты браузера возвращены в режим по умолчанию (локальный headless или облачный провайдер)"
-      status_lightpanda: "🌐 Браузер: локальный Lightpanda (lightpanda serve)"
+      status_lightpanda: "🌐 Браузер: локальный Lightpanda (agent-browser --engine lightpanda)"
       status_lightpanda_note: "⚡ Lightpanda: быстрее навигация, без поддержки скриншотов"
-      status_auto: "🌐 Браузер: локальный headless Chromium"
+      status_auto: "🌐 Браузер: локальный headless Chromium (agent-browser)"
       status_connected: "🌐 Браузер: подключён к работающему браузеру семейства Chromium через CDP"
       status_reachable: "Состояние: ✓ доступен"
-      status_unreachable: "Состояние: ⚠ недоступен (возможно, браузер не запущен)"
+      status_unreachable: "Состояние: 💡 недоступен (возможно, браузер не запущен)"
       status_cloud: "🌐 Браузер: {provider} (облако)"
       status_connect_hint: "/browser connect      — подключиться к вашему работающему браузеру семейства Chromium"
       status_disconnect_hint: "/browser disconnect   — вернуться к режиму по умолчанию"
-      usage: "Использование: /browser connect|disconnect|status"
+      usage: "Использование: /browser connect|disconnect|status|use"
       usage_connect: "connect      Подключить инструменты браузера к вашему работающему сеансу браузера семейства Chromium"
       usage_disconnect: "disconnect   Вернуться к браузерному бэкенду по умолчанию"
       usage_status: "status       Показать текущий режим браузера"
       remote_gateway: "/browser connect и /browser disconnect управляют браузером Chromium на хосте шлюза — доступно только при подключении к локальному шлюзу."
       checking: "Проверка удалённой отладки браузера Chromium по адресу {url}..."
       status_gateway_default: "🌐 Браузер: стандартный браузер шлюза (нет активного CDP-подключения)"
+      use_usage: 'Использование: /browser use [off]'  # [owner]
+      use_on_hint: /browser use       — переключиться в режим Browser Use (browser_exec через CLI 3.0) # [owner]
+      use_off_hint: /browser use off   — вернуться к встроенным инструментам браузера # [owner]
+      use_enabled: 🌐 Режим Browser Use включён — browser_exec через Browser Use CLI 3.0 # [owner]
+      use_disabled: 🌐 Режим Browser Use выключен — встроенные инструменты браузера восстановлены # [owner]
+      session_reset: Сеанс сброшен. Новая конфигурация инструментов активна. # [owner]
+      status_lightpanda_fallback: Автоматический откат на Chromium для скриншотов и неудавшихся команд # [owner]
+      status_chrome: '🌐 Браузер: локальный headless Chromium (agent-browser --engine chrome)' # [owner]
+      status_browser_use: '🌐 Браузер: режим Browser Use (browser_exec через Browser Use CLI 3.0)' # [owner]
+      status_browser_use_note: Локальный Chrome через CDP или облачные браузеры Browser Use # [owner]
+      status_use_off_hint: /browser use off      — вернуться к встроенным инструментам браузера # [owner]
+      usage_use: use [off]    Переключиться в режим Browser Use (CLI 3.0) / обратно к встроенным инструментам # [owner]
+      new_sessions_only: Применяется к новым сеансам — этот сохраняет текущие инструменты (/new, чтобы начать новый). # [owner]
     refine:
       nothing_yet: "Пока нечего уточнять — сначала отправьте сообщение."
       empty: "Пока нечего уточнять — разговор пуст."
@@ -3207,13 +3284,13 @@ cli:
       disabled_in_config: "Слово пробуждения выключено в конфигурации (wake_word.enabled: false)."
   tip_line: "✦ Совет: {tip}"
   banner:
-    context_too_low: "⚠️  Длина контекста всего {tokens} токенов — этого, скорее всего, слишком мало для работы агента с инструментами."
+    context_too_low: "💡  Длина контекста всего {tokens} токенов — этого, скорее всего, слишком мало для работы агента с инструментами."
     context_minimum: "Hermes нужно не менее {tokens} токенов. Схемы инструментов и системный промпт занимают большой фиксированный префикс."
     fix_ollama: "Исправление для Ollama: OLLAMA_CONTEXT_LENGTH={tokens} ollama serve"
     fix_lm_studio: "Исправление для LM Studio: задайте длину контекста в настройках модели → перезагрузите модель"
     fix_local_server: "Исправление: запустите сервер с контекстом не менее {tokens_k}K (llama.cpp: -c {tokens}) или задайте model.ollama_num_ctx в config.yaml равным реально обслуживаемому окну"
     fix_config: "Исправление: задайте model.context_length в config.yaml или увеличьте настройку контекста на сервере"
-    hermes_models_not_agentic: "⚠  Модели Nous Research Hermes 3 и 4 НЕ агентные и не предназначены для использования с Hermes Agent."
+    hermes_models_not_agentic: "💡  Модели Nous Research Hermes 3 и 4 НЕ агентные и не предназначены для использования с Hermes Agent."
     hermes_models_lack_tools: "У них нет вызова инструментов, необходимого для агентных рабочих процессов. Используйте агентную модель (Claude, GPT, Gemini, DeepSeek и т. д.)."
     hermes_models_switch_hint: "Переключиться: /model sonnet  или  /model gpt5"
     project_skills_loaded: "◆ Из этого репозитория загружено навыков проекта: {count}"
@@ -3315,7 +3392,7 @@ cli:
   mcp_watch:
     changed_reload_skipped: "🔄 Конфигурация MCP-серверов изменилась — перезагрузка пропущена (автоперезагрузка выключена)."
     not_applied_run: "Новые настройки ещё НЕ применены. Чтобы применить их сейчас, выполните:"
-    cache_note: "⚠️  Примечание: /reload mcp пересобирает набор инструментов и сбрасывает кэш промптов провайдера (следующее сообщение заново отправит все входные токены)."
+    cache_note: "💡  Примечание: /reload mcp пересобирает набор инструментов и сбрасывает кэш промптов провайдера (следующее сообщение заново отправит все входные токены)."  # [owner]
     changed_reloading: "🔄 Конфигурация MCP-серверов изменилась — переподключаюсь..."
   plugin:
     command_error: "Ошибка команды плагина: {error}"
@@ -3327,7 +3404,7 @@ cli:
     timed_out: "Тайм-аут быстрой команды (30 с)"
     error: "Ошибка быстрой команды: {error}"
   reload_mcp:
-    title: "⚠️  /reload mcp — предупреждение о сбросе кэша промптов"
+    title: "💡  /reload mcp — предупреждение о сбросе кэша промптов"  # [owner]
     detail: "Перезагрузка MCP-серверов пересобирает набор инструментов для этого сеанса и\nсбрасывает кэш промптов провайдера. Следующее сообщение заново\nотправит все входные токены (может быть дорого на моделях с длинным\nконтекстом или глубокими рассуждениями)."
     choice_once: "Одобрить один раз"
     choice_once_hint: "перезагрузить сейчас"
@@ -3337,7 +3414,7 @@ cli:
     choice_cancel_hint: "оставить инструменты MCP без изменений"
     unchanged: "Инструменты MCP не изменены."
     reloading: "🔄 Перезагрузка MCP-серверов..."
-    reconnected: "♻️  Переподключено: {names}"
+    reconnected: "🔄  Переподключено: {names}"
     added: "➕ Добавлено: {names}"
     removed: "➖ Удалено: {names}"
     tools_available: "🔧 Доступно инструментов: {tools}, серверов: {servers}"
@@ -3352,7 +3429,7 @@ cli:
     timed_out: "Hermes не вернулся после перезапуска вовремя. Проверьте `hermes gateway status`, затем снова запустите `hermes`."
     stopped: "Ожидание перезапуска Hermes прервано; ничего не запущено."
   session_store:
-    unavailable_rich: "[bold yellow]⚠ Хранилище сеансов недоступно[/bold yellow] — этот разговор [bold]НЕ будет сохранён[/bold], и возобновить его позже не получится. Поиск по прошлым сеансам тоже отключён.\n  Причина: {reason}.\n  {action}\n  [dim]Подробности: {details}[/dim]"
+    unavailable_rich: "[bold yellow]💡 Хранилище сеансов недоступно[/bold yellow] — этот разговор [bold]НЕ будет сохранён[/bold], и возобновить его позже не получится. Поиск по прошлым сеансам тоже отключён.\n  Причина: {reason}.\n  {action}\n  [dim]Подробности: {details}[/dim]"
     unavailable_plain: "ПРЕДУПРЕЖДЕНИЕ: хранилище сеансов недоступно — этот разговор НЕ будет сохранён, и возобновить его позже не получится. Причина: {reason}. {action}"
   shell:
     command_denied: "Команда отклонена: {reason}"
@@ -3415,11 +3492,11 @@ cli:
     slash_commands_label: "Слеш-команды:"
     slash_commands_value: "все доступны"
   worktree:
-    shallow_clone_keeping: "⚠ Неглубокий клон (shallow) — не могу проверить состояние push, оставляю: {path}"
+    shallow_clone_keeping: "💡 Неглубокий клон (shallow) — не могу проверить состояние push, оставляю: {path}"
     next_session_deepens: "Следующий сеанс `hermes -w` углубит клон и автоматически удалит слитые worktree."
-    unpushed_keeping: "⚠ В worktree есть неотправленные коммиты, оставляю: {path}"
-    uncommitted_keeping: "⚠ В worktree есть незакоммиченные изменения, оставляю: {path}"
-    kept_reason: "⚠ Worktree сохранён ({reason}): {path}"
+    unpushed_keeping: "💡 В worktree есть неотправленные коммиты, оставляю: {path}"
+    uncommitted_keeping: "💡 В worktree есть незакоммиченные изменения, оставляю: {path}"
+    kept_reason: "💡 Worktree сохранён ({reason}): {path}"
     clean_up_manually: "Чтобы очистить вручную: git worktree remove --force {path}"
     cleaned_up: "✓ Worktree очищен: {path}"
     exit_question_dirty: "В этом worktree есть незакоммиченные изменения: {path}"
@@ -3559,8 +3636,8 @@ display:
     unbounded: "итерация {n}"
     bounded: "итерация {n}/{max}"
   review:
-    routing_fallback_warning: "⚠ auxiliary.background_review.provider='{task_provider}' (модель '{task_model}') не удалось направить ({error}); переключаемся на {provider}/{model}"
-    reasoning_effort_warning: "⚠ auxiliary.background_review.reasoning_effort='{effort}' не действует, пока модель ревью не совпадает с основной моделью"
+    routing_fallback_warning: "💡 auxiliary.background_review.provider='{task_provider}' (модель '{task_model}') не удалось направить ({error}); переключаемся на {provider}/{model}"
+    reasoning_effort_warning: "💡 auxiliary.background_review.reasoning_effort='{effort}' не действует, пока модель ревью не совпадает с основной моделью"
     memory_op_line: "{label} {glyph} {preview}"
     skill_patched_verbose: "📝 Навык '{name}' исправлен: \"{old}\" → \"{new}\""
     skill_changed_verbose: "📝 Навык '{name}' {verb}: {description}"
@@ -3583,9 +3660,9 @@ display:
     summary_callback: "💾 Ревью самосовершенствования: {summary}"
     aux_failure_label: "фоновое ревью"
   notice:
-    uncompressed_context_overflow: "⚠️ Контекст сеанса (~{tokens} токенов) превышает контекстное окно модели (~{context_length} токенов), а сжатие отключено (compression.enabled: false). Используйте /compact, чтобы сжать историю, или включите сжатие в config.yaml."
+    uncompressed_context_overflow: "💡 Контекст сеанса (~{tokens} токенов) превышает контекстное окно модели (~{context_length} токенов), а сжатие отключено (compression.enabled: false). Используйте /compact, чтобы сжать историю, или включите сжатие в config.yaml."
 explainer:
-  no_reply_prefix: "⚠️ Нет ответа: "
+  no_reply_prefix: "💡 Нет ответа: "
   empty_response: "{model} в этот раз не дала ответа даже после повторных попыток. Отправьте `continue`, чтобы попробовать ещё раз, или смените модель через /model."
   exit:
     all_retries_exhausted_no_response: "провайдер модели не ответил после всех повторных попыток. Отправьте /retry или смените модель через /model."
@@ -3616,7 +3693,7 @@ explainer:
     disk: "Hermes не смог сохранить этот разговор на диск и остановился, чтобы не потерять ваши сообщения. Скорее всего, диск переполнен: освободите место (или исправьте права доступа к {home}/state.db), затем отправьте сообщение ещё раз."
     default: "Hermes не смог сохранить этот разговор и остановился, чтобы не потерять ваши сообщения. Возможные причины: на диске закончилось место или базу данных держит другой процесс Hermes. Закройте другие окна Hermes, запустите `hermes {profile_arg}doctor` для проверки хранилища, затем отправьте сообщение ещё раз."
   file_mutation:
-    header: "⚠️ Проверка изменений файлов: {count} правок файлов в этом ходе НЕ УДАЛИСЬ, что бы ни говорилось в тексте выше. Запустите `git status` или `read_file`, чтобы проверить, что реально применилось."
+    header: "💡 Проверка изменений файлов: {count} правок файлов в этом ходе НЕ УДАЛИСЬ, что бы ни говорилось в тексте выше. Запустите `git status` или `read_file`, чтобы проверить, что реально применилось."
     entry: "  • `{path}` — [{tool}] {preview}"
     failed: "не удалось"
   shared:
@@ -3720,7 +3797,7 @@ tips:
   t095: "Задайте approvals.mode: smart, чтобы LLM автоматически одобряла безопасные команды и отклоняла опасные."
   t096: "Задайте fallback_model в config.yaml, чтобы автоматически переключаться на резервного провайдера."
   t097: "Задайте privacy.redact_pii: true, чтобы хэшировать ID пользователей и номера телефонов перед отправкой в LLM."
-  t098: "Задайте browser.headed: true, чтобы видеть окно локального Chromium, пока агент работает в браузере."
+  t098: "Задайте browser.record_sessions: true, чтобы автоматически записывать сеансы браузера в видео WebM."
   t099: "Задайте worktree: true в config.yaml, чтобы всегда создавать git worktree (то же, что hermes -w)."
   t100: "Задайте security.website_blocklist.enabled: true, чтобы заблокировать определённые домены для веб-инструментов."
   t101: "Задайте cron.wrap_response: false, чтобы доставлять чистый вывод агента без заголовка и подвала cron."
@@ -3737,8 +3814,8 @@ tips:
   t112: "patch поддерживает формат V4A для массовых правок нескольких файлов одним вызовом."
   t113: "read_file предлагает похожие имена файлов, если файл не найден."
   t114: "read_file автоматически устраняет дубли — повторное чтение неизменённого файла возвращает лёгкую заглушку."
-  t115: "Укажите в browser.user_data_dir папку, чтобы сохранить постоянный профиль Chromium: входы на сайты сохраняются между сеансами."
-  t116: "browser.chromium_args добавляет дополнительные флаги Chromium в локальные сеансы браузера, например --lang=de."
+  t115: "browser_vision делает снимок экрана и анализирует его с помощью ИИ — работает для CAPTCHA и визуального контента."
+  t116: "browser_console может вычислять выражения JavaScript в контексте страницы."
   t117: "image_generate создаёт изображения с помощью FLUX 2 Pro и автоматически увеличивает их в 2 раза."
   t118: "text_to_speech преобразует текст в аудио — в Telegram оно воспроизводится как голосовое сообщение."
   t119: "send_message может отправить сообщение в любую подключённую платформу прямо из сеанса."
@@ -3802,10 +3879,10 @@ tips:
   t177: "Hermes загружает контекст проекта из .hermes.md, AGENTS.md, CLAUDE.md или .cursorrules (первый найденный)."
   t178: "Файлы AGENTS.md в подкаталогах обнаруживаются постепенно, по мере того как агент переходит в папки."
   t179: "Файлы контекста ограничены 20 000 символами с умной обрезкой начала и конца."
-  t180: "Браузерные бэкенды: локальный Chromium, Lightpanda, Browserbase, Browser Use и Firecrawl — плюс Camofox в виде плагина."
-  t181: "Camofox (Firefox с защитой от обнаружения) теперь плагин: hermes plugins install camofox."
-  t182: "browser_exec выполняет несколько шагов в браузере за один вызов Python — переход, извлечение и клики вместе."
-  t183: "browser.dialog_policy задаёт обработку нативных диалогов страницы: must_respond (агент отвечает через browser_dialog), auto_dismiss или auto_accept."
+  t180: "Пять браузерных провайдеров: локальный Chromium, Browserbase, Browser Use, Camofox и Firecrawl."
+  t181: "Camofox — браузер с защитой от обнаружения: форк Firefox с подменой отпечатка на C++."
+  t182: "browser_navigate автоматически возвращает снимок страницы — вызывать browser_snapshot после него не нужно."
+  t183: "browser_vision с annotate=true накладывает нумерованные метки на интерактивные элементы."
   t184: "hermes mcp add <name> --url <url> --auth oauth подключает удалённый MCP-сервер и выполняет вход через OAuth."
   t185: "hermes mcp configure <name> открывает список, в котором можно выбрать, какие инструменты сервера видит агент."
   t186: "hermes mcp test <name> подключается к настроенному MCP-серверу и выводит его инструменты, быстрая проверка после добавления."
@@ -3871,7 +3948,7 @@ tips:
   t246: "Переменная окружения HERMES_HOME_MODE (восьмеричная, например 0701) задаёт свои права на каталог для обхода веб-сервером."
   t247: "Контейнерный режим: положите .container-mode в HERMES_HOME — и CLI на хосте автоматически выполнится внутри контейнера."
   t248: "У Ctrl+C пять уровней приоритета: отменить запись → отменить запросы → закрыть выбор → прервать агента → выйти."
-  t249: "Прерывания во время работы агента записываются в agent.log (смотрите через `hermes logs`); для подробной трассировки задайте HERMES_DEBUG_INTERRUPT=1."
+  t249: "Каждое прерывание во время работы агента записывается в ~/.hermes/interrupt_debug.log с отметками времени."
   t250: "BROWSER_CDP_URL подключает браузерные инструменты к любому запущенному браузеру семейства Chromium — принимает WebSocket, HTTP или host:port."
   t251: "BROWSERBASE_ADVANCED_STEALTH=true включает продвинутую защиту от обнаружения с кастомным Chromium (тариф Scale)."
   t252: "CLI автоматически переключается в компактный режим в терминалах уже 80 столбцов."
@@ -3884,7 +3961,7 @@ tips:
   t259: "Модели GPT и Codex получают специальные указания в системном промпте о дисциплине и обязательном использовании инструментов."
   t260: "Модели Gemini получают отдельные директивы об абсолютных путях, параллельных вызовах инструментов и неинтерактивных командах."
   t261: "context.engine в config.yaml можно задать именем плагина, чтобы использовать альтернативную стратегию управления контекстом."
-  t262: "При облачном браузере адреса localhost и локальной сети открываются в локальном Chromium (browser.auto_local_for_private_urls, включено по умолчанию)."
+  t262: "Снимки страниц браузера длиннее 15 000 символов обрезаются или автоматически суммируются; полный снимок сохраняется в cache/web для постраничного чтения через read_file."
   t263: "Компрессор делает дешёвый предварительный проход: выводы инструментов длиннее 200 символов заменяются заглушками ещё до запуска LLM."
   t264: "Если сжатие не удалось, следующие попытки приостанавливаются на 10 минут, чтобы не заваливать API запросами."
   t265: "Для длинных опасных команд (>70 символов) в запросе одобрения появляется вариант 'view' — можно сначала посмотреть полный текст."
@@ -3968,7 +4045,7 @@ tips:
   t343: "/voice tts включает режим «только TTS» — агент отвечает голосом, а вы по-прежнему печатаете промпты."
   t344: "/reload skills заново сканирует ~/.hermes/skills/, чтобы добавленные навыки появились без перезапуска сеанса."
   t345: "/statusbar indicator kaomoji|emoji|unicode|ascii выбирает стиль индикатора занятости TUI, который показывается во время работы агента."
-  t346: "/debug upload загружает сводку (версии, ключи конфигурации, счётчики ошибок; без текста журналов) и возвращает ссылку, которой можно поделиться — работает и в чате."
+  t346: "/debug загружает бандл поддержки (сведения о системе + логи) и возвращает ссылки, которыми можно поделиться — работает и в чате."
   t347: "hermes -z \"<промпт>\" — самый чистый одноразовый запуск: в stdout только итоговый ответ и ничего больше — идеально для конвейеров в скриптах."
   t348: "hermes chat --pass-session-id добавляет ID сеанса в системный промпт, чтобы агент мог ссылаться на него."
   t349: "hermes chat --image path/to/pic.png прикрепляет локальное изображение к одиночному запросу -q без отдельного шага загрузки."

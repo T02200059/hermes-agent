@@ -7,7 +7,7 @@ billing.autoReload.agreeAndTurnOn: "동의하고 켜기"
 billing.autoReload.authorization: "확인하면 잔액이 기준 금액 아래로 떨어질 때마다 Nous Research가 {0}에 결제하는 것에 동의하게 돼요. 여기서나 포털에서 언제든 끌 수 있어요."
 billing.autoReload.cardOnFile: "등록된 카드: {0}"
 billing.autoReload.description: "잔액이 부족하면 자동으로 충전해요."
-billing.autoReload.distinctCardWarning: "⚠ 자동 충전이 등록된 카드가 아닌 {0}에 결제되고 있어요."
+billing.autoReload.distinctCardWarning: "💡 자동 충전이 등록된 카드가 아닌 {0}에 결제되고 있어요."
 billing.autoReload.hint: "↑/↓ 이동 · Tab 필드 전환 · Enter 다음/확인 · Esc 뒤로"
 billing.autoReload.manageCardOnPortal: "등록된 카드 사용 — 포털에서 관리"
 billing.autoReload.noCardManageOnPortal: "🔴 저장된 카드가 없어요 — 포털에서 결제를 관리하세요."
@@ -790,7 +790,7 @@ prompt.approval.pageMore: "전체 {2}줄 중 {0}–{1}줄 · 선택하기 전에
 prompt.approval.session: "이 세션에서 허용"
 prompt.approval.tell: "아니요, 대신 할 일을 Hermes에게 알려 주기"
 prompt.approval.tellHint: "Hermes가 대신 할 일을 입력 · Enter 거부하고 보내기 · Esc 뒤로"
-prompt.approval.title: "⚠ 승인 필요"
+prompt.approval.title: "💡 승인 필요"
 prompt.clarify.hint: "↑/↓ 선택 · Enter {0} · Tab/Shift+Tab 질문 전환 · Esc/Ctrl+C 취소"
 prompt.clarify.typingHint: "Enter {0} · Esc 뒤로"
 prompt.clarify.confirmAndContinue: "확인 후 계속"
@@ -1039,7 +1039,7 @@ slashCmd.ops.browser.endpoint: "엔드포인트: {0}"
 slashCmd.ops.browser.nextCallUsesEndpoint: "다음 브라우저 도구 호출부터 이 CDP 엔드포인트를 사용해요"
 slashCmd.ops.browser.notConnected: "브라우저가 연결되지 않았어요 (/browser connect <url>을 실행하거나 config.yaml에 browser.cdp_url을 설정하세요)"
 slashCmd.ops.browser.urlUnavailable: "(URL 없음)"
-slashCmd.ops.browser.usage: "사용법: /browser [connect|disconnect|status] [url] · 영구 설정: config.yaml에 browser.cdp_url 지정"
+slashCmd.ops.browser.usage: "사용법: /browser [connect|disconnect|status|use] [url] · 영구 설정: config.yaml에 browser.cdp_url 지정"
 slashCmd.ops.pluginsUpdate.current: "= 이미 최신"
 slashCmd.ops.pluginsUpdate.failed: "✗ 실패"
 slashCmd.ops.pluginsUpdate.needsReview: "! 검토 필요"
@@ -1069,7 +1069,7 @@ slashCmd.ops.replayDiff.unresolved: "replay-diff: 인덱스를 찾을 수 없어
 slashCmd.ops.replayDiff.usage: "사용법: /replay-diff <a> <b>  (예: 최근 두 개는 /replay-diff 1 2)"
 slashCmd.ops.rollback.diffTitle: "롤백 diff"
 slashCmd.ops.rollback.failed: "롤백 실패: {0}"
-slashCmd.ops.rollback.failedDeletes: "⚠️ 제거할 수 없었습니다 (그대로 남아 있음): {0}"
+slashCmd.ops.rollback.failedDeletes: "💡 제거할 수 없었습니다 (그대로 남아 있음): {0}"
 slashCmd.ops.rollback.keptOversize: "↷ 유지됨 (체크포인트에 저장하기엔 너무 커서 되돌릴 저장본이 없습니다): {0}"
 slashCmd.ops.rollback.keptUserEdits: "↷ 직접 수정한 내용은 유지되었습니다: {0}\n해당 파일도 복원하려면 /rollback <N> --all 을 사용하세요."
 slashCmd.ops.rollback.listTitle: "롤백 체크포인트"
@@ -1254,7 +1254,7 @@ slashCmd.wake.enabledInConfig: "설정에서 켜짐"
 slashCmd.wake.forPhrase: "(문구: “{0}”)"
 slashCmd.wake.listenerOff: "wake: 리스너 꺼짐{0}"
 slashCmd.wake.listening: "wake: 듣는 중{0}"
-slashCmd.wake.micSilent: "⚠ 마이크에서 무음만 들어와요"
+slashCmd.wake.micSilent: "💡 마이크에서 무음만 들어와요"
 slashCmd.wake.notOwnerStop: "이 표면은 리스너 소유자가 아니에요"
 slashCmd.wake.notRunning: "실행 중 아님"
 slashCmd.wake.notSavedInConfig: "설정을 저장하지 못함: {0}"
@@ -1494,3 +1494,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "/model 로 다른 모델을 선�
 userMessages.turn.layer.streaming.title: "응답 중에 모델 제공자와의 연결이 끊어졌어요"
 userMessages.turn.notAnswered: "{0}. 메시지에 답변이 오지 않았어요."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: 게이트웨이가 {0} 세션 정책을 지원하지 않아요. 게이트웨이를 업데이트/재시작하세요  # [owner]
+    unsupportedSessionOptions: '게이트웨이가 이 세션 옵션을 지원하지 않아요: {0}' # [owner]
+  queue:
+    imagesNotRestored: 편집한 메시지의 이미지 {0}개를 다시 첨부하지 못했습니다(초안이 변경됨)  # [owner]
+    pasteNotApplied: '붙여넣기 취소됨: 붙여넣은 초안이 더 이상 없습니다' # [owner]
+chatBits:
+  messageLine:
+    pasteSection: '붙여넣은 텍스트 #{0}'  # [owner]
+    pasteSectionHideHint: '{0}줄 · 클릭 또는 Ctrl+P로 숨기기' # [owner]
+    pasteSectionShowHint: '{0}줄 · 클릭 또는 Ctrl+P로 표시' # [owner]
+composer:
+  pasteCollapseHint: 붙여넣은 텍스트 편집 중 · Ctrl+P 접기  # [owner]
+  pasteExpandHint: Ctrl+P 붙여넣기를 펼쳐 읽기 / 편집 # [owner]
+hints:
+  pasteExpand: 붙여넣은 텍스트 칩 펼치기 / 접기 (입력창에 없으면 보낸 붙여넣기)  # [owner]
+  rewindPicker: '입력창이 비어 있고 대기 중일 때: Esc 두 번으로 이전 프롬프트를 골라 편집 (/rewind)' # [owner]
+prompt:
+  approval:
+    pageEnd: 전체 {2}줄 중 {0}–{1}줄 (끝) · v를 눌러 처음으로 돌아가기  # [owner]
+    pageMore: 전체 {2}줄 중 {0}–{1}줄 · 선택하기 전에 v를 눌러 나머지 보기 # [owner]
+    tell: 아니요, 대신 할 일을 Hermes에게 알려 주기 # [owner]
+    tellHint: Hermes가 대신 할 일을 입력 · Enter 거부하고 보내기 · Esc 뒤로 # [owner]
+  rewind:
+    browse: 대화 기록 탐색 중 · ↑↓/jk 스크롤 · ←→/hl 프롬프트 · ↵ 편집 · f 분기 · esc 뒤로  # [owner]
+    pending: ↺ 프롬프트 {0} 편집 중 — Enter 여기로 되감고 보내기 · Esc Esc 취소 # [owner]
+    prime: esc를 한 번 더 눌러 이전 메시지 편집 # [owner]
+session:
+  lifecycle:
+    backgroundFinished: 백그라운드 세션 "{0}"의 턴이 끝났습니다 · Ctrl+X로 전환  # [owner]
+    backgroundWaiting: 백그라운드 세션 "{0}"이(가) 답변을 기다리고 있습니다 · Ctrl+X로 전환 # [owner]
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: 새 세션 시작 · 이전 세션은 백그라운드에서 계속 실행됩니다 (Ctrl+X로 전환)  # [owner]
+    queue:
+      alreadyStarted: 대기열 항목 {0}은(는) 이미 시작되었습니다. 보낸 그대로 실행됩니다.  # [owner]
+      clearedOne: 대기 중인 프롬프트 {0}개를 지웠습니다. # [owner]
+      clearedOther: 대기 중인 프롬프트 {0}개를 지웠습니다. # [owner]
+      empty: 대기열이 비어 있습니다. # [owner]
+      gatewayFifo: 게이트웨이는 대기 중인 프롬프트를 보낸 순서대로 실행합니다. 대신 하나를 편집하거나 제거하세요. # [owner]
+      moveOutOfRange: '이동 범위를 벗어났습니다. 현재 크기: {0}' # [owner]
+      moved: 대기열 항목 {0}을(를) {1}(으)로 옮겼습니다. # [owner]
+      notFound: '대기열 항목 {0}을(를) 찾을 수 없습니다. 현재 크기: {1}' # [owner]
+      pendingHeader: '대기열 ({0}개 대기 중):' # [owner]
+      removed: '대기열 항목 {0} 제거: {1}' # [owner]
+      updated: '대기열 항목 {0} 업데이트: {1}' # [owner]
+      usage: '사용법: /queue <프롬프트> | /queue list | /queue edit N <프롬프트> | /queue rm N | /queue move FROM TO | /queue clear' # [owner]
+      usageAdd: '사용법: /queue add <프롬프트>' # [owner]
+      usageEdit: '사용법: /queue edit <번호> <새 프롬프트>' # [owner]
+      usageMove: '사용법: /queue move <from> <to>' # [owner]
+      usageRemove: '사용법: /queue rm <번호>' # [owner]
+    rewind:
+      cancelled: ↺ 되감기를 취소했어요. 아무것도 제거되지 않았어요.  # [owner]
+      done: 프롬프트 {0}(으)로 되감았어요 (메시지 {1}개 제거됨) # [owner]
+      editNotSent: '↺ 편집이 전송되지 않음: 되감기 전에 세션이 바뀌어 아무것도 제거되지 않았습니다 (↑로 텍스트 불러오기)' # [owner]
+      editNotSentUnknown: '↺ 편집이 전송되지 않음: 되감기 중에 세션이 바뀌어 이미 적용되었을 수 있습니다. 해당 세션을 확인하세요 (↑로 텍스트 불러오기)' # [owner]
+      forked: 프롬프트 {0} 직전에서 분기했습니다 — 프롬프트를 편집하고 Enter로 보내세요 # [owner]
+      imagesKeptAsNotes: '이미지 {0}개를 다시 첨부할 수 없습니다: 이 컴퓨터에서 게이트웨이 파일을 읽을 수 없으므로 이미지 메모가 텍스트에 남습니다' # [owner]
+      noPrevious: 편집할 이전 메시지가 없어요. # [owner]
+      nothing: 되감을 내용이 없어요 # [owner]
+      unsupported: /rewind에는 공유 게이트웨이(hermes serve)가 필요해요 # [owner]
+    save:
+      legacyRefused: '저장하지 않음: 이 게이트웨이는 /save 내보내기를 제공하지 않아(이전 버전 게이트웨이이거나 세션 권한이 없는 사이드카) 마스킹된 사본, 이름 지정 사본, md/html 사본을 쓸 수 없습니다. 세션을 소유한 게이트웨이에 연결하거나 업데이트하거나, 옵션 없이 /save를 실행해 게이트웨이 호스트에 원본 JSON을 저장하세요.'  # [owner]
+      savedOnHost: '대화를 원본 JSON으로 게이트웨이 호스트에 저장함: {0}' # [owner]
+  ops:
+    pluginsUpdate:
+      current: = 이미 최신  # [owner]
+      failed: ✗ 실패 # [owner]
+      needsReview: '! 검토 필요' # [owner]
+      none: 적용할 플러그인 업데이트가 없습니다. # [owner]
+      review: 터미널에서 `hermes plugins update <name>`으로 검토하세요. # [owner]
+      running: 설치된 플러그인 업데이트 확인 중… # [owner]
+      skipped: '{0} 건너뜀: {1}' # [owner]
+      title: '플러그인 업데이트:' # [owner]
+      updated: ✓ 업데이트됨 # [owner]
+userMessages:
+  rpc:
+    launchCredentialsChanged: 이 채팅은 시작할 때 사용한 API 키를 더 이상 사용할 수 없어서(변경되었거나 삭제됨) 실행되지 않았습니다. 채팅은 스스로 다른 키로 바뀌지 않습니다. /new를 입력해 현재 키로 새 채팅을 시작하세요.  # [owner]
+    methodUnavailable: 이 Hermes 백엔드는 {0}을(를) 제공하지 않으므로 실행되지 않았습니다. # [owner]
+    sessionHasChildren: 이 채팅에는 삭제하면 함께 제거될 하위 세션(서브에이전트 실행 등)이 있어서 삭제되지 않았습니다. # [owner]
+    sessionReadOnly: 이 채팅은 Hermes가 보여줄 수는 있지만 이어갈 수는 없는 저장된 기록이라서 메시지가 실행되지 않았습니다. /new를 입력해 새 채팅을 시작하세요. # [owner]
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: 실행되면 /retry를 시도하거나 /model로 전환하세요.  # [owner]
+        hintNoRetry: 로컬 모델 서버를 시작하거나(Hermes 데스크톱 앱 또는 `hermes model` → Local models) /model로 전환하세요. # [owner]
+        title: 로컬 모델 서버가 실행 중이 아닙니다 # [owner]

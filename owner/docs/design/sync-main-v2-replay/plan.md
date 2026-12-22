@@ -326,30 +326,30 @@ git diff 45e9584556 v2-pre-main-replay-20261221 -- <file>      # 逐文件看我
 
 > §4.1 中的「丢弃 / 退役」与「核对后决策」条目已在 **§3.0 预先裁决**；本节只做执行留痕（把结论与证据记回 §4.1 表），不再重新决定。Phase 3 已按裁决结果跳过对应 hunk。
 
-#### 4.1 Bug fix 处置清单（2026-12-21 对照 `c3af30393f`；丢弃项前移至 §3.0 执行）
+#### 4.1 Bug fix 处置清单（2026-12-22 最终执行留痕，对照 `c3af30393f`）
 
-| 处置 | 条目 | 依据 / 动作 |
+| 处置 | 条目 | 最终结论与源码证据 |
 |---|---|---|
-| **丢弃（官方已修 / 已替代）** | B40 飞书 webhook 上限 | 插件 feishu 2.1.3 已有 1 MB 体量与每 IP 60s 120 次限速 |
-| | clarify 会话级包装（`3f98a72848`） | main `approval/clarify_gateway.py` 有 `get_pending_for_session`，`run_inbound.py` 按 clarify_id 调 `attempt_text_response`；v2 包装无生产调用方。丢弃前再确认 owner 层无调用 |
-| | B11 审批历史 i18n | 上游改为只认结构化备注 `_USER_APPROVED_NOTE`（"approved by the user"），`blocked_tool_result_payloads` 改 4 元组。倾向退役 v2 的 markers 方案；退役前确认结构化备注覆盖 C10 本地化场景 |
-| | O4 QQ WS 假死 | 插件 qqbot 2.0.2 改用 ACK 看门狗（`_last_ack_at` / `_ack_timeout_seconds` / `_force_reconnect`）。核对覆盖面后大体可丢 |
-| | 飞书话题卡 99992402（`4e6269fe22`） | 插件发送链路已内建，迁移时直接用插件实现 |
-| **核对后决策** | O3 插件发现限时锁 | main `hermes_cli/plugins.py` 主路径仍是无超时 `RLock`，预计保留 |
-| | O5 长周期配额墙 | main 新增 `_LONG_QUOTA_WINDOW_PATTERNS`（daily/weekly 字样），但 `resets in 2 days` 这类按 reset 时长判断的场景需实测是否仍判 transient |
-| | C02 OAuth 过期池判断 | main `hermes_cli/model_switch_providers.py` 新增 `_oauth_expiry`，语义与 v2 不同，逐场景比对 |
-| | B39 `terminal_scope` 的 `~` | main 明确故意不展开 `~`（hosted scope 语义）→ **决策点 DP2**（在 §3.0 裁决） |
-| | B37 `_owner_import` 缓存 | api_server 侧已有；feishu adapter 侧随 A1 在 patch 层带 |
-| | B38 merge 后死代码 | 清单注明「重放时再验」 |
-| **必须保留** | B15 QQ 重连重建 `_http_client` | 插件仍复用 `_http_client`，以 patch 落插件 |
-| | O6 投递账本 `platform_message_id` | main `delivery_obligations` 无此列 |
-| | O7 `/stop` 孤儿轮次 `_cancel_stale_run` | main 无 |
-| | O8 / C08 DeepSeek BOS/EOS 剥离 | main 无 `_strip_deepseek_special_tokens` |
-| | B17 clarify stop sentinel / unknown id | main 无 `CLARIFY_STOP_SENTINEL`；官方半边落 `approval/clarify_gateway.py`，飞书半边随 A1 |
-| | B39 footer `~` | `gateway/runtime_footer.py` 的 `expanduser` 与 terminal_scope 决策相互独立，保留 |
-| | pause / queue_full / message_refused i18n | main 仍为英文常量 / 英文字面，需在新结构上重接 |
-| | C17 重定向误报 | main `_REDIRECT_OVERWRITE` 仍是旧正则 |
-| | H02 CLI 审批超时 | `approval/prompt.py` |
+| **已丢弃（官方已修 / 已替代）** | B40 飞书 webhook 上限 | **已丢弃**：插件 feishu 2.1.3 已内建 1 MB 体量与每 IP 60s 120 次限速，未重放 |
+| | clarify 会话级包装（`3f98a72848`） | **已丢弃**：main `approval/clarify_gateway.py` 已用 `get_pending_for_session` + `attempt_text_response(clarify_id, …)`，owner 层无生产调用，Phase 2 D3 未带入 |
+| | B11 审批历史 i18n | **已退役**：main `hermes_cli/approvals_suggest.py` 已改用英文内部结构化备注 `_USER_APPROVED_NOTE`（4 元组 `blocked_tool_result_payloads`），不受 C10 本地化影响，Phase 3 跳过对应 hunk |
+| | O4 QQ WS 假死 | **已丢弃**：插件 qqbot 2.0.2 已内置 ACK 看门狗（`_last_ack_at` / `_ack_timeout_seconds` / `_force_reconnect`），Phase 2 A1-7 未带入 |
+| | 飞书话题卡 99992402（`4e6269fe22`） | **已丢弃**：插件 feishu 发送链路已内建，Phase 2 A1 直接使用插件实现 |
+| **核对后已落定** | O3 插件发现限时锁 | **已保留**：main `hermes_cli/plugins.py` / `plugins_activation.py` 仍为无超时 `RLock`，Phase 3 F 组保留 `_TimedLock`（`test_plugin_discovery_locked_timeout.py` 7/7 通过） |
+| | O5 长周期配额墙 | **互补合并**：`agent/error_classifier.py` 保留 main `_LONG_QUOTA_WINDOW_PATTERNS` 同时合并我方 reset 时长判断（`test_error_classifier.py` 通过） |
+| | C02 OAuth 过期池判断 | **互补保留**：`hermes_cli/model_switch_providers.py` 保留 main `_oauth_expiry` 同时保留我方静态过期与前缀判断（`test_model_cache_swr.py` 19/19 通过） |
+| | B39 `terminal_scope` 的 `~` | **已定（DP2）**：接受 main hosted scope 不展开语义，不改 `terminal_backends/terminal_scope.py`；仅保留 `gateway/runtime_footer.py` 侧 `expanduser` |
+| | B37 `_owner_import` 缓存 | **自然收口**：`owner/gateway/api_server_extensions.py`（不缓存瞬时 ImportError）与 Phase 2 A1 插件补丁层各自覆盖 |
+| | B38 merge 后死代码 | **自然收口**：按新 main 源码重放，未带入任何旧死代码 |
+| **已保留** | B15 QQ 重连重建 `_http_client` | Phase 2 A1-7 落于 `owner/patches/qqbot_adapter_patches.py`（幂等 fail-open） |
+| | O6 投递账本 `platform_message_id` | Phase 3 B 组落于 `gateway/delivery_ledger.py` + `persistence/sqlite/gateway/_delivery_ledger.py` + `gateway/relay/obligation_replay.py`（`test_delivery_ledger.py` 49/49 通过） |
+| | O7 `/stop` 孤儿轮次 `_cancel_stale_run` | Phase 3 D 组落于 `gateway/run_turn.py` / `run_turn_runner.py`（`test_stale_run_cancel.py` 6/6 通过） |
+| | O8 / C08 DeepSeek BOS/EOS 剥离 | Phase 3 D 组落于 `gateway/platforms/base.py`（`test_telegram_noise_filter.py` 228/228 通过） |
+| | B17 clarify stop sentinel / unknown id | Phase 2 D3 落于 `approval/clarify_gateway.py` + `tools/clarify_tool.py` + `owner/feishu/clarify_card.py` |
+| | B39 footer `~` | Phase 3 D 组落于 `gateway/runtime_footer.py`（`test_runtime_footer.py` 31/31 通过） |
+| | pause / queue_full / message_refused i18n | Phase 3 D 组在 main 新结构（`runtime_draining` / `QUEUE_FULL_REPLY`）上重接 `t()` |
+| | C17 重定向误报 | Phase 3 C 组落于 `agent/tool_dispatch_helpers.py`（新 `_REDIRECT_OVERWRITE` 正则） |
+| | H02 CLI 审批超时 | Phase 3 E 组落于 `approval/prompt.py` |
 
 处置规则（沿用 12-09）：思路相同取上游并退役我方实现及配套测试；互补则合并两侧；我方独有则保留。不能只看符号存在，要确认上游路径没有被我方定制绕过。
 
@@ -414,9 +414,9 @@ python3 owner/scripts/scan_gaps.py
 | 2 · A1-8 | 完成 | 本批次 | `test_feishu_ws_reconnect_guard.py` 改运行期断言；`test_c12_feishu_doc_tool_thin.py` 改纯上游插件字面断言；新增 `tests/owner/test_a1_plugin_patches.py`；更新 `owner/config/upstream_sync.yaml` |
 | 2 · D3 shim 迁移 | 完成 | 本批次 | `approval/gate.py`（C01/C09 6 处薄挂点）+ `approval/clarify_gateway.py`（B17 2 处，丢弃会话级包装）；`terminal_backends/terminal_scope.py` 按 DP2 不改；3 个旧 shim 与 main 字面一致 |
 | 3.0 丢弃/退役项预裁决 | 完成 | 本批次 | DP2 / DP5 与 §4.1 全部条目已带源码证据拍板 |
-| 3 官方薄挂点重放 | 完成 | `5117db1ad0` + `8dc80e3227` + `0153a9aa10` + 本批次 | 第一批（H/A/B）、第二批-上（C/E/F）、第二批-下（D 含 `api_server_extensions.py` 抽离）、第三批（本批次：G 组 Agent/其他平台/cron/pm/TUI/TS/docs + I 组官方测试适配与 4 个新增测试）；全组 Check 8 / ruff / move shims 通过 |
-| 4 bug fix 处置 + locale | 未开始（**下一步**） | — | §4.1 留痕 + 33 locale 按键合并 |
-| 5 整体验证与收口 | 未开始 | — | 合并全部完成后才跑固化清单全量；DP3 收口（push 不自动） |
+| 3 官方薄挂点重放 | 完成 | `5117db1ad0` + `8dc80e3227` + `0153a9aa10` + `08f53c0dcc` | 第一批（H/A/B）、第二批-上（C/E/F）、第二批-下（D 含 `api_server_extensions.py` 抽离）、第三批（G 组 Agent/其他平台/cron/pm/TUI/TS/docs + I 组官方测试适配与 4 个新增测试）；全组 Check 8 / ruff / oxlint / move shims 通过 |
+| 4 bug fix 处置 + locale | 完成 | 本批次 | §4.1 全表留痕；33 个 `locales/*.yaml` 用 `ruamel.yaml` round-trip 三方按键合并（保留 main 全部键，+2163 新增键、2734 键值对齐、51 处 `/reload mcp`+`💡` 自动合并）；`test_i18n` / `test_file_tools_guard_text_i18n` / `test_b17_feishu_clarify_timeout_stop` 通过 |
+| 5 整体验证与收口 | 未开始（**下一步**） | — | 合并全部完成后跑固化清单全量差集验证 + `scan_gaps` + `upstream_sync.yaml`；DP3/DP4 请用户拍板（不自动 push） |
 
 ## 7. 风险与未验证项
 

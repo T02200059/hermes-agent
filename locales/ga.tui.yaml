@@ -7,7 +7,7 @@ billing.autoReload.agreeAndTurnOn: "Aontaigh agus cas air"
 billing.autoReload.authorization: "Trí dhearbhú, údaraíonn tú do Nous Research muirear a ghearradh ar {0} aon uair a thiteann d'iarmhéid faoi bhun na teorann. Cas as am ar bith anseo nó ar an tairseach."
 billing.autoReload.cardOnFile: "Cárta ar comhad: {0}"
 billing.autoReload.description: "Cuir cistí leis go huathoibríoch nuair a bhíonn d'iarmhéid íseal."
-billing.autoReload.distinctCardWarning: "⚠ Gearrann an t-uath-athlíonadh muirear ar {0} — ní hé do chárta ar comhad é."
+billing.autoReload.distinctCardWarning: "💡 Gearrann an t-uath-athlíonadh muirear ar {0} — ní hé do chárta ar comhad é."
 billing.autoReload.hint: "↑/↓ bog · Tab athraigh réimse · Enter ar aghaidh/dearbhaigh · Esc siar"
 billing.autoReload.manageCardOnPortal: "Úsáid do chárta ar comhad — bainistigh ar an tairseach"
 billing.autoReload.noCardManageOnPortal: "🔴 Gan chárta sábháilte — bainistigh billeáil ar an tairseach."
@@ -790,7 +790,7 @@ prompt.approval.pageMore: "línte {0}–{1} as {2} · brúigh v chun an chuid ei
 prompt.approval.session: "Ceadaigh don seisiún seo"
 prompt.approval.tell: "Ní hea, agus inis do Hermes cad ba cheart a dhéanamh ina ionad"
 prompt.approval.tellHint: "clóscríobh cad ba cheart do Hermes a dhéanamh ina ionad · Enter diúltaigh agus seol · Esc siar"
-prompt.approval.title: "⚠ cead de dhíth"
+prompt.approval.title: "💡 cead de dhíth"
 prompt.clarify.hint: "↑/↓ roghnaigh · Enter {0} · Tab/Shift+Tab athraigh ceist · Esc/Ctrl+C cealaigh"
 prompt.clarify.typingHint: "Enter {0} · Esc siar"
 prompt.clarify.confirmAndContinue: "dearbhaigh agus lean ar aghaidh"
@@ -1039,7 +1039,7 @@ slashCmd.ops.browser.endpoint: "Críochphointe: {0}"
 slashCmd.ops.browser.nextCallUsesEndpoint: "úsáidfidh an chéad ghlao uirlise brabhsálaí eile an críochphointe CDP seo"
 slashCmd.ops.browser.notConnected: "níl an brabhsálaí ceangailte (bain triail as /browser connect <url> nó socraigh browser.cdp_url in config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(gan url ar fáil)"
-slashCmd.ops.browser.usage: "úsáid: /browser [connect|disconnect|status] [url] · go buan: socraigh browser.cdp_url in config.yaml"
+slashCmd.ops.browser.usage: "úsáid: /browser [connect|disconnect|status|use] [url] · go buan: socraigh browser.cdp_url in config.yaml"
 slashCmd.ops.pluginsUpdate.current: "= cothrom le dáta cheana"
 slashCmd.ops.pluginsUpdate.failed: "✗ theip air"
 slashCmd.ops.pluginsUpdate.needsReview: "! athbhreithniú ag teastáil"
@@ -1069,7 +1069,7 @@ slashCmd.ops.replayDiff.unresolved: "replay-diff: níorbh fhéidir na hinnéacsa
 slashCmd.ops.replayDiff.usage: "úsáid: /replay-diff <a> <b>  (m.sh. /replay-diff 1 2 don dá cheann is déanaí)"
 slashCmd.ops.rollback.diffTitle: "Diff aischuir"
 slashCmd.ops.rollback.failed: "theip ar an aischur: {0}"
-slashCmd.ops.rollback.failedDeletes: "⚠️ Níorbh fhéidir a bhaint (fágtha ina áit): {0}"
+slashCmd.ops.rollback.failedDeletes: "💡 Níorbh fhéidir a bhaint (fágtha ina áit): {0}"
 slashCmd.ops.rollback.keptOversize: "↷ Coinnithe (ró-mhór do sheicphointí, níl aon chóip stóráilte le filleadh uirthi): {0}"
 slashCmd.ops.rollback.keptUserEdits: "↷ Coinníodh do chuid athruithe láimhe: {0}\nÚsáid /rollback <N> --all chun iad sin a aischur freisin."
 slashCmd.ops.rollback.listTitle: "Seicphointí aischuir"
@@ -1254,7 +1254,7 @@ slashCmd.wake.enabledInConfig: "cumasaithe sa chumraíocht"
 slashCmd.wake.forPhrase: "do “{0}”"
 slashCmd.wake.listenerOff: "dúiseacht: éisteoir as{0}"
 slashCmd.wake.listening: "dúiseacht: ag éisteacht{0}"
-slashCmd.wake.micSilent: "⚠ ní thugann an micreafón ach tost"
+slashCmd.wake.micSilent: "💡 ní thugann an micreafón ach tost"
 slashCmd.wake.notOwnerStop: "ní leis an dromchla seo an t-éisteoir"
 slashCmd.wake.notRunning: "níl ag rith"
 slashCmd.wake.notSavedInConfig: "níorbh fhéidir an socrú a shábháil: {0}"
@@ -1494,3 +1494,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Roghnaigh samhail eile le /model
 userMessages.turn.layer.streaming.title: "Thit an ceangal le soláthraí na samhla i lár an fhreagra"
 userMessages.turn.notAnswered: "{0}. Níor freagraíodh do theachtaireacht."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: ní thacaíonn an gateway le polasaí seisiúin {0}; nuashonraigh/atosaigh an gateway  # [owner]
+    unsupportedSessionOptions: 'ní thacaíonn an gateway leis na roghanna seisiúin seo: {0}' # [owner]
+  queue:
+    imagesNotRestored: Níor athcheanglaíodh {0} íomhá ón teachtaireacht curtha in eagar (d’athraigh an dréacht)  # [owner]
+    pasteNotApplied: 'greamú tréigthe: níl an dréacht inar greamaíodh é ann a thuilleadh' # [owner]
+chatBits:
+  messageLine:
+    pasteSection: 'Téacs greamaithe #{0}'  # [owner]
+    pasteSectionHideHint: '{0} líne · cliceáil nó Ctrl+P le folú' # [owner]
+    pasteSectionShowHint: '{0} líne · cliceáil nó Ctrl+P le taispeáint' # [owner]
+composer:
+  pasteCollapseHint: ag eagarthóireacht téacs greamaithe · Ctrl+P laghdaigh  # [owner]
+  pasteExpandHint: Ctrl+P leathnaigh an greamú le léamh / eagarthóireacht # [owner]
+hints:
+  pasteExpand: leathnaigh / laghdaigh sliseog téacs greamaithe (greamuithe seolta mura bhfuil ceann san ionchur)  # [owner]
+  rewindPicker: 'cumadóir folamh, díomhaoin: Esc ansin Esc chun leideanna níos luaithe a bhrabhsáil (/rewind)' # [owner]
+prompt:
+  approval:
+    pageEnd: línte {0}–{1} as {2} (deireadh) · brúigh v chun filleadh ar an mbarr  # [owner]
+    pageMore: línte {0}–{1} as {2} · brúigh v chun an chuid eile a fheiceáil sula roghnaíonn tú # [owner]
+    tell: Ní hea, agus inis do Hermes cad ba cheart a dhéanamh ina ionad # [owner]
+    tellHint: clóscríobh cad ba cheart do Hermes a dhéanamh ina ionad · Enter diúltaigh agus seol · Esc siar # [owner]
+  rewind:
+    browse: Brabhsáil tras-scríbhinne · ↑↓/jk scrollaigh · ←→/hl leideanna · ↵ eagar · f gabhlaigh · esc siar  # [owner]
+    pending: ↺ Leid {0} á cur in eagar — Enter casann siar anseo agus seolann · Esc Esc cealaíonn # [owner]
+    prime: esc arís chun an teachtaireacht roimhe a chur in eagar # [owner]
+session:
+  lifecycle:
+    backgroundFinished: chríochnaigh an seisiún cúlra "{0}" a sheal · Ctrl+X chun aistriú  # [owner]
+    backgroundWaiting: tá an seisiún cúlra "{0}" ag fanacht ar do fhreagra · Ctrl+X chun aistriú # [owner]
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: seisiún nua tosaithe · leanann an ceann roimhe ar aghaidh sa chúlra (Ctrl+X chun aistriú)  # [owner]
+    queue:
+      alreadyStarted: Tá mír {0} den scuaine tosaithe cheana; ritheann sí mar a seoladh í.  # [owner]
+      clearedOne: Glanadh {0} leid ón scuaine. # [owner]
+      clearedOther: Glanadh {0} leid ón scuaine. # [owner]
+      empty: Tá an scuaine folamh. # [owner]
+      gatewayFifo: Ritheann an gateway na leideanna san ord inar seoladh iad; cuir ceann in eagar nó bain ceann ina ionad. # [owner]
+      moveOutOfRange: 'Bogadh lasmuigh den raon. Méid reatha: {0}' # [owner]
+      moved: Bogadh mír {0} go {1}. # [owner]
+      notFound: 'Níor aimsíodh mír {0}. Méid reatha: {1}' # [owner]
+      pendingHeader: 'Scuaine ({0} ar feitheamh):' # [owner]
+      removed: 'Baineadh mír {0}: {1}' # [owner]
+      updated: 'Nuashonraíodh mír {0}: {1}' # [owner]
+      usage: 'Úsáid: /queue <leid> | /queue list | /queue edit N <leid> | /queue rm N | /queue move Ó GO | /queue clear' # [owner]
+      usageAdd: 'Úsáid: /queue add <leid>' # [owner]
+      usageEdit: 'Úsáid: /queue edit <uimhir> <leid nua>' # [owner]
+      usageMove: 'Úsáid: /queue move <ó> <go>' # [owner]
+      usageRemove: 'Úsáid: /queue rm <uimhir>' # [owner]
+    rewind:
+      cancelled: ↺ Casadh siar cealaithe; níor baineadh aon rud.  # [owner]
+      done: casadh siar go leid {0} (baineadh {1} teachtaireacht) # [owner]
+      editNotSent: "↺ níor seoladh an eagarthóireacht: d'athraigh an seisiún roimh an athchasadh, mar sin níor baineadh aon rud (↑ chun an téacs a fháil ar ais)" # [owner]
+      editNotSentUnknown: '↺ níor seoladh an t-eagarthóireacht: d’athraigh an seisiún le linn an athchasta, mar sin b’fhéidir gur cuireadh i bhfeidhm é; seiceáil an seisiún sin (↑ chun an téacs a fháil ar ais)' # [owner]
+      forked: gabhlaithe ó roimh leid {0} — cuir an leid in eagar agus brúigh Enter chun é a sheoladh # [owner]
+      imagesKeptAsNotes: 'Níorbh fhéidir {0} íomhá a athcheangal: ní féidir comhaid an gheata a léamh ar an meaisín seo, mar sin fanann na nótaí íomhá sa téacs' # [owner]
+      noPrevious: Níl aon teachtaireacht roimhe seo le cur in eagar. # [owner]
+      nothing: níl aon rud le casadh siar chuige # [owner]
+      unsupported: teastaíonn an gateway comhroinnte ó /rewind (hermes serve) # [owner]
+    save:
+      legacyRefused: 'níor sábháladh: ní sholáthraíonn an geata seo easpórtáil /save (geata níos sine, nó sidecar gan údarás an tseisiúin), mar sin ní féidir leis cóip chuimilte, ainmnithe nó md/html a scríobh. Ceangail leis an ngeata ar leis an seisiún nó nuashonraigh é, nó rith /save gan roghanna chun JSON amh a scríobh ar óstach an gheata.'  # [owner]
+      savedOnHost: 'sábháladh an comhrá mar JSON amh ar óstach an gheata: {0}' # [owner]
+  ops:
+    pluginsUpdate:
+      current: = cothrom le dáta cheana  # [owner]
+      failed: ✗ theip air # [owner]
+      needsReview: '! athbhreithniú ag teastáil' # [owner]
+      none: Níl aon nuashonrú breiseáin le cur i bhfeidhm. # [owner]
+      review: Athbhreithnigh iad le `hermes plugins update <name>` i dteirminéal. # [owner]
+      running: ag seiceáil nuashonruithe na mbreiseán suiteáilte… # [owner]
+      skipped: 'scipeáladh {0}: {1}' # [owner]
+      title: 'Nuashonruithe breiseán:' # [owner]
+      updated: ✓ nuashonraithe # [owner]
+userMessages:
+  rpc:
+    launchCredentialsChanged: Ní féidir leis an gcomhrá seo an eochair API ar tosaíodh leis a úsáid a thuilleadh (athraíodh nó baineadh í), mar sin ní dhearnadh é sin. Ní athraíonn comhrá go heochair eile as a stuaim féin. Clóscríobh /new chun comhrá nua a thosú le d'eochair reatha.  # [owner]
+    methodUnavailable: Ní sholáthraíonn an t-inneall Hermes seo {0}, mar sin ní dhearnadh é sin. # [owner]
+    sessionHasChildren: Tá seisiúin linbh (mar ritheanna fo-ghníomhairí) ag an gcomhrá seo a bhainfí freisin dá scriosfaí é, mar sin níor scriosadh é. # [owner]
+    sessionReadOnly: Is stair stóráilte é an comhrá seo is féidir le Hermes a thaispeáint ach nach féidir leis leanúint air, mar sin níor ritheadh do theachtaireacht. Clóscríobh /new chun comhrá nua a thosú. # [owner]
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Bain triail as /retry nuair a bheidh sé ar siúl, nó athraigh le /model.  # [owner]
+        hintNoRetry: Tosaigh an freastalaí samhlacha áitiúil (aip deisce Hermes, nó `hermes model` → Local models), nó athraigh le /model. # [owner]
+        title: Níl an freastalaí samhlacha áitiúil ag rith # [owner]

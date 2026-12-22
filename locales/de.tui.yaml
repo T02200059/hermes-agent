@@ -7,7 +7,7 @@ billing.autoReload.agreeAndTurnOn: "Zustimmen und aktivieren"
 billing.autoReload.authorization: "Mit der Bestätigung autorisieren Sie Nous Research, {0} zu belasten, sobald Ihr Guthaben unter den Schwellenwert fällt. Jederzeit hier oder im Portal deaktivierbar."
 billing.autoReload.cardOnFile: "Hinterlegte Karte: {0}"
 billing.autoReload.description: "Automatisch Guthaben hinzufügen, wenn Ihr Guthaben knapp wird."
-billing.autoReload.distinctCardWarning: "⚠ Die Auto-Aufladung belastet {0} — nicht Ihre hinterlegte Karte."
+billing.autoReload.distinctCardWarning: "💡 Die Auto-Aufladung belastet {0} — nicht Ihre hinterlegte Karte."
 billing.autoReload.hint: "↑/↓ bewegen · Tab Feld wechseln · Enter weiter/bestätigen · Esc zurück"
 billing.autoReload.manageCardOnPortal: "Hinterlegte Karte verwenden — im Portal verwalten"
 billing.autoReload.noCardManageOnPortal: "🔴 Keine Karte hinterlegt — verwalten Sie die Abrechnung im Portal."
@@ -790,7 +790,7 @@ prompt.approval.pageMore: "Zeilen {0}–{1} von {2} · v drücken, um vor der Au
 prompt.approval.session: "Für diese Sitzung erlauben"
 prompt.approval.tell: "Nein, und Hermes sagen, was stattdessen zu tun ist"
 prompt.approval.tellHint: "eingeben, was Hermes stattdessen tun soll · Enter ablehnen und senden · Esc zurück"
-prompt.approval.title: "⚠ Genehmigung erforderlich"
+prompt.approval.title: "💡 Genehmigung erforderlich"
 prompt.clarify.hint: "↑/↓ auswählen · Enter {0} · Tab/Shift+Tab Frage wechseln · Esc/Ctrl+C abbrechen"
 prompt.clarify.typingHint: "Enter {0} · Esc zurück"
 prompt.clarify.confirmAndContinue: "bestätigen und fortfahren"
@@ -1039,7 +1039,7 @@ slashCmd.ops.browser.endpoint: "Endpoint: {0}"
 slashCmd.ops.browser.nextCallUsesEndpoint: "der nächste Browser-Tool-Aufruf verwendet diesen CDP-Endpoint"
 slashCmd.ops.browser.notConnected: "Browser nicht verbunden (/browser connect <url> versuchen oder browser.cdp_url in config.yaml setzen)"
 slashCmd.ops.browser.urlUnavailable: "(URL nicht verfügbar)"
-slashCmd.ops.browser.usage: "Verwendung: /browser [connect|disconnect|status] [url] · dauerhaft: browser.cdp_url in config.yaml setzen"
+slashCmd.ops.browser.usage: "Verwendung: /browser [connect|disconnect|status|use] [url] · dauerhaft: browser.cdp_url in config.yaml setzen"
 slashCmd.ops.pluginsUpdate.current: "= bereits aktuell"
 slashCmd.ops.pluginsUpdate.failed: "✗ fehlgeschlagen"
 slashCmd.ops.pluginsUpdate.needsReview: "! Prüfung nötig"
@@ -1069,7 +1069,7 @@ slashCmd.ops.replayDiff.unresolved: "replay-diff: Indizes konnten nicht aufgelö
 slashCmd.ops.replayDiff.usage: "Verwendung: /replay-diff <a> <b>  (z. B. /replay-diff 1 2 für die letzten beiden)"
 slashCmd.ops.rollback.diffTitle: "Rollback-Diff"
 slashCmd.ops.rollback.failed: "Rollback fehlgeschlagen: {0}"
-slashCmd.ops.rollback.failedDeletes: "⚠️ Konnte nicht entfernt werden (an Ort und Stelle belassen): {0}"
+slashCmd.ops.rollback.failedDeletes: "💡 Konnte nicht entfernt werden (an Ort und Stelle belassen): {0}"
 slashCmd.ops.rollback.keptOversize: "↷ Behalten (zu groß für Checkpoints, keine gespeicherte Kopie zum Zurücksetzen): {0}"
 slashCmd.ops.rollback.keptUserEdits: "↷ Deine manuellen Änderungen wurden behalten: {0}\nNutze /rollback <N> --all, um auch diese wiederherzustellen."
 slashCmd.ops.rollback.listTitle: "Rollback-Checkpoints"
@@ -1254,7 +1254,7 @@ slashCmd.wake.enabledInConfig: "in Config aktiviert"
 slashCmd.wake.forPhrase: "für „{0}“"
 slashCmd.wake.listenerOff: "wake: Listener aus{0}"
 slashCmd.wake.listening: "wake: hört zu{0}"
-slashCmd.wake.micSilent: "⚠ Mikrofon liefert nur Stille"
+slashCmd.wake.micSilent: "💡 Mikrofon liefert nur Stille"
 slashCmd.wake.notOwnerStop: "diese Oberfläche besitzt den Listener nicht"
 slashCmd.wake.notRunning: "läuft nicht"
 slashCmd.wake.notSavedInConfig: "Einstellung konnte nicht gespeichert werden: {0}"
@@ -1494,3 +1494,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Anderes Modell mit /model wähle
 userMessages.turn.layer.streaming.title: "Die Verbindung zum Modellanbieter ist mitten in der Antwort abgebrochen"
 userMessages.turn.notAnswered: "{0}. Ihre Nachricht wurde nicht beantwortet."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: Gateway unterstützt keine {0}-Sitzungsrichtlinie; Gateway aktualisieren/neu starten  # [owner]
+    unsupportedSessionOptions: 'Gateway unterstützt diese Sitzungsoptionen nicht: {0}' # [owner]
+  queue:
+    imagesNotRestored: '{0} Bild(er) der bearbeiteten Eingabe nicht wieder angehängt (der Entwurf hat sich geändert)'  # [owner]
+    pasteNotApplied: 'Einfügen verworfen: der Entwurf, in den eingefügt wurde, ist weg' # [owner]
+chatBits:
+  messageLine:
+    pasteSection: 'Eingefügter Text #{0}'  # [owner]
+    pasteSectionHideHint: '{0} Zeilen · Klick oder Ctrl+P zum Ausblenden' # [owner]
+    pasteSectionShowHint: '{0} Zeilen · Klick oder Ctrl+P zum Anzeigen' # [owner]
+composer:
+  pasteCollapseHint: eingefügter Text wird bearbeitet · Ctrl+P zuklappen  # [owner]
+  pasteExpandHint: Ctrl+P Einfügung aufklappen zum Lesen / Bearbeiten # [owner]
+hints:
+  pasteExpand: Chip mit eingefügtem Text auf-/zuklappen (gesendete Einfügungen, wenn die Eingabe keinen hat)  # [owner]
+  rewindPicker: 'leerer Editor, im Leerlauf: Esc, dann Esc durchsucht frühere Prompts zum Bearbeiten (/rewind)' # [owner]
+prompt:
+  approval:
+    pageEnd: Zeilen {0}–{1} von {2} (Ende) · v drücken, um zum Anfang zurückzukehren  # [owner]
+    pageMore: Zeilen {0}–{1} von {2} · v drücken, um vor der Auswahl den Rest zu sehen # [owner]
+    tell: Nein, und Hermes sagen, was stattdessen zu tun ist # [owner]
+    tellHint: eingeben, was Hermes stattdessen tun soll · Enter ablehnen und senden · Esc zurück # [owner]
+  rewind:
+    browse: Verlauf durchsuchen · ↑↓/jk scrollen · ←→/hl Prompts · ↵ bearbeiten · f abzweigen · esc zurück  # [owner]
+    pending: ↺ Prompt {0} wird bearbeitet — Enter spult hierher zurück und sendet · Esc Esc bricht ab # [owner]
+    prime: erneut esc, um die vorherige Nachricht zu bearbeiten # [owner]
+session:
+  lifecycle:
+    backgroundFinished: Hintergrundsitzung "{0}" hat ihren Zug beendet · Strg+X zum Wechseln  # [owner]
+    backgroundWaiting: Hintergrundsitzung "{0}" wartet auf Ihre Antwort · Strg+X zum Wechseln # [owner]
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: neue Sitzung gestartet · die vorherige läuft im Hintergrund weiter (Strg+X zum Wechseln)  # [owner]
+    queue:
+      alreadyStarted: Eintrag {0} der Warteschlange läuft bereits; er wird so ausgeführt, wie er gesendet wurde.  # [owner]
+      clearedOne: '{0} Prompt aus der Warteschlange entfernt.' # [owner]
+      clearedOther: '{0} Prompts aus der Warteschlange entfernt.' # [owner]
+      empty: Die Warteschlange ist leer. # [owner]
+      gatewayFifo: Das Gateway führt Prompts in der Reihenfolge aus, in der sie gesendet wurden; bearbeite oder entferne stattdessen einen. # [owner]
+      moveOutOfRange: 'Verschieben außerhalb des Bereichs. Aktuelle Größe: {0}' # [owner]
+      moved: Eintrag {0} nach {1} verschoben. # [owner]
+      notFound: 'Eintrag {0} nicht gefunden. Aktuelle Größe: {1}' # [owner]
+      pendingHeader: 'Warteschlange ({0} ausstehend):' # [owner]
+      removed: 'Eintrag {0} entfernt: {1}' # [owner]
+      updated: 'Eintrag {0} aktualisiert: {1}' # [owner]
+      usage: 'Verwendung: /queue <Prompt> | /queue list | /queue edit N <Prompt> | /queue rm N | /queue move VON NACH | /queue clear' # [owner]
+      usageAdd: 'Verwendung: /queue add <Prompt>' # [owner]
+      usageEdit: 'Verwendung: /queue edit <Nummer> <neuer Prompt>' # [owner]
+      usageMove: 'Verwendung: /queue move <von> <nach>' # [owner]
+      usageRemove: 'Verwendung: /queue rm <Nummer>' # [owner]
+    rewind:
+      cancelled: ↺ Zurückspulen abgebrochen; nichts wurde entfernt.  # [owner]
+      done: zu Prompt {0} zurückgespult ({1} Nachrichten entfernt) # [owner]
+      editNotSent: '↺ Bearbeitung nicht gesendet: die Sitzung hat vor dem Zurückspulen gewechselt, daher wurde nichts entfernt (↑ holt den Text zurück)' # [owner]
+      editNotSentUnknown: '↺ Bearbeitung nicht gesendet: die Sitzung hat während des Zurückspulens gewechselt, es wurde also eventuell angewendet; prüfe diese Sitzung (↑ holt den Text zurück)' # [owner]
+      forked: von vor Prompt {0} abgezweigt — Prompt bearbeiten und mit Enter senden # [owner]
+      imagesKeptAsNotes: '{0} Bild(er) konnten nicht wieder angehängt werden: die Dateien des Gateways sind auf diesem Rechner nicht lesbar, daher bleiben die Bildhinweise im Text' # [owner]
+      noPrevious: Keine vorherige Nachricht zum Bearbeiten. # [owner]
+      nothing: nichts zum Zurückspulen # [owner]
+      unsupported: /rewind benötigt das geteilte Gateway (hermes serve) # [owner]
+    save:
+      legacyRefused: 'nicht gespeichert: dieses Gateway bietet keinen /save-Export an (ein älteres Gateway oder ein Sidecar ohne Sitzungsautorität) und kann daher keine geschwärzte, benannte oder md/html-Kopie schreiben. Verbinde dich mit dem Gateway, dem die Sitzung gehört, oder aktualisiere es, oder nutze einfaches /save, um rohes JSON auf dem Gateway-Host zu schreiben.'  # [owner]
+      savedOnHost: 'Konversation als rohes JSON auf dem Gateway-Host gespeichert: {0}' # [owner]
+  ops:
+    pluginsUpdate:
+      current: = bereits aktuell  # [owner]
+      failed: ✗ fehlgeschlagen # [owner]
+      needsReview: '! Prüfung nötig' # [owner]
+      none: Keine Plugin-Updates anzuwenden. # [owner]
+      review: Prüfe diese mit `hermes plugins update <name>` in einem Terminal. # [owner]
+      running: prüfe installierte Plugins auf Updates… # [owner]
+      skipped: '{0} übersprungen: {1}' # [owner]
+      title: 'Plugin-Updates:' # [owner]
+      updated: ✓ aktualisiert # [owner]
+userMessages:
+  rpc:
+    launchCredentialsChanged: Dieser Chat kann den API-Schlüssel, mit dem er gestartet wurde, nicht mehr verwenden (er wurde geändert oder entfernt), daher wurde das nicht ausgeführt. Ein Chat wechselt nie von selbst zu einem anderen Schlüssel. Geben Sie /new ein, um einen neuen Chat mit Ihrem aktuellen Schlüssel zu starten.  # [owner]
+    methodUnavailable: Dieses Hermes-Backend stellt {0} nicht bereit, daher wurde das nicht ausgeführt. # [owner]
+    sessionHasChildren: Dieser Chat hat untergeordnete Sitzungen (etwa Subagent-Läufe), die beim Löschen ebenfalls entfernt würden, daher wurde er nicht gelöscht. # [owner]
+    sessionReadOnly: Dieser Chat ist gespeicherter Verlauf, den Hermes anzeigen, aber nicht fortsetzen kann, daher wurde Ihre Nachricht nicht ausgeführt. Geben Sie /new ein, um einen neuen Chat zu starten. # [owner]
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: /retry versuchen, sobald er läuft, oder mit /model wechseln.  # [owner]
+        hintNoRetry: Lokalen Modellserver starten (Hermes-Desktop-App oder `hermes model` → Local models) oder mit /model wechseln. # [owner]
+        title: Der lokale Modellserver läuft nicht # [owner]

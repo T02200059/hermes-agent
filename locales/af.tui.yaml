@@ -7,7 +7,7 @@ billing.autoReload.agreeAndTurnOn: "Stem in en skakel aan"
 billing.autoReload.authorization: "Deur te bevestig, magtig jy Nous Research om {0} af te skryf wanneer jou saldo onder die drempel daal. Skakel dit enige tyd hier of op die portaal af."
 billing.autoReload.cardOnFile: "Kaart op rekord: {0}"
 billing.autoReload.description: "Voeg outomaties fondse by wanneer jou saldo laag is."
-billing.autoReload.distinctCardWarning: "⚠ Outo-aanvulling skryf van {0} af — nie jou kaart op rekord nie."
+billing.autoReload.distinctCardWarning: "💡 Outo-aanvulling skryf van {0} af — nie jou kaart op rekord nie."
 billing.autoReload.hint: "↑/↓ beweeg · Tab wissel veld · Enter volgende/bevestig · Esc terug"
 billing.autoReload.manageCardOnPortal: "Gebruik jou kaart op rekord — bestuur op die portaal"
 billing.autoReload.noCardManageOnPortal: "🔴 Geen gestoorde kaart nie — bestuur fakturering op die portaal."
@@ -790,7 +790,7 @@ prompt.approval.pageMore: "reëls {0}–{1} van {2} · druk v om die res te sien
 prompt.approval.session: "Laat vir hierdie sessie toe"
 prompt.approval.tell: "Nee, en sê vir Hermes wat om eerder te doen"
 prompt.approval.tellHint: "tik wat Hermes eerder moet doen · Enter weier en stuur · Esc terug"
-prompt.approval.title: "⚠ goedkeuring vereis"
+prompt.approval.title: "💡 goedkeuring vereis"
 prompt.clarify.hint: "↑/↓ kies · Enter {0} · Tab/Shift+Tab wissel vraag · Esc/Ctrl+C kanselleer"
 prompt.clarify.typingHint: "Enter {0} · Esc terug"
 prompt.clarify.confirmAndContinue: "bevestig en gaan voort"
@@ -1039,7 +1039,7 @@ slashCmd.ops.browser.endpoint: "Eindpunt: {0}"
 slashCmd.ops.browser.nextCallUsesEndpoint: "die volgende blaaier-gereedskapsoproep gebruik hierdie CDP-eindpunt"
 slashCmd.ops.browser.notConnected: "blaaier nie gekoppel nie (probeer /browser connect <url> of stel browser.cdp_url in config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(url nie beskikbaar nie)"
-slashCmd.ops.browser.usage: "gebruik: /browser [connect|disconnect|status] [url] · permanent: stel browser.cdp_url in config.yaml"
+slashCmd.ops.browser.usage: "gebruik: /browser [connect|disconnect|status|use] [url] · permanent: stel browser.cdp_url in config.yaml"
 slashCmd.ops.pluginsUpdate.current: "= reeds op datum"
 slashCmd.ops.pluginsUpdate.failed: "✗ misluk"
 slashCmd.ops.pluginsUpdate.needsReview: "! moet nagegaan word"
@@ -1069,7 +1069,7 @@ slashCmd.ops.replayDiff.unresolved: "replay-diff: kon die indekse nie oplos nie 
 slashCmd.ops.replayDiff.usage: "gebruik: /replay-diff <a> <b>  (bv. /replay-diff 1 2 vir die laaste twee)"
 slashCmd.ops.rollback.diffTitle: "Terugrol-diff"
 slashCmd.ops.rollback.failed: "terugrol het misluk: {0}"
-slashCmd.ops.rollback.failedDeletes: "⚠️ Kon nie verwyder nie (in plek gelaat): {0}"
+slashCmd.ops.rollback.failedDeletes: "💡 Kon nie verwyder nie (in plek gelaat): {0}"
 slashCmd.ops.rollback.keptOversize: "↷ Behou (te groot vir kontrolepunte, geen gestoorde kopie om na terug te keer nie): {0}"
 slashCmd.ops.rollback.keptUserEdits: "↷ Jou handwysigings is behou: {0}\nGebruik /rollback <N> --all om dié ook te herstel."
 slashCmd.ops.rollback.listTitle: "Terugrol-kontrolepunte"
@@ -1254,7 +1254,7 @@ slashCmd.wake.enabledInConfig: "in konfigurasie geaktiveer"
 slashCmd.wake.forPhrase: "vir “{0}”"
 slashCmd.wake.listenerOff: "wekwoord: luisteraar af{0}"
 slashCmd.wake.listening: "wekwoord: luister{0}"
-slashCmd.wake.micSilent: "⚠ mikrofoon lewer net stilte"
+slashCmd.wake.micSilent: "💡 mikrofoon lewer net stilte"
 slashCmd.wake.notOwnerStop: "hierdie oppervlak besit nie die luisteraar nie"
 slashCmd.wake.notRunning: "loop nie"
 slashCmd.wake.notSavedInConfig: "kon nie die instelling stoor nie: {0}"
@@ -1494,3 +1494,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Kies 'n ander model met /model."
 userMessages.turn.layer.streaming.title: "Die verbinding met die modelverskaffer het halfpad deur die antwoord gebreek"
 userMessages.turn.notAnswered: "{0}. Jou boodskap is nie beantwoord nie."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: gateway ondersteun nie {0}-sessiebeleid nie; werk die gateway by/herbegin dit  # [owner]
+    unsupportedSessionOptions: 'gateway ondersteun nie hierdie sessie-opsies nie: {0}' # [owner]
+  queue:
+    imagesNotRestored: '{0} prent(e) van die geredigeerde boodskap nie weer aangeheg nie (die konsep het verander)'  # [owner]
+    pasteNotApplied: 'plak laat val: die konsep waarin dit geplak is, bestaan nie meer nie' # [owner]
+chatBits:
+  messageLine:
+    pasteSection: 'Geplakte teks #{0}'  # [owner]
+    pasteSectionHideHint: '{0} reëls · klik of Ctrl+P om te versteek' # [owner]
+    pasteSectionShowHint: '{0} reëls · klik of Ctrl+P om te wys' # [owner]
+composer:
+  pasteCollapseHint: wysig geplakte teks · Ctrl+P vou toe  # [owner]
+  pasteExpandHint: Ctrl+P vou plaksel oop om te lees / wysig # [owner]
+hints:
+  pasteExpand: vou 'n geplakte-teks-skyfie oop / toe (gestuurde plaksels as die invoer geen het nie)  # [owner]
+  rewindPicker: 'leë opsteller, ledig: Esc dan Esc blaai deur vroeëre prompts om te wysig (/rewind)' # [owner]
+prompt:
+  approval:
+    pageEnd: reëls {0}–{1} van {2} (einde) · druk v om terug te gaan na bo  # [owner]
+    pageMore: reëls {0}–{1} van {2} · druk v om die res te sien voor jy kies # [owner]
+    tell: Nee, en sê vir Hermes wat om eerder te doen # [owner]
+    tellHint: tik wat Hermes eerder moet doen · Enter weier en stuur · Esc terug # [owner]
+  rewind:
+    browse: Blaai deur transkripsie · ↑↓/jk rol · ←→/hl prompts · ↵ wysig · f vurk · esc terug  # [owner]
+    pending: ↺ Wysig prompt {0} — Enter spoel hierheen terug en stuur · Esc Esc kanselleer # [owner]
+    prime: esc weer om die vorige boodskap te wysig # [owner]
+session:
+  lifecycle:
+    backgroundFinished: agtergrondsessie "{0}" het sy beurt voltooi · Ctrl+X om te wissel  # [owner]
+    backgroundWaiting: agtergrondsessie "{0}" wag vir jou antwoord · Ctrl+X om te wissel # [owner]
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: nuwe sessie begin · die vorige een loop in die agtergrond voort (Ctrl+X om te wissel)  # [owner]
+    queue:
+      alreadyStarted: Tou-item {0} het reeds begin; dit loop soos dit gestuur is.  # [owner]
+      clearedOne: '{0} prompt in die tou verwyder.' # [owner]
+      clearedOther: '{0} prompts in die tou verwyder.' # [owner]
+      empty: Die tou is leeg. # [owner]
+      gatewayFifo: Die gateway voer prompts in die tou uit in die volgorde waarin hulle gestuur is; wysig of verwyder eerder een. # [owner]
+      moveOutOfRange: 'Tou-skuif buite bereik. Huidige grootte: {0}' # [owner]
+      moved: Tou-item {0} na {1} geskuif. # [owner]
+      notFound: 'Tou-item {0} nie gevind nie. Huidige grootte: {1}' # [owner]
+      pendingHeader: 'Tou ({0} hangend):' # [owner]
+      removed: 'Tou-item {0} verwyder: {1}' # [owner]
+      updated: 'Tou-item {0} opgedateer: {1}' # [owner]
+      usage: 'Gebruik: /queue <prompt> | /queue list | /queue edit N <prompt> | /queue rm N | /queue move VAN NA | /queue clear' # [owner]
+      usageAdd: 'Gebruik: /queue add <prompt>' # [owner]
+      usageEdit: 'Gebruik: /queue edit <nommer> <nuwe prompt>' # [owner]
+      usageMove: 'Gebruik: /queue move <van> <na>' # [owner]
+      usageRemove: 'Gebruik: /queue rm <nommer>' # [owner]
+    rewind:
+      cancelled: ↺ Terugspoel gekanselleer; niks is verwyder nie.  # [owner]
+      done: teruggespoel na prompt {0} ({1} boodskappe verwyder) # [owner]
+      editNotSent: '↺ wysiging nie gestuur nie: die sessie het voor die terugspoel verander, so niks is verwyder nie (↑ roep die teks terug)' # [owner]
+      editNotSentUnknown: '↺ bewerking nie gestuur nie: die sessie het verander terwyl die terugspoel aan die gang was, so dit is dalk toegepas; kontroleer daardie sessie (↑ roep die teks terug)' # [owner]
+      forked: gevurk van voor prompt {0} — wysig die prompt en druk Enter om te stuur # [owner]
+      imagesKeptAsNotes: '{0} prent(e) kon nie weer aangeheg word nie: die gateway se lêers is nie op hierdie masjien leesbaar nie, dus bly die prentnotas in die teks' # [owner]
+      noPrevious: Geen vorige boodskap om te wysig nie. # [owner]
+      nothing: niks om na terug te spoel nie # [owner]
+      unsupported: /rewind benodig die gedeelde gateway (hermes serve) # [owner]
+    save:
+      legacyRefused: "nie gestoor nie: hierdie gateway bedien nie /save-uitvoer nie ('n ouer gateway, of 'n sidecar sonder die sessie-outoriteit), en kan dus nie 'n geredigeerde, benoemde of md/html-kopie skryf nie. Koppel aan die gateway wat die sessie besit of werk dit by, of gebruik gewone /save om rou JSON op die gateway-gasheer te skryf."  # [owner]
+      savedOnHost: 'gesprek as rou JSON op die gateway-gasheer gestoor: {0}' # [owner]
+  ops:
+    pluginsUpdate:
+      current: = reeds op datum  # [owner]
+      failed: ✗ misluk # [owner]
+      needsReview: '! moet nagegaan word' # [owner]
+      none: Geen inprop-bywerkings om toe te pas nie. # [owner]
+      review: Gaan hulle na met `hermes plugins update <name>` in 'n terminaal. # [owner]
+      running: gaan geïnstalleerde inproppe vir bywerkings na… # [owner]
+      skipped: '{0} oorgeslaan: {1}' # [owner]
+      title: 'Inprop-bywerkings:' # [owner]
+      updated: ✓ bygewerk # [owner]
+userMessages:
+  rpc:
+    launchCredentialsChanged: Hierdie klets kan nie meer die API-sleutel gebruik waarmee dit begin is nie (dit is verander of verwyder), daarom is dit nie gedoen nie. 'n Klets skakel nooit self na 'n ander sleutel oor nie. Tik /new om 'n nuwe klets met jou huidige sleutel te begin.  # [owner]
+    methodUnavailable: Hierdie Hermes-agterkant bied nie {0} nie, dus is dit nie gedoen nie. # [owner]
+    sessionHasChildren: Hierdie klets het kindersessies (soos subagent-lopies) wat ook verwyder sou word as dit uitgevee word, daarom is dit nie uitgevee nie. # [owner]
+    sessionReadOnly: Hierdie klets is gestoorde geskiedenis wat Hermes kan wys maar nie kan voortsit nie, daarom is jou boodskap nie uitgevoer nie. Tik /new om 'n nuwe klets te begin. # [owner]
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Probeer /retry sodra dit aan die gang is, of wissel met /model.  # [owner]
+        hintNoRetry: Begin die plaaslike modelbediener (Hermes-rekenaartoep, of `hermes model` → Local models), of wissel met /model. # [owner]
+        title: Die plaaslike modelbediener loop nie # [owner]

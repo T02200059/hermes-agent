@@ -7,7 +7,7 @@ billing.autoReload.agreeAndTurnOn: "同意してオンにする"
 billing.autoReload.authorization: "確認すると、残高がしきい値を下回るたびに Nous Research が {0} に課金することを認可したことになります。ここまたはポータルでいつでもオフにできます。"
 billing.autoReload.cardOnFile: "登録済みのカード: {0}"
 billing.autoReload.description: "残高が少なくなったら自動的に資金を追加します。"
-billing.autoReload.distinctCardWarning: "⚠ 自動チャージは {0} に課金されます — 登録済みのカードではありません。"
+billing.autoReload.distinctCardWarning: "💡 自動チャージは {0} に課金されます — 登録済みのカードではありません。"
 billing.autoReload.hint: "↑/↓ 移動 · Tab フィールド切替 · Enter 次へ/確定 · Esc 戻る"
 billing.autoReload.manageCardOnPortal: "登録済みのカードを使用 — ポータルで管理"
 billing.autoReload.noCardManageOnPortal: "🔴 保存済みのカードがありません — 請求はポータルで管理してください。"
@@ -790,7 +790,7 @@ prompt.approval.pageMore: "{2} 行中 {0}–{1} 行目 · 選択する前に v �
 prompt.approval.session: "このセッション中は許可"
 prompt.approval.tell: "いいえ、代わりにすることを Hermes に伝える"
 prompt.approval.tellHint: "Hermes に代わりにしてほしいことを入力 · Enter 拒否して送信 · Esc 戻る"
-prompt.approval.title: "⚠ 承認が必要です"
+prompt.approval.title: "💡 承認が必要です"
 prompt.clarify.hint: "↑/↓ 選択 · Enter {0} · Tab/Shift+Tab 質問を切り替え · Esc/Ctrl+C キャンセル"
 prompt.clarify.typingHint: "Enter {0} · Esc 戻る"
 prompt.clarify.confirmAndContinue: "確定して続行"
@@ -1039,7 +1039,7 @@ slashCmd.ops.browser.endpoint: "エンドポイント: {0}"
 slashCmd.ops.browser.nextCallUsesEndpoint: "次のブラウザツール呼び出しからこの CDP エンドポイントを使用します"
 slashCmd.ops.browser.notConnected: "ブラウザに接続していません（/browser connect <url> を試すか、config.yaml で browser.cdp_url を設定してください）"
 slashCmd.ops.browser.urlUnavailable: "（URL 不明）"
-slashCmd.ops.browser.usage: "使い方: /browser [connect|disconnect|status] [url] · 永続化: config.yaml で browser.cdp_url を設定"
+slashCmd.ops.browser.usage: "使い方: /browser [connect|disconnect|status|use] [url] · 永続化: config.yaml で browser.cdp_url を設定"
 slashCmd.ops.pluginsUpdate.current: "= 最新"
 slashCmd.ops.pluginsUpdate.failed: "✗ 失敗"
 slashCmd.ops.pluginsUpdate.needsReview: "! 確認が必要"
@@ -1069,7 +1069,7 @@ slashCmd.ops.replayDiff.unresolved: "replay-diff: インデックスを解決で
 slashCmd.ops.replayDiff.usage: "使い方: /replay-diff <a> <b>  （例: 直近 2 件なら /replay-diff 1 2）"
 slashCmd.ops.rollback.diffTitle: "ロールバック差分"
 slashCmd.ops.rollback.failed: "ロールバックに失敗しました: {0}"
-slashCmd.ops.rollback.failedDeletes: "⚠️ 削除できませんでした（そのまま残っています）: {0}"
+slashCmd.ops.rollback.failedDeletes: "💡 削除できませんでした（そのまま残っています）: {0}"
 slashCmd.ops.rollback.keptOversize: "↷ 保持しました（チェックポイントには大きすぎるため、戻せる保存コピーがありません）: {0}"
 slashCmd.ops.rollback.keptUserEdits: "↷ 手動編集は保持されました: {0}\nそれらも復元するには /rollback <N> --all を使用してください。"
 slashCmd.ops.rollback.listTitle: "ロールバック用チェックポイント"
@@ -1254,7 +1254,7 @@ slashCmd.wake.enabledInConfig: "設定では有効"
 slashCmd.wake.forPhrase: "(フレーズ「{0}」)"
 slashCmd.wake.listenerOff: "wake: リスナー オフ{0}"
 slashCmd.wake.listening: "wake: 待ち受け中{0}"
-slashCmd.wake.micSilent: "⚠ マイクから無音しか届いていません"
+slashCmd.wake.micSilent: "💡 マイクから無音しか届いていません"
 slashCmd.wake.notOwnerStop: "このサーフェスはリスナーを保持していません"
 slashCmd.wake.notRunning: "実行されていません"
 slashCmd.wake.notSavedInConfig: "設定を保存できませんでした: {0}"
@@ -1494,3 +1494,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "/model で別のモデルを選�
 userMessages.turn.layer.streaming.title: "応答の途中でモデルプロバイダーとの接続が切れました"
 userMessages.turn.notAnswered: "{0}。メッセージへの応答はありませんでした。"
 userMessages.turn.withProvider: "{0}（{1}）"
+canonical:
+  launch:
+    noSourcePolicy: ゲートウェイが {0} セッションポリシーに対応していません。ゲートウェイを更新/再起動してください  # [owner]
+    unsupportedSessionOptions: 'ゲートウェイがこれらのセッションオプションに対応していません: {0}' # [owner]
+  queue:
+    imagesNotRestored: 編集したメッセージの画像 {0} 件を再添付できませんでした（下書きが変更されました）  # [owner]
+    pasteNotApplied: '貼り付けを破棄しました: 貼り付け先の下書きはもうありません' # [owner]
+chatBits:
+  messageLine:
+    pasteSection: '貼り付けたテキスト #{0}'  # [owner]
+    pasteSectionHideHint: '{0} 行 · クリックまたは Ctrl+P で非表示' # [owner]
+    pasteSectionShowHint: '{0} 行 · クリックまたは Ctrl+P で表示' # [owner]
+composer:
+  pasteCollapseHint: 貼り付けテキストを編集中 · Ctrl+P で折りたたむ  # [owner]
+  pasteExpandHint: Ctrl+P で貼り付けを展開して閲覧 / 編集 # [owner]
+hints:
+  pasteExpand: 貼り付けテキストのチップを展開 / 折りたたみ（入力欄に無ければ送信済みの貼り付け）  # [owner]
+  rewindPicker: '入力欄が空でアイドル時: Esc を2回押すと以前のプロンプトを選んで編集 (/rewind)' # [owner]
+prompt:
+  approval:
+    pageEnd: '{2} 行中 {0}–{1} 行目（末尾）· v で先頭に戻る'  # [owner]
+    pageMore: '{2} 行中 {0}–{1} 行目 · 選択する前に v で残りを表示' # [owner]
+    tell: いいえ、代わりにすることを Hermes に伝える # [owner]
+    tellHint: Hermes に代わりにしてほしいことを入力 · Enter 拒否して送信 · Esc 戻る # [owner]
+  rewind:
+    browse: 履歴を閲覧中 · ↑↓/jk スクロール · ←→/hl プロンプト · ↵ 編集 · f 分岐 · esc 戻る  # [owner]
+    pending: ↺ プロンプト {0} を編集中 — Enter でここまで巻き戻して送信 · Esc Esc でキャンセル # [owner]
+    prime: もう一度 esc で前のメッセージを編集 # [owner]
+session:
+  lifecycle:
+    backgroundFinished: バックグラウンドセッション「{0}」のターンが完了しました · Ctrl+X で切り替え  # [owner]
+    backgroundWaiting: バックグラウンドセッション「{0}」があなたの回答を待っています · Ctrl+X で切り替え # [owner]
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: 新しいセッションを開始しました · 前のセッションはバックグラウンドで実行中です (Ctrl+X で切り替え)  # [owner]
+    queue:
+      alreadyStarted: キュー項目 {0} はすでに開始しています。送信されたとおりに実行されます。  # [owner]
+      clearedOne: キュー済みプロンプトを {0} 件クリアしました。 # [owner]
+      clearedOther: キュー済みプロンプトを {0} 件クリアしました。 # [owner]
+      empty: キューは空です。 # [owner]
+      gatewayFifo: ゲートウェイはキュー済みプロンプトを送信順に実行します。代わりに編集または削除してください。 # [owner]
+      moveOutOfRange: '移動先が範囲外です。現在のサイズ: {0}' # [owner]
+      moved: キュー項目 {0} を {1} に移動しました。 # [owner]
+      notFound: 'キュー項目 {0} が見つかりません。現在のサイズ: {1}' # [owner]
+      pendingHeader: 'キュー（保留中 {0} 件）:' # [owner]
+      removed: 'キュー項目 {0} を削除しました: {1}' # [owner]
+      updated: 'キュー項目 {0} を更新しました: {1}' # [owner]
+      usage: '使い方: /queue <プロンプト> | /queue list | /queue edit N <プロンプト> | /queue rm N | /queue move 移動元 移動先 | /queue clear' # [owner]
+      usageAdd: '使い方: /queue add <プロンプト>' # [owner]
+      usageEdit: '使い方: /queue edit <番号> <新しいプロンプト>' # [owner]
+      usageMove: '使い方: /queue move <移動元> <移動先>' # [owner]
+      usageRemove: '使い方: /queue rm <番号>' # [owner]
+    rewind:
+      cancelled: ↺ 巻き戻しをキャンセルしました。何も削除されていません。  # [owner]
+      done: プロンプト {0} に巻き戻しました（{1} 件のメッセージを削除） # [owner]
+      editNotSent: '↺ 編集は送信されていません: 巻き戻し前にセッションが変わったため、何も削除されていません (↑ でテキストを呼び出せます)' # [owner]
+      editNotSentUnknown: '↺ 編集は送信されませんでした: 巻き戻し中にセッションが切り替わったため、適用済みの可能性があります。そのセッションを確認してください（↑ でテキストを呼び出せます）' # [owner]
+      forked: プロンプト {0} の直前から分岐しました — プロンプトを編集して Enter で送信 # [owner]
+      imagesKeptAsNotes: '画像 {0} 件を再添付できませんでした: ゲートウェイのファイルをこのマシンで読み取れないため、画像メモはテキストに残ります' # [owner]
+      noPrevious: 編集できる前のメッセージがありません。 # [owner]
+      nothing: 巻き戻せる対象がありません # [owner]
+      unsupported: /rewind には共有ゲートウェイ (hermes serve) が必要です # [owner]
+    save:
+      legacyRefused: '保存していません: このゲートウェイは /save エクスポートを提供していないため（古いゲートウェイ、またはセッション権限を持たないサイドカー）、マスク済み・名前付き・md/html のコピーを書き出せません。セッションを所有するゲートウェイに接続するか更新するか、オプションなしの /save でゲートウェイホストに生の JSON を書き出してください。'  # [owner]
+      savedOnHost: '会話を生の JSON としてゲートウェイホストに保存しました: {0}' # [owner]
+  ops:
+    pluginsUpdate:
+      current: = 最新  # [owner]
+      failed: ✗ 失敗 # [owner]
+      needsReview: '! 確認が必要' # [owner]
+      none: 適用するプラグインの更新はありません。 # [owner]
+      review: ターミナルで `hermes plugins update <name>` を実行して確認してください。 # [owner]
+      running: インストール済みプラグインの更新を確認中… # [owner]
+      skipped: '{0} をスキップ: {1}' # [owner]
+      title: 'プラグインの更新:' # [owner]
+      updated: ✓ 更新済み # [owner]
+userMessages:
+  rpc:
+    launchCredentialsChanged: このチャットは開始時の API キーをもう使えないため（変更または削除されました）、実行されませんでした。チャットが自動で別のキーに切り替わることはありません。/new と入力して、現在のキーで新しいチャットを始めてください。  # [owner]
+    methodUnavailable: この Hermes バックエンドは {0} を提供していないため、実行されませんでした。 # [owner]
+    sessionHasChildren: このチャットには、削除すると一緒に消えてしまう子セッション（サブエージェントの実行など）があるため、削除されませんでした。 # [owner]
+    sessionReadOnly: このチャットは Hermes が表示はできても続行できない保存済みの履歴のため、メッセージは実行されませんでした。/new と入力して新しいチャットを始めてください。 # [owner]
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: 起動したら /retry を試すか、/model で切り替えてください。  # [owner]
+        hintNoRetry: ローカルモデルサーバーを起動する（Hermes デスクトップアプリ、または `hermes model` → Local models）か、/model で切り替えてください。 # [owner]
+        title: ローカルモデルサーバーが動作していません # [owner]

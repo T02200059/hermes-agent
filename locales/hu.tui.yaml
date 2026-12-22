@@ -7,7 +7,7 @@ billing.autoReload.agreeAndTurnOn: "Elfogadás és bekapcsolás"
 billing.autoReload.authorization: "A megerősítéssel engedélyezed, hogy a Nous Research megterhelje {0}, amikor az egyenleged a küszöb alá esik. Bármikor kikapcsolhatod itt vagy a portálon."
 billing.autoReload.cardOnFile: "Mentett kártya: {0}"
 billing.autoReload.description: "Automatikus feltöltés, ha az egyenleged alacsony."
-billing.autoReload.distinctCardWarning: "⚠ Az automatikus feltöltés ezt terheli: {0} — nem a mentett kártyádat."
+billing.autoReload.distinctCardWarning: "💡 Az automatikus feltöltés ezt terheli: {0} — nem a mentett kártyádat."
 billing.autoReload.hint: "↑/↓ mozgás · Tab mezőváltás · Enter tovább/megerősítés · Esc vissza"
 billing.autoReload.manageCardOnPortal: "A mentett kártyád használata — kezelés a portálon"
 billing.autoReload.noCardManageOnPortal: "🔴 Nincs mentett kártya — kezeld a számlázást a portálon."
@@ -790,7 +790,7 @@ prompt.approval.pageMore: "{0}–{1}. sor / {2} · választás előtt nyomd meg 
 prompt.approval.session: "Engedélyez erre a munkamenetre"
 prompt.approval.tell: "Nem, és megmondom a Hermesnek, mit tegyen helyette"
 prompt.approval.tellHint: "írd be, mit tegyen helyette a Hermes · Enter elutasítás és küldés · Esc vissza"
-prompt.approval.title: "⚠ jóváhagyás szükséges"
+prompt.approval.title: "💡 jóváhagyás szükséges"
 prompt.clarify.hint: "↑/↓ választás · Enter {0} · Tab/Shift+Tab kérdésváltás · Esc/Ctrl+C mégse"
 prompt.clarify.typingHint: "Enter {0} · Esc vissza"
 prompt.clarify.confirmAndContinue: "megerősítés és folytatás"
@@ -1039,7 +1039,7 @@ slashCmd.ops.browser.endpoint: "Végpont: {0}"
 slashCmd.ops.browser.nextCallUsesEndpoint: "a következő böngészőeszköz-hívás ezt a CDP-végpontot használja"
 slashCmd.ops.browser.notConnected: "a böngésző nincs csatlakoztatva (próbáld a /browser connect <url> parancsot, vagy állítsd be a browser.cdp_url értékét a config.yaml fájlban)"
 slashCmd.ops.browser.urlUnavailable: "(url nem érhető el)"
-slashCmd.ops.browser.usage: "használat: /browser [connect|disconnect|status] [url] · tartósan: állítsd be a browser.cdp_url értékét a config.yaml fájlban"
+slashCmd.ops.browser.usage: "használat: /browser [connect|disconnect|status|use] [url] · tartósan: állítsd be a browser.cdp_url értékét a config.yaml fájlban"
 slashCmd.ops.pluginsUpdate.current: "= már naprakész"
 slashCmd.ops.pluginsUpdate.failed: "✗ sikertelen"
 slashCmd.ops.pluginsUpdate.needsReview: "! ellenőrzés szükséges"
@@ -1069,7 +1069,7 @@ slashCmd.ops.replayDiff.unresolved: "replay-diff: az indexek nem oldhatók fel �
 slashCmd.ops.replayDiff.usage: "használat: /replay-diff <a> <b>  (pl. /replay-diff 1 2 az utolsó kettőhöz)"
 slashCmd.ops.rollback.diffTitle: "Visszaállítási diff"
 slashCmd.ops.rollback.failed: "a visszaállítás nem sikerült: {0}"
-slashCmd.ops.rollback.failedDeletes: "⚠️ Nem sikerült eltávolítani (a helyén maradt): {0}"
+slashCmd.ops.rollback.failedDeletes: "💡 Nem sikerült eltávolítani (a helyén maradt): {0}"
 slashCmd.ops.rollback.keptOversize: "↷ Megtartva (túl nagy az ellenőrzőpontokhoz, nincs tárolt másolat, amire vissza lehetne állni): {0}"
 slashCmd.ops.rollback.keptUserEdits: "↷ A kézi szerkesztéseid megmaradtak: {0}\nHasználd a /rollback <N> --all parancsot, hogy azokat is visszaállítsd."
 slashCmd.ops.rollback.listTitle: "Visszaállítási ellenőrzőpontok"
@@ -1254,7 +1254,7 @@ slashCmd.wake.enabledInConfig: "a configban bekapcsolva"
 slashCmd.wake.forPhrase: "erre: „{0}”"
 slashCmd.wake.listenerOff: "ébresztés: figyelő ki{0}"
 slashCmd.wake.listening: "ébresztés: figyel{0}"
-slashCmd.wake.micSilent: "⚠ a mikrofon csak csendet ad"
+slashCmd.wake.micSilent: "💡 a mikrofon csak csendet ad"
 slashCmd.wake.notOwnerStop: "ez a felület nem birtokolja a figyelőt"
 slashCmd.wake.notRunning: "nem fut"
 slashCmd.wake.notSavedInConfig: "a beállítást nem sikerült menteni: {0}"
@@ -1494,3 +1494,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Válassz másik modellt a /model
 userMessages.turn.layer.streaming.title: "A modellszolgáltatóval a kapcsolat a válasz közben megszakadt"
 userMessages.turn.notAnswered: "{0}. Az üzenetedre nem érkezett válasz."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: az átjáró nem támogatja a {0} munkamenet-szabályzatot; frissítsd/indítsd újra az átjárót  # [owner]
+    unsupportedSessionOptions: 'az átjáró nem támogatja ezeket a munkamenet-beállításokat: {0}' # [owner]
+  queue:
+    imagesNotRestored: '{0} kép a szerkesztett üzenetből nem lett újra csatolva (a piszkozat megváltozott)'  # [owner]
+    pasteNotApplied: 'beillesztés elvetve: a piszkozat, amelybe beillesztette, már nincs meg' # [owner]
+chatBits:
+  messageLine:
+    pasteSection: 'Beillesztett szöveg #{0}'  # [owner]
+    pasteSectionHideHint: '{0} sor · kattintás vagy Ctrl+P az elrejtéshez' # [owner]
+    pasteSectionShowHint: '{0} sor · kattintás vagy Ctrl+P a megjelenítéshez' # [owner]
+composer:
+  pasteCollapseHint: beillesztett szöveg szerkesztése · Ctrl+P összecsukás  # [owner]
+  pasteExpandHint: Ctrl+P beillesztés kibontása olvasáshoz / szerkesztéshez # [owner]
+hints:
+  pasteExpand: beillesztett szöveg chip kibontása / összecsukása (elküldöttek, ha a beviteli mezőben nincs)  # [owner]
+  rewindPicker: 'üres szerkesztő, tétlen: Esc, majd Esc a korábbi promptok böngészéséhez (/rewind)' # [owner]
+prompt:
+  approval:
+    pageEnd: '{0}–{1}. sor / {2} (vége) · nyomd meg a v-t, hogy visszaugorj az elejére'  # [owner]
+    pageMore: '{0}–{1}. sor / {2} · választás előtt nyomd meg a v-t a többi sor megtekintéséhez' # [owner]
+    tell: Nem, és megmondom a Hermesnek, mit tegyen helyette # [owner]
+    tellHint: írd be, mit tegyen helyette a Hermes · Enter elutasítás és küldés · Esc vissza # [owner]
+  rewind:
+    browse: Átirat böngészése · ↑↓/jk görgetés · ←→/hl promptok · ↵ szerkesztés · f elágazás · esc vissza  # [owner]
+    pending: ↺ {0}. prompt szerkesztése — Enter visszateker ide és küld · Esc Esc mégse # [owner]
+    prime: újra esc az előző üzenet szerkesztéséhez # [owner]
+session:
+  lifecycle:
+    backgroundFinished: a(z) "{0}" háttérmunkamenet befejezte a körét · Ctrl+X a váltáshoz  # [owner]
+    backgroundWaiting: a(z) "{0}" háttérmunkamenet a válaszodra vár · Ctrl+X a váltáshoz # [owner]
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: új munkamenet indult · az előző a háttérben fut tovább (Ctrl+X a váltáshoz)  # [owner]
+    queue:
+      alreadyStarted: A(z) {0}. elem már elindult; úgy fut, ahogy elküldték.  # [owner]
+      clearedOne: '{0} várakozó prompt törölve.' # [owner]
+      clearedOther: '{0} várakozó prompt törölve.' # [owner]
+      empty: A várólista üres. # [owner]
+      gatewayFifo: A gateway a küldés sorrendjében futtatja a várakozó promptokat; inkább szerkessz vagy törölj egyet. # [owner]
+      moveOutOfRange: 'Az áthelyezés a tartományon kívül esik. Jelenlegi méret: {0}' # [owner]
+      moved: 'A(z) {0}. elem áthelyezve ide: {1}.' # [owner]
+      notFound: 'A(z) {0}. elem nem található. Jelenlegi méret: {1}' # [owner]
+      pendingHeader: 'Várólista ({0} függőben):' # [owner]
+      removed: 'A(z) {0}. elem eltávolítva: {1}' # [owner]
+      updated: 'A(z) {0}. elem frissítve: {1}' # [owner]
+      usage: 'Használat: /queue <prompt> | /queue list | /queue edit N <prompt> | /queue rm N | /queue move HONNAN HOVA | /queue clear' # [owner]
+      usageAdd: 'Használat: /queue add <prompt>' # [owner]
+      usageEdit: 'Használat: /queue edit <szám> <új prompt>' # [owner]
+      usageMove: 'Használat: /queue move <honnan> <hova>' # [owner]
+      usageRemove: 'Használat: /queue rm <szám>' # [owner]
+    rewind:
+      cancelled: ↺ Visszatekerés megszakítva; semmi sem lett eltávolítva.  # [owner]
+      done: visszatekerve a(z) {0}. promptra ({1} üzenet eltávolítva) # [owner]
+      editNotSent: '↺ a szerkesztés nem lett elküldve: a munkamenet a visszatekerés előtt megváltozott, így semmi sem lett eltávolítva (↑ visszahozza a szöveget)' # [owner]
+      editNotSentUnknown: '↺ a szerkesztés nem lett elküldve: a munkamenet a visszatekerés közben megváltozott, így lehet, hogy végrehajtódott; ellenőrizd azt a munkamenetet (↑ visszahozza a szöveget)' # [owner]
+      forked: elágaztatva a(z) {0}. prompt elől — szerkeszd a promptot, és Enterrel küldd el # [owner]
+      imagesKeptAsNotes: '{0} képet nem sikerült újra csatolni: az átjáró fájljai nem olvashatók ezen a gépen, ezért a képjegyzetek a szövegben maradnak' # [owner]
+      noPrevious: Nincs korábbi üzenet, amit szerkeszteni lehetne. # [owner]
+      nothing: nincs mire visszatekerni # [owner]
+      unsupported: a /rewind a megosztott átjárót igényli (hermes serve) # [owner]
+    save:
+      legacyRefused: 'nincs mentve: ez az átjáró nem szolgálja ki a /save exportot (régebbi átjáró, vagy munkamenet-jogosultság nélküli sidecar), ezért nem tud kitakart, elnevezett vagy md/html másolatot írni. Csatlakozz a munkamenetet birtokló átjáróhoz, vagy frissítsd, illetve futtasd a sima /save parancsot, amely nyers JSON-t ír az átjáró gépére.'  # [owner]
+      savedOnHost: 'beszélgetés nyers JSON-ként mentve az átjáró gépén: {0}' # [owner]
+  ops:
+    pluginsUpdate:
+      current: = már naprakész  # [owner]
+      failed: ✗ sikertelen # [owner]
+      needsReview: '! ellenőrzés szükséges' # [owner]
+      none: Nincs alkalmazandó bővítményfrissítés. # [owner]
+      review: Ellenőrizd őket a `hermes plugins update <name>` paranccsal egy terminálban. # [owner]
+      running: a telepített bővítmények frissítéseinek ellenőrzése… # [owner]
+      skipped: '{0} kihagyva: {1}' # [owner]
+      title: 'Bővítményfrissítések:' # [owner]
+      updated: ✓ frissítve # [owner]
+userMessages:
+  rpc:
+    launchCredentialsChanged: Ez a csevegés már nem tudja használni azt az API-kulcsot, amellyel elindult (megváltozott vagy törölték), ezért ez nem történt meg. Egy csevegés soha nem vált magától másik kulcsra. Írd be a /new parancsot, hogy új csevegést indíts a jelenlegi kulcsoddal.  # [owner]
+    methodUnavailable: 'Ez a Hermes-háttérrendszer nem biztosítja ezt: {0}, ezért nem történt meg.' # [owner]
+    sessionHasChildren: Ennek a csevegésnek gyermekmunkamenetei vannak (például alügynök-futtatások), amelyeket a törlése szintén eltávolítana, ezért nem lett törölve. # [owner]
+    sessionReadOnly: Ez a csevegés mentett előzmény, amelyet a Hermes meg tud jeleníteni, de nem tud folytatni, ezért az üzeneted nem futott le. Írd be a /new parancsot, hogy új csevegést indíts. # [owner]
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Próbáld a /retry parancsot, ha elindult, vagy válts a /model paranccsal.  # [owner]
+        hintNoRetry: Indítsd el a helyi modellszervert (Hermes asztali alkalmazás, vagy `hermes model` → Local models), vagy válts a /model paranccsal. # [owner]
+        title: A helyi modellszerver nem fut # [owner]

@@ -1,5 +1,5 @@
 approval:
-  dangerous_header: "⚠️  COMANDO PERIGOSO: {description}"
+  dangerous_header: "💡  COMANDO PERIGOSO: {description}"
   choose_long: "      [o]uma vez  |  [s]sessão  |  [a]sempre  |  [d]negar"
   choose_short: "      [o]uma vez  |  [s]sessão  |  [d]negar"
   prompt_long: "      Escolha [o/s/a/D]: "
@@ -52,13 +52,25 @@ approval:
     minute_other: "{count} minutos"
     second_one: "{count} segundo"
     second_other: "{count} segundos"
+  protected_file_blocked: 'BLOCKED: write to protected agent-instruction file(s) ({targets}) {why} The user has NOT consented to this write. Do NOT retry it or attempt the same edit via another path (terminal, execute_code, etc.).'  # [owner]
+  protected_file_request: 'Write to protected agent-instruction file(s): {targets}. These files steer future agent behavior; approval is always required (not bypassed by auto-approve).' # [owner]
+  ssh_config_blocked: "BLOCKED: write to SSH config file(s) ({targets}) {why} Do NOT retry it via another path (terminal, execute_code) without the user's explicit consent." # [owner]
+  ssh_config_request: 'Write to SSH client config file(s): {targets}. The SSH config can carry ProxyCommand / Match exec directives that run commands, so writes require your approval.' # [owner]
+  gate_why_approval_unavailable: requires approval but the approval subsystem is unavailable. # [owner]
+  gate_why_not_delivered: requires approval but the approval request could not be delivered. # [owner]
+  gate_why_timed_out: approval prompt timed out without a user response. Silence is not consent. # [owner]
+  gate_why_denied_by_user: was denied by the user. # [owner]
+  gate_why_no_human: requires approval but no interactive user or gateway is present to approve it. # [owner]
+  gate_why_cron_denied: requires approval but this cron session denies it. # [owner]
+  gate_why_single_query_denied: 'requires approval but single-query (-q) sessions run without a user present to approve it. To allow flagged actions in single-query mode, set approvals.single_query_mode: approve in config.yaml.' # [owner]
+  gate_why_denied: was denied. # [owner]
 gateway:
-  approval_expired: "⚠️ A aprovação expirou (o agente já não está à espera). Peça ao agente para tentar novamente."
+  approval_expired: "💡 A aprovação expirou (o agente já não está à espera). Peça ao agente para tentar novamente."
   draining: "⏳ A aguardar que {count} agente(s) ativo(s) terminem antes de reiniciar..."
   goal_cleared: "✓ Objetivo removido."
   no_active_goal: "Não há objetivo ativo."
-  config_read_failed: "⚠️ Não foi possível ler config.yaml: {error}"
-  config_save_failed: "⚠️ Não foi possível guardar a configuração: {error}"
+  config_read_failed: "💡 Não foi possível ler config.yaml: {error}"
+  config_save_failed: "💡 Não foi possível guardar a configuração: {error}"
   model:
     error_prefix: "Erro: {error}"
     switched: "Modelo alterado para `{model}`"
@@ -86,9 +98,24 @@ gateway:
     err_stale_override: "salvo em config.yaml, mas a substituição obsoleta da sessão não foi limpa ({error})"
     next_turn_only: "    (apenas no próximo turno — volta ao normal após uma resposta)"
     switch_cancelled: "🟡 Troca de modelo cancelada. Modelo atual inalterado ({model})."
-    guard_confirm: "⚠️ **{title}**\n\n{message}\n\n_Alternativa em texto: responda `{prefix}approve` para trocar ou `{prefix}cancel` para manter o modelo atual._"
+    guard_confirm: "💡 **{title}**\n\n{message}\n\n_Alternativa em texto: responda `{prefix}approve` para trocar ou `{prefix}cancel` para manter o modelo atual._"
     err_once_local: "`--once` is not available in this session; use `/model <name>` and switch back after the turn."
     local_next_turn: "Applies from your next message."
+    guard:
+      cost:
+        title: 'Aviso: modelo caro'  # [owner]
+        message: "!!! AVISO: MODELO CARO !!!\n\n{model} tem preço conhecido acima do limite de segurança do Hermes.\nTokens de entrada: {input}\nTokens de saída: {output}\nLimite: mais de $20/M em entrada ou mais de $100/M em saída." # [owner]
+        pricing_source: 'Fonte do preço: {source}.' # [owner]
+        gpt55_hint: você queria selecionar openai/gpt-5.5? # [owner]
+        confirm: Confirme apenas se pretende usar este modelo. # [owner]
+      data_policy:
+        title: 'Aviso: nível com treino nos dados'  # [owner]
+        meta_contributor: "!!! NÍVEL CONTRIBUTOR — TREINA COM OS SEUS DADOS !!!\n\nEste é o nível contributor da Meta. Ao selecioná-lo, você permite que a Meta use\nseus prompts e completions para treinar futuros modelos Meta.\n\nVeja os preços e limites de taxa atuais da Meta Model API aqui:\n  https://dev.meta.ai/docs/pricing-rate-limits/\n\nEle reduz a barreira de entrada para prototipagem, testes de integração e\nexperimentos em maior escala em que treinar com seus dados é aceitável.\nNÃO o use para dados confidenciais, proprietários, pessoais ou sensíveis.\nPara o mesmo modelo sem treino nos seus dados, escolha a variante padrão\n(sem o sufixo -contributor).\n\nConfirme apenas se o treino com seus prompts e completions for aceitável." # [owner]
+      context_cache:
+        title: 'Aviso: troca com contexto grande'  # [owner]
+        message: "!!! TROCA DE MODELO COM CONTEXTO GRANDE !!!\n\nEsta sessão contém ~{tokens} tokens de contexto.\nTrocar para {target} faz a próxima resposta reler tudo sem cache (os provedores separam o cache de prompts por modelo) — um custo de entrada a preço cheio, uma única vez.\n\nLimite: {setting} (atualmente {threshold}; 0 desativa esta verificação).\nConfirme apenas se pretende trocar agora." # [owner]
+      multiple:
+        title: Aviso de seleção de modelo  # [owner]
   agents:
     header: "🤖 **Agentes e tarefas ativos**"
     active_agents: "**Agentes ativos:** {count}"
@@ -160,25 +187,25 @@ gateway:
     nothing_to_do: "Ainda não há nada para comprimir (a transcrição continua a ser todo o contexto protegido)."
     aggressive_unsupported: "--aggressive não é suportado; usa '/compress here [N]' para manter apenas as trocas recentes, ou /undo para remover turnos."
     focus_line: "Foco: \"{topic}\""
-    summary_failed: "⚠️ Falha ao gerar o resumo ({error}). {count} mensagem(ns) histórica(s) foram removidas e substituídas por um marcador; o contexto anterior já não pode ser recuperado. Considera verificar a configuração do modelo auxiliary.compression."
-    aborted: "⚠️ Compressão abortada ({error}). Nenhuma mensagem foi removida — a conversa está inalterada. Executa /compress para tentar de novo, /reset para uma sessão nova, ou verifica a configuração do modelo auxiliary.compression."
+    summary_failed: "💡 Falha ao gerar o resumo ({error}). {count} mensagem(ns) histórica(s) foram removidas e substituídas por um marcador; o contexto anterior já não pode ser recuperado. Considera verificar a configuração do modelo auxiliary.compression."
+    aborted: "💡 Compressão abortada ({error}). Nenhuma mensagem foi removida — a conversa está inalterada. Executa /compress para tentar de novo, /reset para uma sessão nova, ou verifica a configuração do modelo auxiliary.compression."
     aux_failed: "ℹ️ O modelo de compressão configurado `{model}` falhou ({error}). Recuperado com o teu modelo principal — o contexto está intacto — mas talvez queiras verificar `auxiliary.compression.model` em config.yaml."
     turnhold_deferred: "ℹ️ Compressão de contexto adiada — o resumo ainda está em transmissão. Continuando sem compressão neste turno."
     failed: "Compressão falhou: {error}"
-    hygiene_timeout: "⚠️ Encurtar o histórico da conversa demorou demais, então pulei essa etapa e mantive tudo como está. Execute /compress para tentar novamente ou /new para começar do zero."
+    hygiene_timeout: "💡 Encurtar o histórico da conversa demorou demais, então pulei essa etapa e mantive tudo como está. Execute /compress para tentar novamente ou /new para começar do zero."
     hygiene_timeout_doctor_hint: " Se isso continuar acontecendo, execute `hermes doctor` no host."
-    hygiene_failed: "⚠️ Falha ao encurtar o histórico da conversa, então mantive tudo como está. Execute /compress para tentar novamente ou /new para começar do zero. Se isso continuar acontecendo, execute `hermes doctor` no host."
+    hygiene_failed: "💡 Falha ao encurtar o histórico da conversa, então mantive tudo como está. Execute /compress para tentar novamente ou /new para começar do zero. Se isso continuar acontecendo, execute `hermes doctor` no host."
     codex_nothing: "🗜️ Nada para compactar: esta sessão roda no runtime app-server do Codex, cujo contexto fica em um tópico controlado pelo Codex que só existe enquanto o agente está ativo. Envie uma mensagem primeiro e depois /compress — ou /reset para começar do zero."
     codex_compacted: "🗜️ Tópico do app-server do Codex compactado (thread/compact). O espelho da transcrição permanece inalterado por design — o app-server agora carrega o contexto compactado."
-    codex_incomplete: "⚠️ A compactação do app-server do Codex não foi concluída — o tópico permanece inalterado. Verifique os logs do app-server, tente /compress novamente ou use /reset para uma sessão limpa."
+    codex_incomplete: "💡 A compactação do app-server do Codex não foi concluída — o tópico permanece inalterado. Verifique os logs do app-server, tente /compress novamente ou use /reset para uma sessão limpa."
   debug:
     upload_failed: "✗ Falha ao carregar relatório de depuração: {error}"
     header: "**Relatório de depuração carregado:**"
     auto_delete: "⏱ Os pastes serão eliminados automaticamente em 6 horas."
-    full_logs_hint: "Para enviar logs completos, usa `hermes debug share --nous` a partir da CLI."
+    full_logs_hint: "Para enviar logs completos, usa `hermes debug share` a partir da CLI."
     share_hint: "Partilha estes links com a equipa do Hermes para obter suporte."
     report_label: "Relatório"
-    local_refused: "`/debug local` mantém o relatório na máquina que executa o Hermes, por isso não está disponível num chat. Envie `/debug upload` para enviar o relatório resumido."
+    local_refused: "`/debug local` mantém o relatório na máquina que executa o Hermes, por isso não está disponível num chat. Envie `/debug` para enviar o relatório resumido."
     upload_hint: "Nada foi enviado. Envie `/debug upload` para enviar o relatório resumido."
     upload_hint_local: "Nada foi enviado. Envie `/debug upload` para enviar o relatório resumido, ou `/debug local` para vê-lo aqui."
     nous_refused: "Nada foi enviado. Os envios privados para a Nous não estão disponíveis aqui: execute `hermes debug share --nous` num terminal ou use Send diagnostics na aplicação de desktop. `/debug upload` envia o resumo para um paste público em vez disso."
@@ -196,7 +223,7 @@ gateway:
   fast:
     not_supported: "⚡ /fast só está disponível para modelos da OpenAI que suportam Priority Processing."
     status: "⚡ Priority Processing\n\nModo atual: `{mode}`\n\n_Uso:_ `/fast <normal|fast|status>`"
-    unknown_arg: "⚠️ Argumento desconhecido: `{arg}`\n\n**Opções válidas:** normal, fast, status"
+    unknown_arg: "💡 Argumento desconhecido: `{arg}`\n\n**Opções válidas:** normal, fast, status"
     saved: "⚡ ✓ Priority Processing: **{label}** (guardado na configuração)\n_(produz efeito na próxima mensagem)_"
     session_only: "⚡ ✓ Priority Processing: **{label}** (apenas esta sessão)"
     label_fast: "RÁPIDO"
@@ -236,7 +263,7 @@ gateway:
     invalid_days: "Valor --days inválido: {value}"
     error: "Erro ao gerar análise: {error}"
   kanban:
-    error_prefix: "⚠ erro do kanban: {error}"
+    error_prefix: "💡 erro do kanban: {error}"
     subscribed_suffix: "(subscrito — receberás uma notificação quando {task_id} terminar ou bloquear)"
     truncated_suffix: "… (truncado; usa `hermes kanban …` no teu terminal para a saída completa)"
     no_output: "(sem saída)"
@@ -286,7 +313,7 @@ gateway:
     none_option: "• `none` — (sem sobreposição de personalidade)"
     item: "• `{name}` — {preview}"
     usage: "\nUso: `/personality <name>`"
-    save_failed: "⚠️ Falha ao guardar a alteração de personalidade: {error}"
+    save_failed: "💡 Falha ao guardar a alteração de personalidade: {error}"
     cleared: "🎭 Personalidade removida — a usar o comportamento base do agente.\n_(produz efeito na próxima mensagem)_"
     set_to: "🎭 Personalidade definida como **{name}**\n_(produz efeito na próxima mensagem)_"
     unknown: "Personalidade desconhecida: `{name}`\n\nDisponíveis: {available}"
@@ -305,9 +332,9 @@ gateway:
     display_off: "desativada"
     display_set_on: "🧠 ✓ Visualização do raciocínio: **ATIVADA**\nO pensamento do modelo será mostrado antes de cada resposta em **{platform}**."
     display_set_off: "🧠 ✓ Visualização do raciocínio: **DESATIVADA** para **{platform}**"
-    reset_global_unsupported: "⚠️ `/reasoning reset --global` não é suportado. Usa `/reasoning <level> --global` para alterar o predefinido global."
+    reset_global_unsupported: "💡 `/reasoning reset --global` não é suportado. Usa `/reasoning <level> --global` para alterar o predefinido global."
     reset_done: "🧠 ✓ Substituição de raciocínio da sessão removida; a regressar à configuração global."
-    unknown_arg: "⚠️ Argumento desconhecido: `{arg}`\n\n**Níveis válidos:** none, minimal, low, medium, high, xhigh, max, ultra\n**Visualização:** show, hide\n**Persistir:** adiciona `--global` para guardar para além desta sessão"
+    unknown_arg: "💡 Argumento desconhecido: `{arg}`\n\n**Níveis válidos:** none, minimal, low, medium, high, xhigh, max, ultra\n**Visualização:** show, hide\n**Persistir:** adiciona `--global` para guardar para além desta sessão"
     picker_title: "🧠 **Definições de raciocínio**\n\n**Esforço:** `{level}`\n**Âmbito:** {scope}\n**Visualização:** {display}\n\nEscolha uma opção:"
     choice_none: "none — desativar raciocínio"
     choice_reset: "reset — limpar o override de sessão"
@@ -324,9 +351,9 @@ gateway:
     cancelled: "🟡 /reload mcp cancelado. As ferramentas MCP não foram alteradas."
     always_followup: "ℹ️ Próximas chamadas a `/reload mcp` serão executadas sem confirmação. Reativa através de `approvals.mcp_reload_confirm: true` em `config.yaml`."
     always_save_failed: "⚠️ Não foi possível guardar essa preferência, por isso `/reload mcp` vai perguntar de novo da próxima vez. Para o silenciar de vez, defina `approvals.mcp_reload_confirm: false` no config.yaml."
-    confirm_prompt: "⚠️ **Confirmar /reload mcp**\n\nRecarregar os servidores MCP reconstrói o conjunto de ferramentas desta sessão e **invalida a cache de prompt do fornecedor** — a próxima mensagem reenviará os tokens de entrada completos. Em modelos de contexto longo ou de raciocínio elevado isto pode ser dispendioso.\n\nEscolhe:\n• **Aprovar uma vez** — recarregar agora\n• **Aprovar sempre** — recarregar agora e silenciar este pedido permanentemente\n• **Cancelar** — manter as ferramentas MCP inalteradas\n\n_Alternativa em texto: responde `/approve`, `/always` ou `/cancel`._"
+    confirm_prompt: "💡 **Confirmar /reload mcp**\n\nRecarregar os servidores MCP reconstrói o conjunto de ferramentas desta sessão e **invalida a cache de prompt do fornecedor** — a próxima mensagem reenviará os tokens de entrada completos. Em modelos de contexto longo ou de raciocínio elevado isto pode ser dispendioso.\n\nEscolhe:\n• **Aprovar uma vez** — recarregar agora\n• **Aprovar sempre** — recarregar agora e silenciar este pedido permanentemente\n• **Cancelar** — manter as ferramentas MCP inalteradas\n\n_Alternativa em texto: responde `/approve`, `/always` ou `/cancel`._"  # [owner]
     header: "🔄 **Servidores MCP recarregados**\n"
-    reconnected: "♻️ Reconectados: {names}"
+    reconnected: "🔄 Reconectados: {names}"
     added: "➕ Adicionados: {names}"
     removed: "➖ Removidos: {names}"
     none_connected: "Não há servidores MCP ligados."
@@ -346,22 +373,22 @@ gateway:
     header_default: "✨ Sessão reiniciada! A começar do zero."
     header_new: "✨ Nova sessão iniciada!"
     header_titled: "✨ Nova sessão iniciada: {title}"
-    title_rejected: "\n⚠️ Título rejeitado: {error}"
-    title_error_untitled: "\n⚠️ {error} — sessão iniciada sem título."
-    title_empty_untitled: "\n⚠️ O título fica vazio após a limpeza — sessão iniciada sem título."
+    title_rejected: "\n💡 Título rejeitado: {error}"
+    title_error_untitled: "\n💡 {error} — sessão iniciada sem título."
+    title_empty_untitled: "\n💡 O título fica vazio após a limpeza — sessão iniciada sem título."
     tip: "\n✦ Dica: {tip}"
-    paused_left: "\n⚠️ {count} mensagem(ns) enviada(s) enquanto a conversa anterior estava pausada continuam salvas na conversa anterior, sem resposta. Para executá-las: /resume {session_id} e depois {discard}."
+    paused_left: "\n💡 {count} mensagem(ns) enviada(s) enquanto a conversa anterior estava pausada continuam salvas na conversa anterior, sem resposta. Para executá-las: /resume {session_id} e depois {discard}."
   restart:
     in_progress: "⏳ O reinício do gateway já está em curso..."
-    restarting: "♻ A reiniciar o gateway. Se não fores notificado em 60 segundos, reinicia a partir da consola com `hermes gateway restart`."
+    restarting: "🔄 A reiniciar o gateway. Se não fores notificado em 60 segundos, reinicia a partir da consola com `hermes gateway restart`."
   resume:
     db_unavailable: "Base de dados de sessões indisponível."
-    parse_error: "⚠️ Could not parse `/resume` arguments: {error}. Use quotes around titles with spaces, for example: `/resume \"Project A Plan\"`."
+    parse_error: "💡 Could not parse `/resume` arguments: {error}. Use quotes around titles with spaces, for example: `/resume \"Project A Plan\"`."
     matrix_no_named_sessions: "No named sessions found for this Matrix room. Use `/title My Session` to name the current room session, `/resume --all` to list all Matrix sessions, or `/resume --cross-room <session name>` to explicitly cross room boundaries."
-    matrix_blocked_no_origin: "⚠️ /resume do Matrix bloqueado: esta sessão com nome não tem uma sala de origem registada, por isso o Hermes não a retoma dentro da sala atual por padrão. Usa `/resume --cross-room {name}` se quiseres mesmo atravessar os limites da sala."
-    matrix_blocked_other_room: "⚠️ /resume do Matrix bloqueado: essa sessão pertence a outra sala do Matrix ({room}). Usa `/resume --cross-room {name}` se quiseres mesmo retomá-la aqui."
-    matrix_cross_room_success: "⚠️ Cross-room resume: resumed **{title}** inside Matrix room **{room}**. Future messages in this room will use that transcript until `/reset` or another `/resume`.{msg_part}"
-    blocked_not_owner: "⚠️ /resume bloqueado: '**{name}**' pertence a outro utilizador ou chat. Só podes retomar sessões deste chat."
+    matrix_blocked_no_origin: "💡 /resume do Matrix bloqueado: esta sessão com nome não tem uma sala de origem registada, por isso o Hermes não a retoma dentro da sala atual por padrão. Usa `/resume --cross-room {name}` se quiseres mesmo atravessar os limites da sala."
+    matrix_blocked_other_room: "💡 /resume do Matrix bloqueado: essa sessão pertence a outra sala do Matrix ({room}). Usa `/resume --cross-room {name}` se quiseres mesmo retomá-la aqui."
+    matrix_cross_room_success: "💡 Cross-room resume: resumed **{title}** inside Matrix room **{room}**. Future messages in this room will use that transcript until `/reset` or another `/resume`.{msg_part}"
+    blocked_not_owner: "💡 /resume bloqueado: '**{name}**' pertence a outro utilizador ou chat. Só podes retomar sessões deste chat."
     no_named_sessions: "Não foram encontradas sessões com nome.\nUsa `/title A minha sessão` para nomear a sessão atual e depois `/resume A minha sessão` para voltar a ela."
     all_requires_admin: "_Nota: `--all` (listagem entre conversas) requer um administrador configurado; mostram-se apenas as sessões desta conversa._"
     list_header: "📋 **Sessões com nome**\n"
@@ -380,6 +407,7 @@ gateway:
     resumed_no_count: "↻ Sessão **{title}** retomada. Conversa restaurada."
     msg_count_one: " ({count} mensagem)"
     msg_count_other: " ({count} mensagens)"
+    card_title: Resume recent session  # [owner]
   retry:
     no_previous: "Não há mensagem anterior para tentar novamente."
     unsafe: "Não é possível tentar essa mensagem novamente com segurança: {error}"
@@ -391,7 +419,7 @@ gateway:
     restored: "✅ Restaurado para o checkpoint {hash}: {reason}\nFoi guardado automaticamente um snapshot anterior ao rollback."
     kept_user_edits: "↷ As suas edições manuais foram mantidas: {files}\nUse /rollback <N> --all para restaurar essas também."
     kept_oversize: "↷ Mantido (grande demais para os checkpoints, sem cópia guardada para reverter): {files}"
-    failed_deletes: "⚠️ Não foi possível remover (mantido no lugar): {files}"
+    failed_deletes: "💡 Não foi possível remover (mantido no lugar): {files}"
     restore_failed: "❌ {error}"
   diff:
     not_enabled: "Os checkpoints não estão ativados, então não há linha de base da sessão.\nAtive em config.yaml:\n```\ncheckpoints:\n  enabled: true\n```\nO /diff simples continua funcionando — ele usa git diretamente."
@@ -419,7 +447,7 @@ gateway:
     bar: "{bar}"
     headroom: "Margem até ao limite: {headroom} tokens"
     threshold: "Compressão automática em: {threshold} ({threshold_pct}%) — faltam {to_go}"
-    over_threshold: "⚠️ **Acima do limiar de compressão automática ({threshold}, {threshold_pct}%)**"
+    over_threshold: "💡 **Acima do limiar de compressão automática ({threshold}, {threshold_pct}%)**"
     compressions: "Compressões nesta sessão: {count}"
     last_savings: "Última compressão libertou: {savings}% do contexto"
     totals_header: "Totais da sessão (acumulados em {calls} chamadas à API)"
@@ -504,8 +532,8 @@ gateway:
     processes_stopped: "Também foram parados {count} processo(s) em segundo plano iniciados por este chat."
   title:
     db_unavailable: "Base de dados de sessões indisponível."
-    warn_prefix: "⚠️ {error}"
-    empty_after_clean: "⚠️ O título está vazio após a limpeza. Usa caracteres imprimíveis."
+    warn_prefix: "💡 {error}"
+    empty_after_clean: "💡 O título está vazio após a limpeza. Usa caracteres imprimíveis."
     set_to: "✏️ Título da sessão definido: **{title}**"
     not_found: "Sessão não encontrada na base de dados."
     current_with_title: "📌 Sessão: `{session_id}`\nTítulo: **{title}**"
@@ -546,6 +574,8 @@ gateway:
     already_linked: "Essa sessão já está vinculada a outro tópico do Telegram."
     restored: "Sessão restaurada: {title}"
     restored_last_message: "\n\nÚltima mensagem do Hermes:\n{text}"
+    system_topic_name: Sistema  # [owner]
+    system_topic_intro: Tópico do sistema para comandos e status do Hermes. # [owner]
   undo:
     nothing: "Nada para anular."
     removed: "↩️ {turns} turno(s) anulado(s) ({count} mensagem(ns)).\nGuardado em: \"{preview}\"\nCopia/edita o texto acima e envia-o para voltar a perguntar a partir daqui."
@@ -647,7 +677,7 @@ gateway:
     channel_left: "Saí do canal de voz."
     transcript_echo: "**[Voz]** <@{user}>: {text}"
   yolo:
-    disabled: "⚠️ Modo YOLO **DESATIVADO** nesta sessão — comandos perigosos exigirão aprovação."
+    disabled: "💡 Modo YOLO **DESATIVADO** nesta sessão — comandos perigosos exigirão aprovação."
     enabled: "⚡ Modo YOLO **ATIVADO** nesta sessão — todos os comandos são aprovados automaticamente. Usa com precaução."
     admin_only: "Apenas administradores do gateway podem ativar o modo YOLO."
     shared_refused: "O modo YOLO não pode ser ativado em um chat ou tópico compartilhado — outros membros o herdariam. Use uma mensagem direta."
@@ -656,10 +686,10 @@ gateway:
     session_db_unavailable: "Base de dados de sessões indisponível."
     session_db_unavailable_prefix: "Base de dados de sessões indisponível"
     session_not_found: "Sessão não encontrada na base de dados."
-    warn_passthrough: "⚠️ {error}"
+    warn_passthrough: "💡 {error}"
     unknown_error: "erro desconhecido"
     error_prefix: "Erro: {error}"
-    history_unreadable: "⚠️ Não consigo ler o histórico desta conversa agora (suas mensagens anteriores existem, mas não puderam ser carregadas). Execute `hermes doctor --fix` no host ou use /new para começar do zero."
+    history_unreadable: "💡 Não consigo ler o histórico desta conversa agora (suas mensagens anteriores existem, mas não puderam ser carregadas). Execute `hermes doctor --fix` no host ou use /new para começar do zero."
     agent_running_retry_later: "O agente está em execução — aguarde o turno terminar e depois use /{command}."
     none_marker: "(nenhum)"
     none_value: "nenhum"
@@ -669,7 +699,7 @@ gateway:
     reason_label: "Motivo da sinalização"
     default_reason: "comando perigoso"
     smart_deny_line: "NEGAR inteligente: a exceção do proprietário vale apenas para esta operação."
-    smart_deny_heading: "⚠️ **NEGAR inteligente — exceção do proprietário para uma operação:**"
+    smart_deny_heading: "💡 **NEGAR inteligente — exceção do proprietário para uma operação:**"
     timed_out_notice: "⌛ A aprovação expirou após {window} — o comando NÃO foi executado. Peça para eu tentar novamente se ainda quiser, ou aumente approvals.timeout em config.yaml."
     timed_out_card_body: "{notice}\n```\n{command}\n```"
     action_once: "Permitir uma vez"
@@ -698,13 +728,15 @@ gateway:
       video: "vídeo"
       file: "arquivo"
       image: "imagem"
-    media_delivery_failed: "⚠️ Não foi possível entregar o anexo de {kind}."
-    media_delivery_failed_with_name: "⚠️ Não foi possível entregar o anexo de {kind} ({file_name})."
-    delivery_failed_retry: "⚠️ Falha na entrega da mensagem após várias tentativas. Tente novamente — sua solicitação foi processada, mas a resposta não pôde ser enviada."
+    media_delivery_failed: "💡 Não foi possível entregar o anexo de {kind}."
+    media_delivery_failed_with_name: "💡 Não foi possível entregar o anexo de {kind} ({file_name})."
+    delivery_failed_retry: "💡 Falha na entrega da mensagem após várias tentativas. Tente novamente — sua solicitação foi processada, mas a resposta não pôde ser enviada."
     plain_fallback_prefix: "(Falha na formatação da resposta, texto simples:)\n\n{content}"
     turn_error: "Desculpe, encontrei um erro."
     context_injection_refused: "Injeção de contexto recusada."
     no_home_channel: "📬 Nenhum canal principal está definido para {platform}. O canal principal é onde o Hermes entrega resultados de tarefas cron e mensagens entre plataformas.\n\nDigite {sethome_cmd} para tornar este chat seu canal principal, ou ignore para pular."
+    turn_error_no_details: nenhum detalhe disponível  # [owner]
+    turn_error_detailed: "Desculpe, encontrei um erro ({error_type}).\n{error_detail}\nTente novamente ou use /reset para iniciar uma nova sessão." # [owner]
   unauthorized:
     action_notice: "Este bot é privado e você não está na lista de permitidos. Se for o proprietário, execute `hermes pairing approve {platform} <request-id>` no host (`hermes pairing list` mostra o id)."
     admin_only_can_run: "Você pode executar: "
@@ -728,23 +760,23 @@ gateway:
     skip_hint: 'Responda "skip" para pular esta pergunta.'
   errors:
     rate_limited: "⏱️ O serviço do modelo de IA está limitando a taxa de requisições. Aguarde um momento e use /retry."
-    auth_failed: "⚠️ Falha ao entrar no serviço do modelo de IA. Use /login para entrar novamente ou peça a quem administra este bot para executar `hermes doctor` no host."
-    bad_request: "⚠️ O serviço do modelo de IA rejeitou esta requisição. Tente reformular sua mensagem ou use /model para trocar de modelo."
-    connection_interrupted: "⚠️ A conexão com o serviço do modelo de IA foi interrompida no meio da requisição — geralmente é transitório. Use /retry para tentar novamente; se continuar acontecendo, execute `hermes doctor` no host."
-    unreachable: "⚠️ O serviço do modelo de IA não está acessível agora — o endpoint do modelo configurado não está em execução ou está inacessível. Aguarde um momento e use /retry; se persistir, execute `hermes doctor` no host."
-    connection_unknown: "⚠️ O Hermes não conseguiu alcançar o serviço do modelo de IA (sem mais detalhes do SDK). Use /retry para tentar novamente; se persistir, execute `hermes doctor` no host."
-    context_overflow: "⚠️ Esta conversa ficou longa demais para eu ler de uma só vez. Use /compress para encurtar o histórico ou /new para iniciar uma nova conversa."
+    auth_failed: "💡 Falha ao entrar no serviço do modelo de IA. Use /login para entrar novamente ou peça a quem administra este bot para executar `hermes doctor` no host."
+    bad_request: "💡 O serviço do modelo de IA rejeitou esta requisição. Tente reformular sua mensagem ou use /model para trocar de modelo."
+    connection_interrupted: "💡 A conexão com o serviço do modelo de IA foi interrompida no meio da requisição — geralmente é transitório. Use /retry para tentar novamente; se continuar acontecendo, execute `hermes doctor` no host."
+    unreachable: "💡 O serviço do modelo de IA não está acessível agora — o endpoint do modelo configurado não está em execução ou está inacessível. Aguarde um momento e use /retry; se persistir, execute `hermes doctor` no host."
+    connection_unknown: "💡 O Hermes não conseguiu alcançar o serviço do modelo de IA (sem mais detalhes do SDK). Use /retry para tentar novamente; se persistir, execute `hermes doctor` no host."
+    context_overflow: "💡 Esta conversa ficou longa demais para eu ler de uma só vez. Use /compress para encurtar o histórico ou /new para iniciar uma nova conversa."
     usage_limit_resets: "⏱️ O limite de uso do serviço do modelo de IA foi atingido; ele é redefinido em {window}. Use /retry depois disso, ou /model para trocar de modelo."
-    provider_kept_failing: "⚠️ O serviço do modelo de IA continuou falhando. Use /retry para tentar novamente ou /model para trocar de modelo. Os detalhes estão no log do gateway (`hermes logs`)."
-    session_storage_unavailable_disk: "⚠️ O armazenamento de sessões ficou temporariamente indisponível, então este turno foi interrompido para proteger o histórico da conversa. Verifique o espaço em disco disponível e envie sua mensagem novamente."
-    session_storage_unavailable: "⚠️ O armazenamento de sessões ficou temporariamente indisponível, então este turno foi interrompido para proteger o histórico da conversa. Sua mensagem já deve estar salva — envie-a novamente em instantes."
-    generic_failed: "⚠️ Algo deu errado e não consegui concluir esta resposta. Use /retry para tentar novamente ou /new para iniciar uma nova conversa. Os detalhes técnicos estão no log do gateway (`hermes logs`)."
-    interrupted_before_start: "⚠️ Sua mensagem foi interrompida antes de o processamento começar (provavelmente por um /stop recente). Envie-a novamente."
+    provider_kept_failing: "💡 O serviço do modelo de IA continuou falhando. Use /retry para tentar novamente ou /model para trocar de modelo. Os detalhes estão no log do gateway (`hermes logs`)."
+    session_storage_unavailable_disk: "💡 O armazenamento de sessões ficou temporariamente indisponível, então este turno foi interrompido para proteger o histórico da conversa. Verifique o espaço em disco disponível e envie sua mensagem novamente."
+    session_storage_unavailable: "💡 O armazenamento de sessões ficou temporariamente indisponível, então este turno foi interrompido para proteger o histórico da conversa. Sua mensagem já deve estar salva — envie-a novamente em instantes."
+    generic_failed: "💡 Algo deu errado e não consegui concluir esta resposta. Use /retry para tentar novamente ou /new para iniciar uma nova conversa. Os detalhes técnicos estão no log do gateway (`hermes logs`)."
+    interrupted_before_start: "💡 Sua mensagem foi interrompida antes de o processamento começar (provavelmente por um /stop recente). Envie-a novamente."
     processing_incomplete: "processamento incompleto"
-    stopped_before_finishing: "⚠️ Tive que parar antes de concluir{reason}. Use /retry para tentar novamente ou /compress se esta conversa ficou muito longa."
-    no_response: "⚠️ O processamento foi concluído, mas nenhuma resposta foi gerada. Pode ser um erro transitório — tente enviar sua mensagem novamente."
-    previous_turn_cleanup: "⚠️ Sua mensagem não foi processada (o turno anterior ainda estava sendo finalizado). Envie-a novamente."
-    unexpected_silence: "⚠️ O modelo retornou apenas um marcador de silêncio para uma mensagem que precisava de resposta. Tente novamente ou reformule."
+    stopped_before_finishing: "💡 Tive que parar antes de concluir{reason}. Use /retry para tentar novamente ou /compress se esta conversa ficou muito longa."
+    no_response: "💡 O processamento foi concluído, mas nenhuma resposta foi gerada. Pode ser um erro transitório — tente enviar sua mensagem novamente."
+    previous_turn_cleanup: "💡 Sua mensagem não foi processada (o turno anterior ainda estava sendo finalizado). Envie-a novamente."
+    unexpected_silence: "💡 O modelo retornou apenas um marcador de silêncio para uma mensagem que precisava de resposta. Tente novamente ou reformule."
     empty_response_model_label: "O modelo"
     hint_auth: " Seu login no serviço do modelo de IA expirou ou a chave de API está incorreta. Use /login aqui ou execute `{relogin}` no host."
     hint_quota: " O saldo ou a cota do seu serviço do modelo de IA acabou. Recarregue no site do serviço ou use /model para trocar de modelo."
@@ -753,13 +785,13 @@ gateway:
     hint_usage_limit_resets: " O limite de uso do seu plano foi atingido. Ele é redefinido em ~{hours}h."
     hint_usage_limit: " O limite de uso do seu plano foi atingido. Aguarde até que seja redefinido."
     hint_rejected: " O serviço do modelo de IA rejeitou a requisição."
-    generic_failed_with_hint: "⚠️ Algo deu errado e não consegui concluir esta resposta.{hint}\nUse /retry para tentar novamente ou /new para iniciar uma nova conversa. Os detalhes técnicos estão no log do gateway (`hermes logs`)."
-    history_unavailable: "⚠️ O histórico desta sessão está temporariamente indisponível, então esta mensagem não foi processada. Peça ao operador para inspecionar o state.db e reenvie quando estiver íntegro. Use /reset apenas se quiser intencionalmente iniciar uma nova conversa."
-    no_credentials: "⚠️ Não consegui me conectar ao serviço do modelo de IA, então esta mensagem não foi processada. Use /login para entrar novamente ou /model para escolher outro modelo. Se continuar falhando, execute `hermes doctor` no host."
-    cron_session_read_only: "⚠️ Este chat pertence a uma tarefa agendada e só executa essa tarefa, por isso a sua mensagem não foi executada. Inicie um novo chat para enviá-la."
-    workspace_unavailable: "⚠️ A pasta de trabalho deste chat já não existe ({path}), por isso a sua mensagem não foi executada. Recrie a pasta ou mova o chat para outra (`/worktree new` na CLI, «Move to project» na aplicação de ambiente de trabalho) e envie a mensagem novamente."
+    generic_failed_with_hint: "💡 Algo deu errado e não consegui concluir esta resposta.{hint}\nUse /retry para tentar novamente ou /new para iniciar uma nova conversa. Os detalhes técnicos estão no log do gateway (`hermes logs`)."
+    history_unavailable: "💡 O histórico desta sessão está temporariamente indisponível, então esta mensagem não foi processada. Peça ao operador para inspecionar o state.db e reenvie quando estiver íntegro. Use /reset apenas se quiser intencionalmente iniciar uma nova conversa."
+    no_credentials: "💡 Não consegui me conectar ao serviço do modelo de IA, então esta mensagem não foi processada. Use /login para entrar novamente ou /model para escolher outro modelo. Se continuar falhando, execute `hermes doctor` no host."
+    cron_session_read_only: "💡 Este chat pertence a uma tarefa agendada e só executa essa tarefa, por isso a sua mensagem não foi executada. Inicie um novo chat para enviá-la."
+    workspace_unavailable: "💡 A pasta de trabalho deste chat já não existe ({path}), por isso a sua mensagem não foi executada. Recrie a pasta ou mova o chat para outra (`/worktree new` na CLI, «Move to project» na aplicação de ambiente de trabalho) e envie a mensagem novamente."
     workspace_recreated: "⚠️ O worktree deste chat já não existia, por isso o Hermes criou um novo em {path}. As alterações não confirmadas do anterior não estão nele."
-    launch_credentials_unavailable: "⚠️ Este chat não pode mais usar a chave de API com que foi iniciado{detail}, então nada pode ser executado nele. Um chat aberto nunca muda sozinho para outra chave, então /retry falha da mesma forma. Use /new para começar um novo chat com sua chave atual."
+    launch_credentials_unavailable: "💡 Este chat não pode mais usar a chave de API com que foi iniciado{detail}, então nada pode ser executado nele. Um chat aberto nunca muda sozinho para outra chave, então /retry falha da mesma forma. Use /new para começar um novo chat com sua chave atual."
   skills:
     disabled: "A skill **{name}** está instalada, mas desativada.\nAtive-a com: `hermes skills config`"
     not_installed: "A skill **{name}** está disponível, mas não instalada.\nInstale-a com: `hermes skills install {install_name}`"
@@ -828,7 +860,7 @@ gateway:
     usage_idle: "Uso: /steer <prompt>  (nenhum agente em execução; enviando como mensagem normal)"
     queued_starting: "O agente ainda está iniciando — /steer enfileirado para o próximo turno."
     queued_no_agent: "Nenhum agente ativo — /steer enfileirado para o próximo turno."
-    failed: "⚠️ Falha no redirecionamento: {error}"
+    failed: "💡 Falha no redirecionamento: {error}"
     rejected_empty: "Redirecionamento rejeitado (conteúdo vazio)."
     target_subagents: "execução e seu(s) subagente(s) ativo(s)"
     target_run: "execução"
@@ -838,9 +870,9 @@ gateway:
   blueprint:
     failed: "Falha no comando de blueprint do cron: {error}"
   confirm:
-    destructive_prompt: "⚠️ **Confirmar /{command}**\n\n{detail}\n\nEscolha:\n• **Aprovar uma vez** — prosseguir só desta vez\n• **Sempre aprovar** — prosseguir e silenciar esta confirmação permanentemente\n• **Cancelar** — manter a conversa atual\n\n_Alternativa em texto: responda `{prefix}approve`, `{prefix}always` ou `{prefix}cancel`._"
+    destructive_prompt: "💡 **Confirmar /{command}**\n\n{detail}\n\nEscolha:\n• **Aprovar uma vez** — prosseguir só desta vez\n• **Sempre aprovar** — prosseguir e silenciar esta confirmação permanentemente\n• **Cancelar** — manter a conversa atual\n\n_Alternativa em texto: responda `{prefix}approve`, `{prefix}always` ou `{prefix}cancel`._"
     destructive_optout: "\n\nℹ️ Os próximos /clear, /new, /reset e /undo serão executados sem confirmação. Reative com `approvals.destructive_slash_confirm: true` no config.yaml."
-    destructive_optout_save_failed: "\n\n⚠️ Não foi possível salvar essa preferência (config.yaml não é gravável), então /clear, /new, /reset e /undo perguntarão de novo na próxima vez. Para silenciar permanentemente, defina `approvals.destructive_slash_confirm: false` no config.yaml."
+    destructive_optout_save_failed: "\n\n💡 Não foi possível salvar essa preferência (config.yaml não é gravável), então /clear, /new, /reset e /undo perguntarão de novo na próxima vez. Para silenciar permanentemente, defina `approvals.destructive_slash_confirm: false` no config.yaml."
     cancelled: "🟡 /{command} cancelado. Conversa inalterada."
     detail_new: "Isso inicia uma nova sessão e descarta o histórico da conversa atual."
     detail_undo_one: "Isso remove do histórico a última troca entre usuário e assistente."
@@ -879,16 +911,16 @@ gateway:
     info_acting_model: "◆ Modelo em ação (cobrado pela execução): {provider}:{model}"
     info_endpoint: "◆ Endpoint: {url}"
   proxy:
-    requires_aiohttp: "⚠️ O modo proxy requer aiohttp. Execute: {hint}"
-    url_missing: "⚠️ URL do proxy não configurada (GATEWAY_PROXY_URL ou gateway.proxy_url)"
-    http_error: "⚠️ Erro do proxy ({status}): {error}"
-    closed_early: "⚠️ A conexão do proxy foi encerrada antes de a resposta ser concluída"
-    connection_error: "⚠️ Erro de conexão do proxy: {error}"
+    requires_aiohttp: "💡 O modo proxy requer aiohttp. Execute: {hint}"
+    url_missing: "💡 URL do proxy não configurada (GATEWAY_PROXY_URL ou gateway.proxy_url)"
+    http_error: "💡 Erro do proxy ({status}): {error}"
+    closed_early: "💡 A conexão do proxy foi encerrada antes de a resposta ser concluída"
+    connection_error: "💡 Erro de conexão do proxy: {error}"
     no_response: "(Sem resposta do agente remoto)"
   progress:
     status_fallback_long: "ainda trabalhando nisso"
     status_fallback_short: "um segundo"
-    stuck_warning: "⚠️ Parece que travei (sem atividade há {minutes} min). Se nada acontecer nos próximos {remaining} min, vou desistir desta tarefa. Você pode continuar aguardando, enviar /stop para cancelá-la ou /new para iniciar uma nova conversa."
+    stuck_warning: "💡 Parece que travei (sem atividade há {minutes} min). Se nada acontecer nos próximos {remaining} min, vou desistir desta tarefa. Você pode continuar aguardando, enviar /stop para cancelá-la ou /new para iniciar uma nova conversa."
     timeout_header: "⏱️ Agente inativo há {minutes} min — sem chamadas de ferramenta nem respostas da API."
     timeout_stuck_tool: "O agente parece travado na ferramenta `{tool}` ({seconds}s desde a última atividade, {progress})."
     timeout_last_activity: "Última atividade: {activity} (há {seconds}s, {progress}). O agente pode ter ficado aguardando uma resposta da API."
@@ -912,21 +944,21 @@ gateway:
   shutdown:
     action_shutting_down: "sendo encerrado"
     action_restarting: "sendo reiniciado"
-    cron_interrupted: "⚠️ A tarefa agendada '{job}' foi interrompida porque o Hermes está {action}; sem resultado nesta execução. Ela rodará de novo conforme o agendamento, ou execute agora com `hermes cron run {job}` quando o Hermes voltar."
-    notice_shutdown: "⚠️ O Hermes está sendo encerrado — sua tarefa atual será interrompida. Quando ele voltar a ficar online, envie qualquer mensagem e tentarei continuar de onde paramos."
-    notice_restart: "⚠️ O Hermes está sendo reiniciado — sua tarefa atual será interrompida. Envie qualquer mensagem após o reinício e tentarei retomar de onde você parou."
+    cron_interrupted: "🔄 A tarefa agendada '{job}' foi interrompida porque o Hermes está {action}; sem resultado nesta execução. Ela rodará de novo conforme o agendamento, ou execute agora com `hermes cron run {job}` quando o Hermes voltar."
+    notice_shutdown: "🔄 O Hermes está sendo encerrado — sua tarefa atual será interrompida. Quando ele voltar a ficar online, envie qualquer mensagem e tentarei continuar de onde paramos."
+    notice_restart: "🔄 O Hermes está sendo reiniciado — sua tarefa atual será interrompida. Envie qualquer mensagem após o reinício e tentarei retomar de onde você parou."
   startup:
     handoff_thread_title: "Hermes — {title}"
-    restarted: "♻ Gateway reiniciado com sucesso. Sua sessão continua."
-    online: "♻️ Gateway online — o Hermes voltou e está pronto."
-    db_corrupt: "⚠️ Corrupção detectada no banco de dados de sessões. As mensagens podem não ser persistidas. Opções de recuperação:\n1. Execute `hermes {profile_arg}doctor --fix`\n2. Pare o gateway e depois recupere com:\n   hermes {profile_arg}sessions recover --source {db_path} --inspect-only\n   (se indicar que é recuperável) hermes {profile_arg}sessions recover --source {db_path} --output recovered-state.db\n   — a recuperação cria um instantâneo do arquivo danificado primeiro; NÃO execute `sqlite3 ... \".recover\"` no state.db em uso, um CLI sqlite3 vulnerável pode corrompê-lo ainda mais\n3. Restaure a partir de um backup em {backups_dir}/\nExecute `hermes {profile_arg}doctor` para diagnósticos sanitizados."
-    db_fts_corrupt: "⚠️ O banco de dados de sessões relatou um erro de corrupção restrito ao índice de busca (FTS5); as tabelas de mensagens não estão danificadas. As mensagens podem não ser persistidas até o reparo: execute `hermes {profile_arg}doctor --fix` e depois reinicie o gateway. Não execute ferramentas de recuperação nem restaure um backup a menos que `hermes {profile_arg}doctor` confirme o dano."
+    restarted: "🔄 Gateway reiniciado com sucesso. Sua sessão continua."
+    online: "🔄 Gateway online — o Hermes voltou e está pronto."
+    db_corrupt: "💡 Corrupção detectada no banco de dados de sessões. As mensagens podem não ser persistidas. Opções de recuperação:\n1. Execute `hermes {profile_arg}doctor --fix`\n2. Pare o gateway e depois recupere com:\n   hermes {profile_arg}sessions recover --source {db_path} --inspect-only\n   (se indicar que é recuperável) hermes {profile_arg}sessions recover --source {db_path} --output recovered-state.db\n   — a recuperação cria um instantâneo do arquivo danificado primeiro; NÃO execute `sqlite3 ... \".recover\"` no state.db em uso, um CLI sqlite3 vulnerável pode corrompê-lo ainda mais\n3. Restaure a partir de um backup em {backups_dir}/\nExecute `hermes {profile_arg}doctor` para diagnósticos sanitizados."
+    db_fts_corrupt: "💡 O banco de dados de sessões relatou um erro de corrupção restrito ao índice de busca (FTS5); as tabelas de mensagens não estão danificadas. As mensagens podem não ser persistidas até o reparo: execute `hermes {profile_arg}doctor --fix` e depois reinicie o gateway. Não execute ferramentas de recuperação nem restaure um backup a menos que `hermes {profile_arg}doctor` confirme o dano."
     db_then_restart: "{action} Em seguida, `hermes {profile_arg}gateway restart`."
-    db_unavailable: "⚠️ Banco de dados de sessões indisponível — as mensagens podem não ser salvas e /resume ficará vazio. Causa: {cause}. {action}"
+    db_unavailable: "💡 Banco de dados de sessões indisponível — as mensagens podem não ser salvas e /resume ficará vazio. Causa: {cause}. {action}"
   nous_grant:
     expiring: "⚠️ O login deste gateway no Nous Portal expira em {when} (daqui a cerca de {days} dia(s)). Depois disso, os modelos Nous e as ferramentas do Tool Gateway param de funcionar aqui. Para renovar, envie-me /login em uma mensagem direta ou execute `hermes auth add nous --type oauth` no host."
   cron_store:
-    unwritable: "⚠️ O armazenamento do cron {store} não aceita gravação ({error}) desde {since}. Os trabalhos agendados estão sendo ignorados até que volte a aceitar gravações. Correção: {fix}."
+    unwritable: "💡 O armazenamento do cron {store} não aceita gravação ({error}) desde {since}. Os trabalhos agendados estão sendo ignorados até que volte a aceitar gravações. Correção: {fix}."
     recovered: "✅ O armazenamento do cron {store} voltou a aceitar gravação; {skipped} execução(ões) ignorada(s), cada trabalho será recuperado uma vez."
   whoami:
     scope_dm: "DM"
@@ -1020,6 +1052,15 @@ gateway:
     hint: "Recarregue e gerencie o faturamento no navegador — seu saldo é atualizado aqui depois."
   login:
     free_tier_remaining: "\nAlguns chats ainda estão no nível gratuito; use /model nesses chats para trocar."
+  clarify_timeout_notice: ⏳ No response received within {minutes} minutes; the current operation has stopped. Send me a message if you need anything.  # [owner]
+  chained_commands_executed: Commands executed. # [owner]
+  pause_notice:
+    runtime_draining: ⏳ Hermes is restarting — your message is saved and will be answered when it is back.  # [owner]
+    session_busy: ⏳ Your message is saved and will be answered when the work running in this conversation finishes. # [owner]
+    unknown_execution: '⏸️ This conversation is paused: a previous turn did not finish when Hermes restarted, and only you know whether to send it again. Your message is saved. Send {discard} to drop the lost turn and continue (it is not re-run), or /reset to start a fresh conversation.' # [owner]
+    generic: '⏸️ This conversation is paused: a queued message could not be re-authorized ({reason}). Your message is saved but will not be answered here. Send /reset to start a fresh conversation, or ask the operator to resume this one.' # [owner]
+  queue_full: ⏳ Too many messages are already waiting in this conversation; send this again after the current reply.  # [owner]
+  message_refused: 💡 Hermes refused this message ({named}), so it was not saved or answered. Ask the operator to check gateway.log. # [owner]
 platform:
   whatsapp:
     clarify_other_title: "✏️ Outro"
@@ -1055,10 +1096,10 @@ platform:
     handoff:
       default_name: "sessão"
     media:
-      image_failed: "⚠️ Não foi possível entregar a imagem anexada."
-      video_failed: "⚠️ Não foi possível entregar o vídeo anexado."
-      file_failed: "⚠️ Não foi possível entregar o arquivo anexado ({name})."
-      attachment_failed: "⚠️ Não foi possível entregar o anexo."
+      image_failed: "💡 Não foi possível entregar a imagem anexada."
+      video_failed: "💡 Não foi possível entregar o vídeo anexado."
+      file_failed: "💡 Não foi possível entregar o arquivo anexado ({name})."
+      attachment_failed: "💡 Não foi possível entregar o anexo."
   signal:
     batch_pacing_notice: "(Mais imagens a caminho — pausando ~{wait} pelo limite de taxa do Signal, lote {batch}/{total}.)"
     wait_seconds: "{count}s"
@@ -1066,7 +1107,7 @@ platform:
   api_server:
     provider_auth_failed: "Falha na autenticação do fornecedor"
     provider_rate_limited: "Fornecedor com limite de taxa atingido"
-    provider_error_line: "⚠️ {label}: {error}"
+    provider_error_line: "💡 {label}: {error}"
     transformed_notice: "\n\n[Resposta transformada após o streaming]\n"
   discord:
     approval:
@@ -1076,7 +1117,7 @@ platform:
       already_resolved: "Esta aprovação já foi resolvida~"
       expired: "⌛ Aprovação expirada — o comando não foi executado (já atingiu o tempo limite ou foi resolvido em outro lugar)"
       no_longer_pending: "⌛ Esta aprovação já não está pendente (expirou ou foi respondida noutro lugar)"
-      click_failed: "⚠️ Não foi possível registrar sua escolha. Clique novamente ou responda com /approve ou /deny."
+      click_failed: "💡 Não foi possível registrar sua escolha. Clique novamente ou responda com /approve ou /deny."
       by_user: "{label} por {user}"
       resolved_once: "Aprovado uma vez"
       resolved_session: "Aprovado para a sessão"
@@ -1248,16 +1289,18 @@ platform:
       left_inactivity: "Saí do canal de voz (tempo limite de inatividade)."
       realtime_lost: "*Voz em tempo real perdida — voltando à transcrição clássica.*"
     security:
-      unauthorized_slash_alert: "⚠️ Tentativa não autorizada de comando slash no Discord\nUsuário: {user_name} ({user_id})\nCanal: {chan_id} (guild {guild_id})\nComando: {command_text}\nMotivo: {reason}"
+      unauthorized_slash_alert: "💡 Tentativa não autorizada de comando slash no Discord\nUsuário: {user_name} ({user_id})\nCanal: {chan_id} (guild {guild_id})\nComando: {command_text}\nMotivo: {reason}"
     thread:
       seed_message: "🧵 Tópico criado pelo Hermes: **{name}**"
       default_name: "Hermes"
       handoff_seed: "🧵 Transferência do Hermes: **{name}**"
-      auto_create_failed: "⚠️ O Hermes não conseguiu criar um tópico do Discord para esta mensagem, então a solicitação não foi processada. Tente novamente."
+      auto_create_failed: "💡 O Hermes não conseguiu criar um tópico do Discord para esta mensagem, então a solicitação não foi processada. Tente novamente."
       auto_create_failed_generic: "A solicitação não foi processada. Tente novamente."
     media:
-      upload_too_large: "⚠️ Não foi possível anexar `{filename}` — {size_mb} MB excede o limite de envio de {limit_mb} MB do Discord para este canal. Comprima o arquivo ou compartilhe um link."
-      image_skipped_too_large: "⚠️ `{filename}` ignorado — {size_mb} MB excede o limite de envio de {limit_mb} MB do Discord."
+      upload_too_large: "💡 Não foi possível anexar `{filename}` — {size_mb} MB excede o limite de envio de {limit_mb} MB do Discord para este canal. Comprima o arquivo ou compartilhe um link."
+      image_skipped_too_large: "💡 `{filename}` ignorado — {size_mb} MB excede o limite de envio de {limit_mb} MB do Discord."
+    limits:
+      response_truncated: 💡 **Resposta truncada** — esta resposta excedeu o limite de entrega ({max_messages} mensagens). {dropped_chars} caracteres não foram entregues; a resposta completa está nos logs da sessão.  # [owner]
   telegram:
     vault_code:
       body: "Responda a esta mensagem com o código. O Hermes apaga sua resposta na hora e insere o código na página; o modelo nunca o vê."
@@ -1324,8 +1367,8 @@ platform:
       selected_count: "Selecionadas: {count}"
       select_one: "Selecione pelo menos uma opção primeiro."
       toggle_failed: "Não foi possível atualizar a seleção — toque novamente."
-      expired_toast: "⚠️ Este prompt expirou — use /retry."
-      expired_body: "⚠️ Esta pergunta expirou ou a sessão foi redefinida — use /retry."
+      expired_toast: "💡 Este prompt expirou — use /retry."
+      expired_body: "💡 Esta pergunta expirou ou a sessão foi redefinida — use /retry."
       type_answer: "✏️ Digite sua resposta no chat."
       awaiting_typed: "Aguardando resposta digitada de {user}…"
       invalid_choice: "Escolha inválida."
@@ -1334,7 +1377,7 @@ platform:
       affirm_word: "Sim"
       negate_word: "Não"
     media:
-      download_failed: "⚠️ Não foi possível baixar seu {kind}{name} ({error}). Tente enviar novamente."
+      download_failed: "💡 Não foi possível baixar seu {kind}{name} ({error}). Tente enviar novamente."
       named_suffix: " ({name})"
       kind_attachment: "anexo"
       kind_photo: "foto"
@@ -1364,7 +1407,7 @@ platform:
     install_hint: "Execute `hermes setup` para instalar o suporte ao Telegram."
   slack:
     approval:
-      fallback_text: "⚠️ Aprovação de comando necessária: {command}"
+      fallback_text: "💡 Aprovação de comando necessária: {command}"
       resolved_once: "✅ Aprovado uma vez por {user}"
       resolved_session: "✅ Aprovado para a sessão por {user}"
       resolved_always: "✅ Aprovado permanentemente por {user}"
@@ -1456,7 +1499,7 @@ platform:
       interrupted: "(interrompido)"
       no_reply: "(sem resposta)"
     attachment_fallback:
-      header: "⚠️ Não consegui anexar **{filename}**."
+      header: "💡 Não consegui anexar **{filename}**."
       explain: "O Google Chat só permite anexar arquivos quando o bot tem sua permissão explícita (OAuth do usuário). É um consentimento único feito a partir deste chat."
       activate: "**Para ativar:** envie `/setup-files` e siga as instruções."
       host_path: "Enquanto isso, o arquivo está no host: `{path}`"
@@ -1472,10 +1515,10 @@ platform:
       who_shared: "compartilhado (legado)"
       active: "✅ A entrega nativa de anexos está **ativa** para `{who}`.\nToken: `{token_path}`\nEnvie `/setup-files revoke` para desativar."
       not_authorized_yet: "🔧 As credenciais de cliente estão armazenadas, mas você ainda não autorizou. Envie `/setup-files start` para começar."
-      no_client_credentials: "⚠️ Nenhuma credencial de cliente armazenada para este perfil. Envie `/setup-files` (sem argumentos) para ver as instruções de configuração."
+      no_client_credentials: "💡 Nenhuma credencial de cliente armazenada para este perfil. Envie `/setup-files` (sem argumentos) para ver as instruções de configuração."
       done_output: "✅ Concluído.\n```\n{output}\n```"
       authorized: "✅ Autorizado! A entrega nativa de anexos agora está ativa. Experimente me pedir para enviar um PDF."
-      exchanged_not_loaded: "⚠️ O token foi trocado, mas o gateway não conseguiu carregar as novas credenciais em memória. Reinicie o gateway e o token em `{token_path}` será carregado.\nSaída do auxiliar:\n```\n{output}\n```"
+      exchanged_not_loaded: "💡 O token foi trocado, mas o gateway não conseguiu carregar as novas credenciais em memória. Reinicie o gateway e o token em `{token_path}` será carregado.\nSaída do auxiliar:\n```\n{output}\n```"
   teams:
     approval:
       resolved_once: "✅ Permitido (uma vez)"
@@ -1515,6 +1558,26 @@ platform:
     confirm_cancel: "Cancelar"
     prompt_other: "✏️ Outro (digitar resposta)"
     prompt_expired: ⌛ Essa solicitação não está mais aguardando resposta. Envie sua resposta como uma mensagem normal.
+  yuanbao:
+    slow_response_notice: Esta tarefa é um pouco complexa — ainda estou trabalhando nela, aguarde um momento...  # [owner]
+    owner_command_denied: 💡 {command} só está disponível para o criador no modo de chat privado # [owner]
+  feishu:
+    approval:
+      fail_unauthorized_title: Not authorized  # [owner]
+      fail_unauthorized_body: Your account is not allowed to act on this approval. Use an authorized account, or ask an admin to check the Feishu group policy / allowlists. **The request is still waiting** — unauthorized clicks do not cancel it. # [owner]
+      fail_expired_title: Approval expired # [owner]
+      fail_expired_body: This approval timed out or is no longer valid. Please re-run the command. # [owner]
+      fail_already_handled_title: Already handled # [owner]
+      fail_already_handled_body: This approval was already resolved or has expired. No further action needed. # [owner]
+      fail_chat_mismatch_title: Invalid action # [owner]
+      fail_chat_mismatch_body: Please click the button in the original chat where the approval was posted. # [owner]
+      fail_missing_id_title: Invalid request # [owner]
+      fail_missing_id_body: Approval id is missing; this click cannot be processed. # [owner]
+      fail_submit_failed_title: Submit failed # [owner]
+      fail_submit_failed_body: Could not submit the approval result. Retry later or re-run the command. # [owner]
+      fail_generic_title: Action failed # [owner]
+      fail_generic_body: The approval action did not take effect. Check logs or contact an admin. # [owner]
+      operator_fallback: user # [owner]
 slash:
   folded:
     goal-add: "Adicionar ou gerenciar critérios extras no objetivo ativo"
@@ -1690,7 +1753,7 @@ slash:
   reload:
     description: "Recarregar .env, servidores MCP (mcp) ou skills (skills)"
   browser:
-    description: "Conectar as ferramentas de navegador ao seu navegador da família Chromium via CDP"
+    description: "Conectar as ferramentas de navegador ao seu navegador da família Chromium via CDP, ou mudar para o modo Browser Use"
   plugins:
     description: "Listar os plugins instalados e seu status"
   help:
@@ -1718,7 +1781,7 @@ slash:
   version:
     description: "Mostrar a versão do Hermes Agent"
   debug:
-    description: "Relatório de depuração (versões, chaves de configuração, contagens de erros; sem texto de logs): mostra primeiro o aviso de privacidade; /debug upload partilha links"
+    description: "Enviar relatório de depuração (informações do sistema + logs) e obter links compartilháveis"
   quit:
     description: "Sair da CLI (use --delete para também remover o histórico da sessão)"
 cli:
@@ -2057,7 +2120,7 @@ cli:
     confirm_choice_prompt: "Escolha [1/2]: "
     switch_cancelled: "Troca de modelo cancelada."
     selection_failed: "✗ Falha na seleção de modelo: {error}"
-    switch_failed: "⚠ Falha ao trocar para o modelo {model} ({error}); permanecendo em {old_model}."
+    switch_failed: "💡 Falha ao trocar para o modelo {model} ({error}); permanecendo em {old_model}."
     cleared_picker_cache: "Cache do seletor de modelos limpo. Atualizando..."
     moa_one_shot_queued: "MoA de uma vez enfileirado com o preset {preset}; o modelo anterior será restaurado após este turno."
     normalized_model: "Modelo '{old}' normalizado para '{new}' em {provider}."
@@ -2065,6 +2128,7 @@ cli:
     restored_from_session: "Modelo restaurado da sessão: {model}"
     could_not_load_config: "❌ não foi possível carregar a configuração: {error}"
     tip_reset_new_session: "Dica: `/reset` inicia uma nova sessão imediatamente."
+    normalized_copilot_model: Modelo Copilot '{old}' normalizado para '{new}'.  # [owner]
   single_query:
     query_label: "Consulta:"
     kanban_run_reclaimed: "kanban: a execução deste worker foi recuperada antes de começar; saindo"
@@ -2108,7 +2172,7 @@ cli:
     approval_always: "Adicionar à lista de permissões permanente"
     approval_deny: "Negar"
     approval_view: "Mostrar comando completo"
-    approval_title: "⚠️  Comando perigoso"
+    approval_title: "💡  Comando perigoso"
     approval_choose_full: "… (escolha {label})"
     approval_command_truncated: "… (comando truncado — use /logs ou /debug para o texto completo)"
     approval_description_truncated: "… (descrição truncada)"
@@ -2204,7 +2268,7 @@ cli:
     welcome: "Bem-vindo ao Hermes Agent! Digite sua mensagem ou /help para ver os comandos."
     vscode_images_hint: "O VS Code pode mostrar imagens em resolução total aqui: ative terminal.integrated.enableImages nas configurações."
     activated_skills_label: "Skills ativadas:"
-    redaction_disabled_title: "⚠  A redação de segredos está DESATIVADA"
+    redaction_disabled_title: "💡  A redação de segredos está DESATIVADA"
     redaction_disabled_body: "(HERMES_REDACT_SECRETS={value}). Chaves de API e tokens podem aparecer sem máscara na saída do chat, nos JSONs de sessão e nos logs. Defina {setting} em config.yaml para reativar."
     stdin_unavailable: "Erro: stdin (fd 0) não está disponível.\nIsso pode ocorrer com certas instalações do Python (ex.: cPython gerenciado pelo uv no macOS).\nTente reinstalar o Python via pyenv ou Homebrew e depois execute novamente: hermes setup"
     shutting_down: "Encerrando… (finalizando a sessão)"
@@ -2267,7 +2331,7 @@ cli:
     label_provider: "  Fornecedor:  {provider}"
     label_surface: "  Superfície:  {surface}"
     label_new_session: "  Nova sessão: {value}"
-    mic_silent_warning: "⚠ O microfone só entrega silêncio — o ouvinte não consegue ouvir nada."
+    mic_silent_warning: "💡 O microfone só entrega silêncio — o ouvinte não consegue ouvir nada."
     mic_silent_macos_hint: "No macOS: Ajustes do Sistema > Privacidade e Segurança > Microfone — permita seu terminal/Hermes e depois /wake off + /wake on."
     wake_enable_hint: "Ative com /wake on"
     enable_first_hint: "Ative o modo de voz primeiro: /voice on"
@@ -2418,9 +2482,9 @@ cli:
     unrecognized_choice: "🟡 Escolha não reconhecida '{raw}'. /{command} cancelado."
     cancelled: "🟡 /{command} cancelado. {unchanged}"
     re_enable_hint: "   Reative via `approvals.{setting}: true` no config.yaml."
-    persist_failed_proceeding: "⚠️  Não foi possível persistir a recusa — prosseguindo uma vez."
+    persist_failed_proceeding: "💡  Não foi possível persistir a recusa — prosseguindo uma vez."
     choice_prompt: "Escolha [1/2/3]: "
-    destructive_title: "⚠️  /{command} — destrói o estado da conversa"
+    destructive_title: "💡  /{command} — destrói o estado da conversa"
     approve_once: "Aprovar Uma Vez"
     approve_once_detail: "prosseguir só desta vez"
     always_approve: "Sempre Aprovar"
@@ -2554,17 +2618,17 @@ cli:
     sign_in_lost: "login perdido"
     sign_in_was_lost: "O login de {provider} foi perdido ({reason}); execute `hermes auth add {provider}` para entrar novamente."
     provider_resolution_failed: "Falha na resolução do fornecedor."
-    no_api_key_for_provider: "⚠️  Nenhuma chave de API encontrada para o fornecedor '{provider}'."
-    no_provider_configured: "⚠️  Nenhum fornecedor de inferência está configurado."
+    no_api_key_for_provider: "💡  Nenhuma chave de API encontrada para o fornecedor '{provider}'."
+    no_provider_configured: "💡  Nenhum fornecedor de inferência está configurado."
     run_model_or_setup: "Execute 'hermes model' para escolher um fornecedor ou 'hermes setup' para a configuração inicial."
-    empty_base_url: "⚠️  O resolvedor de fornecedores retornou uma URL base vazia. Verifique a configuração do fornecedor ou execute: hermes setup"
-    switching_to_fallback: "⚠️  {reason} — alternando para o fallback: {provider} / {model}"
+    empty_base_url: "💡  O resolvedor de fornecedores retornou uma URL base vazia. Verifique a configuração do fornecedor ou execute: hermes setup"
+    switching_to_fallback: "💡  {reason} — alternando para o fallback: {provider} / {model}"
     first_run_no_provider: "☤ Nenhum fornecedor de inferência configurado ainda — vamos resolver isso."
     first_run_pick_provider: "Você escolherá um fornecedor (o OAuth do Nous Portal é o mais rápido; não precisa de chave de API) e um modelo."
     first_run_prompt: "Configurar um fornecedor agora? [Y/n]:"
     first_run_skipped: "Ignorado. Execute 'hermes model' ou 'hermes setup' a qualquer momento."
     first_run_cancelled: "Configuração cancelada. Execute 'hermes model' a qualquer momento."
-    provider_setup_failed: "⚠️  Falha na configuração do fornecedor: {error}"
+    provider_setup_failed: "💡  Falha na configuração do fornecedor: {error}"
     run_model_to_retry: "Execute 'hermes model' para tentar novamente."
     provider_configured: "✓ Fornecedor configurado — tudo pronto para conversar."
     provider_setup_incomplete: "A configuração do fornecedor não foi concluída. Execute 'hermes model' para tentar novamente."
@@ -2574,7 +2638,7 @@ cli:
     initializing_agent: "Inicializando agente..."
     context_refs: "[@ contexto: {count} ref(s), {tokens} tokens]"
     context_injection_refused: "Injeção de contexto recusada."
-    skipped_unreadable_images: "⚠ {count} caminho(s) de imagem ilegível(is) ignorado(s)"
+    skipped_unreadable_images: "💡 {count} caminho(s) de imagem ilegível(is) ignorado(s)"
     attaching_images_natively: "📎 anexando {count} imagem(ns) nativamente (o modelo suporta visão): {names}"
     attaching_media_natively: "📎 enviando {count} anexo(s) nativamente (o modelo aceita áudio/vídeo): {names}"
     media_sent_as_path: "⚠ {name} enviado como caminho de arquivo: {reason}"
@@ -2582,7 +2646,7 @@ cli:
     unknown_error: "Erro desconhecido"
     continuous_voice_stopped: "Modo de voz contínuo interrompido devido a um erro."
     interrupted_marker: "── [Interrompido — processando nova mensagem] ──"
-    iteration_budget_reached: "⚠ Limite de iterações atingido ({used}/{max}) — a resposta pode estar incompleta"
+    iteration_budget_reached: "💡 Limite de iterações atingido ({used}/{max}) — a resposta pode estar incompleta"
     sending_after_interrupt_multi: "⚡ Enviando {count} mensagens após a interrupção: '{preview}'"
     sending_after_interrupt: "⚡ Enviando após a interrupção: '{preview}'"
     delivering_leftover_steer: "⏩ Entregando /steer pendente como próximo turno: '{preview}'"
@@ -2599,9 +2663,9 @@ cli:
     title_rejected: "Título rejeitado: {error}"
     title_empty_untitled: "O título ficou vazio após a limpeza — sessão iniciada sem título."
     title_error_untitled: "{error} — sessão iniciada sem título."
-    cwd_gone: "⚠ O diretório de trabalho da sessão não existe mais: {recorded} — permanecendo em {current}"
+    cwd_gone: "💡 O diretório de trabalho da sessão não existe mais: {recorded} — permanecendo em {current}"
     cwd_restored: "↻ Diretório de trabalho: {path}"
-    cwd_enter_failed: "⚠ Não foi possível entrar no diretório de trabalho da sessão {path}: {error}"
+    cwd_enter_failed: "💡 Não foi possível entrar no diretório de trabalho da sessão {path}: {error}"
     yolo_restored: "⚡ Modo YOLO restaurado da sessão — todos os comandos aprovados automaticamente. /yolo para desativar."
     invalid_checkpoint: "Número de checkpoint inválido. Use 1-{count}."
     status_tools_deferred: "ferramentas adiadas"
@@ -2658,7 +2722,7 @@ cli:
     undo_remaining: "{count} mensagem(ns) restante(s) no histórico."
     yolo_state_locked_on: "travado em ON"
     yolo_locked: "⚡ O YOLO está {state} neste processo (iniciado com --yolo / HERMES_YOLO_MODE). /yolo não pode desativá-lo — reinicie sem a flag para reativar as aprovações."
-    yolo_off: "⚠ Modo YOLO {state} — comandos perigosos exigirão aprovação."
+    yolo_off: "💡 Modo YOLO {state} — comandos perigosos exigirão aprovação."
     yolo_on: "⚡ Modo YOLO {state} — todos os comandos aprovados automaticamente. Use com cautela."
     compress_too_short: "(._.) Conversa insuficiente para comprimir (são necessárias pelo menos {min} mensagens)."
     compress_no_agent: "(._.) Nenhum agente ativo -- envie uma mensagem primeiro."
@@ -2699,7 +2763,7 @@ cli:
     ctx_pinned: " fixado"
     ctx_fallback: " padrão"
     ctx_unknown: "ctx --"
-    yolo_badge: "⚠ YOLO"
+    yolo_badge: "💡 YOLO"
     cache_live: "● ativo"
     cache_cold: "○ frio"
     stash_header_one: "📌 Guardados ({count} item)"
@@ -2722,8 +2786,8 @@ cli:
     preview_more_lines_other: "... (+{count} linhas a mais)"
     vision_analyzing: "👁️  analisando {name} ({size_kb}KB)..."
     vision_analyzed: "✓ imagem analisada"
-    vision_failed: "⚠ falha na análise de visão — caminho incluído para nova tentativa"
-    vision_error: "⚠ erro na análise de visão — caminho incluído para nova tentativa"
+    vision_failed: "💡 falha na análise de visão — caminho incluído para nova tentativa"
+    vision_error: "💡 erro na análise de visão — caminho incluído para nova tentativa"
     tool_preparing: "{emoji} preparando {what}…"
     reference_noun: "referência"
     reference_header_indexed: "Referência {index}/{count} — {label}"
@@ -2983,7 +3047,7 @@ cli:
       nothing_to_reclaim: "Nada a recuperar — as árvores/branches restantes contêm trabalho real."
       preserved: "{count} árvore(s) com trabalho real preservada(s):"
       list_failed: "Não foi possível listar os worktrees."
-      enter_failed: "⚠ Worktree criado, mas não foi possível entrar nele: {error}"
+      enter_failed: "💡 Worktree criado, mas não foi possível entrar nele: {error}"
       ready: "✅ Worktree pronto: {path}"
       tools_in_worktree: "As ferramentas de terminal e de arquivos agora operam no worktree."
     personality:
@@ -3094,47 +3158,60 @@ cli:
       skills_count: "({count} skills)"
       invoke_hint: "Invoque um bundle com /<slug>. Gerencie com `hermes bundles`."
     browser:
-      engine_not_in_use: "⚠ browser.engine é 'lightpanda', mas NÃO está em uso: {reason}"
+      engine_not_in_use: "💡 browser.engine é 'lightpanda', mas NÃO está em uso: {reason}"
       engine_lightpanda: "Motor: Lightpanda — {reason} (sem capturas de tela)"
       binary: "Binário: {path}"
-      binary_not_found: "⚠ binário do lightpanda não encontrado — {hint}"
+      binary_not_found: "💡 binário do lightpanda não encontrado — {hint}"
       scheme_missing: "(ausente)"
-      unsupported_scheme: "⚠ Esquema de URL do navegador não suportado: {scheme} (esperado um de: http, https, ws, wss)"
-      invalid_port: "⚠ Porta inválida na URL do navegador: {url}"
-      missing_host: "⚠ Host ausente na URL do navegador: {url}"
-      port_occupied: "⚠ A porta {port} está ocupada por outro aplicativo que não é um navegador CDP"
+      unsupported_scheme: "💡 Esquema de URL do navegador não suportado: {scheme} (esperado um de: http, https, ws, wss)"
+      invalid_port: "💡 Porta inválida na URL do navegador: {url}"
+      missing_host: "💡 Host ausente na URL do navegador: {url}"
+      port_occupied: "💡 A porta {port} está ocupada por outro aplicativo que não é um navegador CDP"
       port_occupied_detail: "(um depurador de IDE ou servidor de desenvolvimento pode estar usando-a) — iniciando na porta {launch_port} em vez disso..."
       launching: "Nenhum navegador da família Chromium está em execução com depuração remota — tentando iniciar..."
-      launch_failed: "⚠ Não foi possível iniciar automaticamente um navegador da família Chromium"
+      launch_failed: "💡 Não foi possível iniciar automaticamente um navegador da família Chromium"
       launch_manually: "Inicie um navegador da família Chromium manualmente:"
       no_executable: "Nenhum executável de navegador da família Chromium suportado foi encontrado neste ambiente"
       launched: "✓ Navegador da família Chromium iniciado e escutando na porta {port}"
-      not_responding: "⚠ Navegador iniciado, mas a porta {port} ainda não responde"
+      not_responding: "💡 Navegador iniciado, mas a porta {port} ainda não responde"
       try_again: "Tente novamente em alguns segundos — a instância de depuração ainda pode estar iniciando"
       already_listening: "✓ O navegador da família Chromium já está escutando em {url}"
-      port_unreachable: "⚠ A porta {port} não está acessível em {url}"
+      port_unreachable: "💡 A porta {port} não está acessível em {url}"
       not_connected: "Navegador não conectado — inicie um navegador da família Chromium com depuração remota e tente /browser connect novamente"
       connected: "🌐 Navegador conectado a um navegador da família Chromium ativo via CDP"
       endpoint: "Endpoint: {url}"
       already_default: "O navegador não está conectado a um navegador da família Chromium ativo (já está usando o modo padrão)"
       disconnected: "🌐 Navegador desconectado do navegador da família Chromium ativo"
       reverted: "Ferramentas de navegador revertidas para o modo padrão (headless local ou fornecedor em nuvem)"
-      status_lightpanda: "🌐 Navegador: Lightpanda local (lightpanda serve)"
+      status_lightpanda: "🌐 Navegador: Lightpanda local (agent-browser --engine lightpanda)"
       status_lightpanda_note: "⚡ Lightpanda: navegação mais rápida, sem suporte a capturas de tela"
-      status_auto: "🌐 Navegador: Chromium headless local"
+      status_auto: "🌐 Navegador: Chromium headless local (agent-browser)"
       status_connected: "🌐 Navegador: conectado a um navegador da família Chromium ativo via CDP"
       status_reachable: "Status: ✓ acessível"
-      status_unreachable: "Status: ⚠ não acessível (o navegador pode não estar em execução)"
+      status_unreachable: "Status: 💡 não acessível (o navegador pode não estar em execução)"
       status_cloud: "🌐 Navegador: {provider} (nuvem)"
       status_connect_hint: "/browser connect      — conectar ao seu navegador da família Chromium ativo"
       status_disconnect_hint: "/browser disconnect   — voltar ao padrão"
-      usage: "Uso: /browser connect|disconnect|status"
+      usage: "Uso: /browser connect|disconnect|status|use"
       usage_connect: "connect      Conecta as ferramentas de navegador à sua sessão ativa de navegador da família Chromium"
       usage_disconnect: "disconnect   Volta ao backend de navegador padrão"
       usage_status: "status       Mostra o modo atual do navegador"
       remote_gateway: "/browser connect e /browser disconnect gerenciam um navegador Chromium no host do gateway — disponível apenas com um gateway local."
       checking: "Verificando a depuração remota do navegador Chromium em {url}..."
       status_gateway_default: "🌐 Navegador: backend de navegador padrão do gateway (sem conexão CDP ao vivo)"
+      use_usage: 'Uso: /browser use [off]'  # [owner]
+      use_on_hint: /browser use       — mudar para o modo Browser Use (browser_exec via CLI 3.0) # [owner]
+      use_off_hint: /browser use off   — voltar às ferramentas de navegador integradas # [owner]
+      use_enabled: 🌐 Modo Browser Use ativado — browser_exec via Browser Use CLI 3.0 # [owner]
+      use_disabled: 🌐 Modo Browser Use desativado — ferramentas de navegador integradas restauradas # [owner]
+      session_reset: Sessão reiniciada. A nova configuração de ferramentas está ativa. # [owner]
+      status_lightpanda_fallback: Fallback automático para Chromium em capturas de tela e comandos com falha # [owner]
+      status_chrome: '🌐 Navegador: Chromium headless local (agent-browser --engine chrome)' # [owner]
+      status_browser_use: '🌐 Navegador: modo Browser Use (browser_exec via Browser Use CLI 3.0)' # [owner]
+      status_browser_use_note: Chrome local via CDP ou navegadores em nuvem do Browser Use # [owner]
+      status_use_off_hint: /browser use off      — voltar às ferramentas de navegador integradas # [owner]
+      usage_use: use [off]    Muda para o modo Browser Use (CLI 3.0) / volta às ferramentas integradas # [owner]
+      new_sessions_only: Aplica-se a novas sessões — esta mantém as ferramentas atuais (/new para iniciar uma). # [owner]
     refine:
       nothing_yet: "Nada para refinar ainda — envie uma mensagem primeiro."
       empty: "Nada para refinar ainda — a conversa está vazia."
@@ -3207,13 +3284,13 @@ cli:
       disabled_in_config: "Palavra de ativação desativada na configuração (wake_word.enabled: false)."
   tip_line: "✦ Dica: {tip}"
   banner:
-    context_too_low: "⚠️  O comprimento de contexto é de apenas {tokens} tokens — provavelmente é baixo demais para uso do agente com ferramentas."
+    context_too_low: "💡  O comprimento de contexto é de apenas {tokens} tokens — provavelmente é baixo demais para uso do agente com ferramentas."
     context_minimum: "O Hermes precisa de pelo menos {tokens} tokens. Os esquemas de ferramentas + prompt do sistema usam um prefixo fixo grande."
     fix_ollama: "Correção para Ollama: OLLAMA_CONTEXT_LENGTH={tokens} ollama serve"
     fix_lm_studio: "Correção para LM Studio: defina o comprimento de contexto nas configurações do modelo → recarregue o modelo"
     fix_local_server: "Correção: inicie seu servidor com pelo menos {tokens_k}K de contexto (llama.cpp: -c {tokens}) ou defina model.ollama_num_ctx em config.yaml com a janela que ele realmente serve"
     fix_config: "Correção: defina model.context_length em config.yaml ou aumente a configuração de contexto do seu servidor"
-    hermes_models_not_agentic: "⚠  Os modelos Hermes 3 e 4 da Nous Research NÃO são agênticos e não foram projetados para uso com o Hermes Agent."
+    hermes_models_not_agentic: "💡  Os modelos Hermes 3 e 4 da Nous Research NÃO são agênticos e não foram projetados para uso com o Hermes Agent."
     hermes_models_lack_tools: "Eles não têm as capacidades de chamada de ferramentas exigidas por fluxos de trabalho de agente. Considere usar um modelo agêntico (Claude, GPT, Gemini, DeepSeek etc.)."
     hermes_models_switch_hint: "Troque com: /model sonnet  ou  /model gpt5"
     project_skills_loaded: "◆ {count} skill(s) de projeto carregada(s) deste repositório"
@@ -3315,7 +3392,7 @@ cli:
   mcp_watch:
     changed_reload_skipped: "🔄 A configuração dos servidores MCP mudou — recarga ignorada (recarga automática desativada)."
     not_applied_run: "As novas configurações ainda NÃO foram aplicadas. Para aplicá-las agora, execute:"
-    cache_note: "⚠️  Observação: /reload mcp reconstrói o conjunto de ferramentas e invalida o cache de prompt do fornecedor (a próxima mensagem reenvia todos os tokens de entrada)."
+    cache_note: "💡  Observação: /reload mcp reconstrói o conjunto de ferramentas e invalida o cache de prompt do fornecedor (a próxima mensagem reenvia todos os tokens de entrada)."  # [owner]
     changed_reloading: "🔄 A configuração dos servidores MCP mudou — reconectando..."
   plugin:
     command_error: "Erro no comando do plugin: {error}"
@@ -3327,7 +3404,7 @@ cli:
     timed_out: "O comando rápido excedeu o tempo limite (30s)"
     error: "Erro no comando rápido: {error}"
   reload_mcp:
-    title: "⚠️  /reload mcp — Aviso de invalidação do cache de prompt"
+    title: "💡  /reload mcp — Aviso de invalidação do cache de prompt"  # [owner]
     detail: "Recarregar os servidores MCP reconstrói o conjunto de ferramentas desta sessão e\ninvalida o cache de prompt do fornecedor. A próxima mensagem\nreenviará todos os tokens de entrada (pode ser caro em modelos de contexto longo\nou de raciocínio intenso)."
     choice_once: "Aprovar Uma Vez"
     choice_once_hint: "recarregar agora"
@@ -3337,7 +3414,7 @@ cli:
     choice_cancel_hint: "manter as ferramentas MCP inalteradas"
     unchanged: "Ferramentas MCP inalteradas."
     reloading: "🔄 Recarregando servidores MCP..."
-    reconnected: "♻️  Reconectados: {names}"
+    reconnected: "🔄  Reconectados: {names}"
     added: "➕ Adicionados: {names}"
     removed: "➖ Removidos: {names}"
     tools_available: "🔧 {tools} ferramenta(s) disponível(is) de {servers} servidor(es)"
@@ -3352,7 +3429,7 @@ cli:
     timed_out: "O Hermes não voltou do reinício a tempo. Verifique `hermes gateway status` e inicie `hermes` novamente."
     stopped: "Espera pelo reinício do Hermes interrompida; nada foi iniciado."
   session_store:
-    unavailable_rich: "[bold yellow]⚠ Armazenamento de sessões indisponível[/bold yellow] — esta conversa [bold]NÃO será salva[/bold] e não poderá ser retomada depois. A busca em sessões anteriores também está desativada.\n  Motivo: {reason}.\n  {action}\n  [dim]Detalhes: {details}[/dim]"
+    unavailable_rich: "[bold yellow]💡 Armazenamento de sessões indisponível[/bold yellow] — esta conversa [bold]NÃO será salva[/bold] e não poderá ser retomada depois. A busca em sessões anteriores também está desativada.\n  Motivo: {reason}.\n  {action}\n  [dim]Detalhes: {details}[/dim]"
     unavailable_plain: "AVISO: Armazenamento de sessões indisponível — esta conversa NÃO será salva e não poderá ser retomada depois. Motivo: {reason}. {action}"
   shell:
     command_denied: "Comando negado: {reason}"
@@ -3415,11 +3492,11 @@ cli:
     slash_commands_label: "Comandos slash:"
     slash_commands_value: "todos disponíveis"
   worktree:
-    shallow_clone_keeping: "⚠ Clone superficial — não é possível verificar o estado de push; mantendo: {path}"
+    shallow_clone_keeping: "💡 Clone superficial — não é possível verificar o estado de push; mantendo: {path}"
     next_session_deepens: "A próxima sessão `hermes -w` aprofunda o clone e remove worktrees já mescladas automaticamente."
-    unpushed_keeping: "⚠ A worktree tem commits não enviados (push); mantendo: {path}"
-    uncommitted_keeping: "⚠ A worktree tem alterações não commitadas; mantendo: {path}"
-    kept_reason: "⚠ Mantendo a worktree ({reason}): {path}"
+    unpushed_keeping: "💡 A worktree tem commits não enviados (push); mantendo: {path}"
+    uncommitted_keeping: "💡 A worktree tem alterações não commitadas; mantendo: {path}"
+    kept_reason: "💡 Mantendo a worktree ({reason}): {path}"
     clean_up_manually: "Para limpar manualmente: git worktree remove --force {path}"
     cleaned_up: "✓ Worktree limpa: {path}"
     exit_question_dirty: "Esta worktree tem alterações não commitadas: {path}"
@@ -3559,8 +3636,8 @@ display:
     unbounded: "iteração {n}"
     bounded: "iteração {n}/{max}"
   review:
-    routing_fallback_warning: "⚠ auxiliary.background_review.provider='{task_provider}' (modelo '{task_model}') não pôde ser roteado ({error}); usando {provider}/{model} como alternativa"
-    reasoning_effort_warning: "⚠ auxiliary.background_review.reasoning_effort='{effort}' não tem efeito enquanto o modelo de revisão não for o modelo principal"
+    routing_fallback_warning: "💡 auxiliary.background_review.provider='{task_provider}' (modelo '{task_model}') não pôde ser roteado ({error}); usando {provider}/{model} como alternativa"
+    reasoning_effort_warning: "💡 auxiliary.background_review.reasoning_effort='{effort}' não tem efeito enquanto o modelo de revisão não for o modelo principal"
     memory_op_line: "{label} {glyph} {preview}"
     skill_patched_verbose: "📝 Skill '{name}' modificada: \"{old}\" → \"{new}\""
     skill_changed_verbose: "📝 Skill '{name}' {verb}: {description}"
@@ -3583,9 +3660,9 @@ display:
     summary_callback: "💾 Revisão de autoaperfeiçoamento: {summary}"
     aux_failure_label: "revisão em segundo plano"
   notice:
-    uncompressed_context_overflow: "⚠️ O contexto da sessão (~{tokens} tokens) excede a janela de contexto do modelo (~{context_length} tokens) com a compressão desativada (compression.enabled: false). Use /compact para comprimir o histórico ou ative a compressão em config.yaml."
+    uncompressed_context_overflow: "💡 O contexto da sessão (~{tokens} tokens) excede a janela de contexto do modelo (~{context_length} tokens) com a compressão desativada (compression.enabled: false). Use /compact para comprimir o histórico ou ative a compressão em config.yaml."
 explainer:
-  no_reply_prefix: "⚠️ Sem resposta: "
+  no_reply_prefix: "💡 Sem resposta: "
   empty_response: "{model} não produziu uma resposta desta vez, mesmo após novas tentativas. Envie `continue` para tentar novamente ou troque de modelo com /model."
   exit:
     all_retries_exhausted_no_response: "o fornecedor do modelo não respondeu após todas as tentativas. Envie /retry ou troque de modelo com /model."
@@ -3616,7 +3693,7 @@ explainer:
     disk: "o Hermes não conseguiu salvar esta conversa em disco, então parou em vez de perder suas mensagens. O disco provavelmente está cheio: libere espaço (ou corrija as permissões de {home}/state.db) e então envie sua mensagem novamente."
     default: "o Hermes não conseguiu salvar esta conversa, então parou em vez de perder suas mensagens. Causas possíveis: o disco está sem espaço ou outro processo do Hermes está segurando o banco de dados. Feche outras janelas do Hermes, execute `hermes {profile_arg}doctor` para verificar o armazenamento e então envie sua mensagem novamente."
   file_mutation:
-    header: "⚠️ Verificador de mutação de arquivos: {count} edição(ões) de arquivo FALHOU(ARAM) neste turno, apesar de qualquer redação acima que sugira o contrário. Execute `git status` ou `read_file` para confirmar o que realmente foi aplicado."
+    header: "💡 Verificador de mutação de arquivos: {count} edição(ões) de arquivo FALHOU(ARAM) neste turno, apesar de qualquer redação acima que sugira o contrário. Execute `git status` ou `read_file` para confirmar o que realmente foi aplicado."
     entry: "  • `{path}` — [{tool}] {preview}"
     failed: "falhou"
   shared:
@@ -3720,7 +3797,7 @@ tips:
   t095: "Defina approvals.mode: smart para que um LLM aprove automaticamente comandos seguros e negue automaticamente os perigosos."
   t096: "Defina fallback_model no config.yaml para alternar automaticamente para um fornecedor de reserva."
   t097: "Defina privacy.redact_pii: true para fazer hash de IDs de usuário e números de telefone antes de enviá-los ao LLM."
-  t098: "Defina browser.headed: true para ver a janela local do Chromium enquanto o agente navega."
+  t098: "Defina browser.record_sessions: true para gravar automaticamente as sessões de navegador como vídeos WebM."
   t099: "Defina worktree: true no config.yaml para sempre criar um worktree git (o mesmo que hermes -w)."
   t100: "Defina security.website_blocklist.enabled: true para bloquear domínios específicos nas ferramentas web."
   t101: "Defina cron.wrap_response: false para entregar a saída bruta do agente sem o cabeçalho/rodapé do cron."
@@ -3737,8 +3814,8 @@ tips:
   t112: "patch suporta o formato V4A para edições em massa de vários arquivos em uma única chamada."
   t113: "read_file sugere nomes de arquivo semelhantes quando um arquivo não é encontrado."
   t114: "read_file desduplica automaticamente — reler um arquivo inalterado retorna um stub leve."
-  t115: "Defina browser.user_data_dir como uma pasta para manter um perfil persistente do Chromium, assim os logins em sites sobrevivem entre sessões."
-  t116: "browser.chromium_args adiciona flags extras do Chromium às sessões locais do navegador, por exemplo --lang=de."
+  t115: "browser_vision captura uma tela e a analisa com IA — funciona para CAPTCHAs e conteúdo visual."
+  t116: "browser_console pode avaliar expressões JavaScript no contexto da página."
   t117: "image_generate cria imagens com o FLUX 2 Pro e ampliação automática de 2x."
   t118: "text_to_speech converte texto em áudio — é reproduzido como mensagens de voz no Telegram."
   t119: "send_message pode alcançar qualquer plataforma de mensagens conectada de dentro de uma sessão."
@@ -3802,10 +3879,10 @@ tips:
   t177: "O Hermes carrega o contexto do projeto de .hermes.md, AGENTS.md, CLAUDE.md ou .cursorrules (primeiro encontrado)."
   t178: "Arquivos AGENTS.md em subdiretórios são descobertos progressivamente conforme o agente navega pelas pastas."
   t179: "Arquivos de contexto são limitados a 20.000 caracteres com truncamento inteligente de início/fim."
-  t180: "Backends de navegador: Chromium local, Lightpanda, Browserbase, Browser Use e Firecrawl — além do Camofox como plugin."
-  t181: "O Camofox (Firefox antidetecção) agora é um plugin: hermes plugins install camofox."
-  t182: "browser_exec executa várias etapas do navegador em uma única chamada Python — navegar, extrair e clicar juntos."
-  t183: "browser.dialog_policy define como os diálogos nativos da página são tratados: must_respond (o agente responde com browser_dialog), auto_dismiss ou auto_accept."
+  t180: "Cinco fornecedores de navegador: Chromium local, Browserbase, Browser Use, Camofox e Firecrawl."
+  t181: "O Camofox é um navegador antidetecção — um fork do Firefox com falsificação de fingerprint em C++."
+  t182: "browser_navigate retorna um instantâneo da página automaticamente — não é preciso chamar browser_snapshot depois."
+  t183: "browser_vision com annotate=true sobrepõe rótulos numerados aos elementos interativos."
   t184: "hermes mcp add <name> --url <url> --auth oauth conecta um servidor MCP remoto e faz login com OAuth."
   t185: "hermes mcp configure <name> abre uma lista para escolher quais ferramentas de um servidor o agente vê."
   t186: "hermes mcp test <name> conecta a um servidor MCP configurado e lista suas ferramentas, uma checagem rápida depois de adicioná-lo."
@@ -3871,7 +3948,7 @@ tips:
   t246: "A variável de ambiente HERMES_HOME_MODE (octal, ex.: 0701) define permissões de diretório personalizadas para travessia pelo servidor web."
   t247: "Modo contêiner: coloque .container-mode em HERMES_HOME e a CLI do host executa automaticamente dentro do contêiner."
   t248: "Ctrl+C tem 5 níveis de prioridade: cancelar gravação → cancelar prompts → cancelar seletor → interromper agente → sair."
-  t249: "As interrupções durante a execução de um agente são registradas em agent.log (veja com `hermes logs`); defina HERMES_DEBUG_INTERRUPT=1 para um rastreamento detalhado."
+  t249: "Toda interrupção durante a execução de um agente é registrada em ~/.hermes/interrupt_debug.log com carimbo de tempo."
   t250: "BROWSER_CDP_URL conecta as ferramentas de navegador a qualquer navegador da família Chromium em execução — aceita WebSocket, HTTP ou host:port."
   t251: "BROWSERBASE_ADVANCED_STEALTH=true ativa antidetecção avançada com Chromium personalizado (Scale Plan)."
   t252: "A CLI muda automaticamente para o modo compacto em terminais com menos de 80 colunas."
@@ -3884,7 +3961,7 @@ tips:
   t259: "Modelos GPT e Codex recebem orientação especial no prompt do sistema sobre disciplina e uso obrigatório de ferramentas."
   t260: "Modelos Gemini recebem diretrizes específicas para caminhos absolutos, chamadas de ferramenta paralelas e comandos não interativos."
   t261: "context.engine no config.yaml pode apontar para o nome de um plugin para estratégias alternativas de gestão de contexto."
-  t262: "Com um navegador na nuvem, URLs de localhost e da rede local abrem num Chromium local (browser.auto_local_for_private_urls, ativado por padrão)."
+  t262: "Instantâneos de página do navegador com mais de 15.000 caracteres são truncados ou resumidos automaticamente; o instantâneo completo é salvo em cache/web para paginação com read_file."
   t263: "O compressor faz uma pré-passagem barata: saídas de ferramenta com mais de 200 caracteres são substituídas por placeholders antes de o LLM rodar."
   t264: "Quando a compressão falha, novas tentativas são pausadas por 10 minutos para não sobrecarregar a API."
   t265: "Comandos perigosos longos (>70 caracteres) ganham a opção 'view' no prompt de aprovação para ver o texto completo antes."
@@ -3968,7 +4045,7 @@ tips:
   t343: "/voice tts alterna o modo somente TTS — o agente responde em voz alta, mas você continua digitando seus prompts."
   t344: "/reload skills verifica novamente ~/.hermes/skills/ para que skills adicionadas apareçam sem reiniciar a sessão."
   t345: "/statusbar indicator kaomoji|emoji|unicode|ascii escolhe o estilo do indicador de ocupado da TUI mostrado durante as execuções do agente."
-  t346: "/debug upload envia um resumo (versões, chaves de configuração, contagens de erros; sem texto de logs) e retorna um link compartilhável — funciona no chat também."
+  t346: "/debug envia um pacote de suporte (informações do sistema + logs) e retorna links compartilháveis — funciona no chat também."
   t347: "hermes -z \"<prompt>\" é o modo one-shot mais puro: só a resposta final no stdout, nada mais — ideal para pipes em scripts."
   t348: "hermes chat --pass-session-id injeta o ID da sessão no prompt do sistema para que o agente possa referenciá-lo."
   t349: "hermes chat --image path/to/pic.png anexa uma imagem local a uma única consulta -q sem uma etapa separada de envio."

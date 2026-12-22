@@ -7,7 +7,7 @@ billing.autoReload.agreeAndTurnOn: "Aceptar y activar"
 billing.autoReload.authorization: "Al confirmar, autorizas a Nous Research a cobrar a {0} cada vez que tu saldo baje del umbral. Puedes desactivarlo en cualquier momento aquí o en el portal."
 billing.autoReload.cardOnFile: "Tarjeta guardada: {0}"
 billing.autoReload.description: "Añade fondos automáticamente cuando tu saldo esté bajo."
-billing.autoReload.distinctCardWarning: "⚠ La recarga automática cobra a {0} — no a tu tarjeta guardada."
+billing.autoReload.distinctCardWarning: "💡 La recarga automática cobra a {0} — no a tu tarjeta guardada."
 billing.autoReload.hint: "↑/↓ mover · Tab cambiar campo · Enter siguiente/confirmar · Esc volver"
 billing.autoReload.manageCardOnPortal: "Usar tu tarjeta guardada — gestionar en el portal"
 billing.autoReload.noCardManageOnPortal: "🔴 No hay tarjeta guardada — gestiona la facturación en el portal."
@@ -790,7 +790,7 @@ prompt.approval.pageMore: "líneas {0}–{1} de {2} · pulsa v para ver el resto
 prompt.approval.session: "Permitir en esta sesión"
 prompt.approval.tell: "No, y decirle a Hermes qué hacer en su lugar"
 prompt.approval.tellHint: "escribe qué debe hacer Hermes en su lugar · Enter denegar y enviar · Esc volver"
-prompt.approval.title: "⚠ se requiere aprobación"
+prompt.approval.title: "💡 se requiere aprobación"
 prompt.clarify.hint: "↑/↓ seleccionar · Enter {0} · Tab/Shift+Tab cambiar de pregunta · Esc/Ctrl+C cancelar"
 prompt.clarify.typingHint: "Enter {0} · Esc volver"
 prompt.clarify.confirmAndContinue: "confirmar y continuar"
@@ -1039,7 +1039,7 @@ slashCmd.ops.browser.endpoint: "Endpoint: {0}"
 slashCmd.ops.browser.nextCallUsesEndpoint: "la siguiente llamada a la herramienta de navegador usará este endpoint CDP"
 slashCmd.ops.browser.notConnected: "navegador no conectado (prueba /browser connect <url> o define browser.cdp_url en config.yaml)"
 slashCmd.ops.browser.urlUnavailable: "(url no disponible)"
-slashCmd.ops.browser.usage: "uso: /browser [connect|disconnect|status] [url] · permanente: define browser.cdp_url en config.yaml"
+slashCmd.ops.browser.usage: "uso: /browser [connect|disconnect|status|use] [url] · permanente: define browser.cdp_url en config.yaml"
 slashCmd.ops.pluginsUpdate.current: "= ya al día"
 slashCmd.ops.pluginsUpdate.failed: "✗ falló"
 slashCmd.ops.pluginsUpdate.needsReview: "! requiere revisión"
@@ -1069,7 +1069,7 @@ slashCmd.ops.replayDiff.unresolved: "replay-diff: no se pudieron resolver los í
 slashCmd.ops.replayDiff.usage: "uso: /replay-diff <a> <b>  (p. ej. /replay-diff 1 2 para los dos últimos)"
 slashCmd.ops.rollback.diffTitle: "Diff del rollback"
 slashCmd.ops.rollback.failed: "falló el rollback: {0}"
-slashCmd.ops.rollback.failedDeletes: "⚠️ No se pudo eliminar (se dejó en su lugar): {0}"
+slashCmd.ops.rollback.failedDeletes: "💡 No se pudo eliminar (se dejó en su lugar): {0}"
 slashCmd.ops.rollback.keptOversize: "↷ Conservado (demasiado grande para los checkpoints, no hay copia guardada a la que revertir): {0}"
 slashCmd.ops.rollback.keptUserEdits: "↷ Se conservaron tus ediciones manuales: {0}\nUsa /rollback <N> --all para restaurarlas también."
 slashCmd.ops.rollback.listTitle: "Checkpoints de rollback"
@@ -1254,7 +1254,7 @@ slashCmd.wake.enabledInConfig: "activado en la configuración"
 slashCmd.wake.forPhrase: "para “{0}”"
 slashCmd.wake.listenerOff: "despertar: detector apagado{0}"
 slashCmd.wake.listening: "despertar: escuchando{0}"
-slashCmd.wake.micSilent: "⚠ el micrófono solo entrega silencio"
+slashCmd.wake.micSilent: "💡 el micrófono solo entrega silencio"
 slashCmd.wake.notOwnerStop: "esta superficie no controla el detector"
 slashCmd.wake.notRunning: "inactivo"
 slashCmd.wake.notSavedInConfig: "no se pudo guardar el ajuste: {0}"
@@ -1494,3 +1494,92 @@ userMessages.turn.layer.streaming.hintNoRetry: "Elige otro modelo con /model."
 userMessages.turn.layer.streaming.title: "La conexión con el proveedor del modelo se cortó a mitad de la respuesta"
 userMessages.turn.notAnswered: "{0}. Tu mensaje no obtuvo respuesta."
 userMessages.turn.withProvider: "{0} ({1})"
+canonical:
+  launch:
+    noSourcePolicy: el gateway no admite la política de sesión {0}; actualiza/reinicia el gateway  # [owner]
+    unsupportedSessionOptions: 'el gateway no admite estas opciones de sesión: {0}' # [owner]
+  queue:
+    imagesNotRestored: '{0} imagen(es) del mensaje editado no se volvieron a adjuntar (el borrador cambió)'  # [owner]
+    pasteNotApplied: 'pegado descartado: el borrador en el que se pegó ya no existe' # [owner]
+chatBits:
+  messageLine:
+    pasteSection: 'Texto pegado #{0}'  # [owner]
+    pasteSectionHideHint: '{0} líneas · clic o Ctrl+P para ocultar' # [owner]
+    pasteSectionShowHint: '{0} líneas · clic o Ctrl+P para mostrar' # [owner]
+composer:
+  pasteCollapseHint: editando texto pegado · Ctrl+P contrae  # [owner]
+  pasteExpandHint: Ctrl+P expande lo pegado para leer / editar # [owner]
+hints:
+  pasteExpand: expandir / contraer un chip de texto pegado (los enviados si el editor no tiene ninguno)  # [owner]
+  rewindPicker: 'editor vacío, en reposo: Esc y luego Esc explora prompts anteriores para editar (/rewind)' # [owner]
+prompt:
+  approval:
+    pageEnd: líneas {0}–{1} de {2} (fin) · pulsa v para volver al principio  # [owner]
+    pageMore: líneas {0}–{1} de {2} · pulsa v para ver el resto antes de elegir # [owner]
+    tell: No, y decirle a Hermes qué hacer en su lugar # [owner]
+    tellHint: escribe qué debe hacer Hermes en su lugar · Enter denegar y enviar · Esc volver # [owner]
+  rewind:
+    browse: Explorando transcripción · ↑↓/jk desplazar · ←→/hl prompts · ↵ editar · f bifurcar · esc volver  # [owner]
+    pending: ↺ Editando el prompt {0} — Enter rebobina aquí y envía · Esc Esc cancela # [owner]
+    prime: esc otra vez para editar el mensaje anterior # [owner]
+session:
+  lifecycle:
+    backgroundFinished: la sesión en segundo plano "{0}" terminó su turno · Ctrl+X para cambiar  # [owner]
+    backgroundWaiting: la sesión en segundo plano "{0}" espera tu respuesta · Ctrl+X para cambiar # [owner]
+slashCmd:
+  core:
+    clear:
+      previousKeptRunning: nueva sesión iniciada · la anterior sigue ejecutándose en segundo plano (Ctrl+X para cambiar)  # [owner]
+    queue:
+      alreadyStarted: El elemento {0} de la cola ya empezó; se ejecuta tal como se envió.  # [owner]
+      clearedOne: Se eliminó {0} prompt de la cola. # [owner]
+      clearedOther: Se eliminaron {0} prompts de la cola. # [owner]
+      empty: La cola está vacía. # [owner]
+      gatewayFifo: El gateway ejecuta los prompts en el orden en que se enviaron; edita o elimina uno en su lugar. # [owner]
+      moveOutOfRange: 'Movimiento fuera de rango. Tamaño actual: {0}' # [owner]
+      moved: Elemento {0} movido a {1}. # [owner]
+      notFound: 'No se encontró el elemento {0}. Tamaño actual: {1}' # [owner]
+      pendingHeader: 'Cola ({0} pendientes):' # [owner]
+      removed: 'Elemento {0} eliminado: {1}' # [owner]
+      updated: 'Elemento {0} actualizado: {1}' # [owner]
+      usage: 'Uso: /queue <prompt> | /queue list | /queue edit N <prompt> | /queue rm N | /queue move DESDE HASTA | /queue clear' # [owner]
+      usageAdd: 'Uso: /queue add <prompt>' # [owner]
+      usageEdit: 'Uso: /queue edit <número> <nuevo prompt>' # [owner]
+      usageMove: 'Uso: /queue move <desde> <hasta>' # [owner]
+      usageRemove: 'Uso: /queue rm <número>' # [owner]
+    rewind:
+      cancelled: ↺ Rebobinado cancelado; no se eliminó nada.  # [owner]
+      done: rebobinado al prompt {0} ({1} mensajes eliminados) # [owner]
+      editNotSent: '↺ edición no enviada: la sesión cambió antes de retroceder, así que no se eliminó nada (↑ recupera el texto)' # [owner]
+      editNotSentUnknown: '↺ edición no enviada: la sesión cambió mientras se rebobinaba, así que puede haberse aplicado; revisa esa sesión (↑ recupera el texto)' # [owner]
+      forked: bifurcado desde antes del prompt {0} — edita el prompt y pulsa Enter para enviarlo # [owner]
+      imagesKeptAsNotes: 'No se pudieron volver a adjuntar {0} imagen(es): los archivos del gateway no se pueden leer en esta máquina, así que las notas de imagen se quedan en el texto' # [owner]
+      noPrevious: No hay ningún mensaje anterior que editar. # [owner]
+      nothing: no hay nada a lo que rebobinar # [owner]
+      unsupported: /rewind necesita el gateway compartido (hermes serve) # [owner]
+    save:
+      legacyRefused: 'no se guardó: este gateway no ofrece la exportación de /save (un gateway antiguo o un sidecar sin la autoridad de sesión), así que no puede escribir una copia redactada, con nombre o en md/html. Conéctate al gateway que posee la sesión o actualízalo, o usa /save sin opciones para escribir JSON sin procesar en el host del gateway.'  # [owner]
+      savedOnHost: 'conversación guardada como JSON sin procesar en el host del gateway: {0}' # [owner]
+  ops:
+    pluginsUpdate:
+      current: = ya al día  # [owner]
+      failed: ✗ falló # [owner]
+      needsReview: '! requiere revisión' # [owner]
+      none: No hay actualizaciones de plugins para aplicar. # [owner]
+      review: Revísalos con `hermes plugins update <name>` en una terminal. # [owner]
+      running: buscando actualizaciones de los plugins instalados… # [owner]
+      skipped: 'omitido {0}: {1}' # [owner]
+      title: 'Actualizaciones de plugins:' # [owner]
+      updated: ✓ actualizado # [owner]
+userMessages:
+  rpc:
+    launchCredentialsChanged: Este chat ya no puede usar la clave de API con la que se inició (cambió o se eliminó), así que no se hizo. Un chat nunca cambia por sí solo a otra clave. Escribe /new para empezar un chat nuevo con tu clave actual.  # [owner]
+    methodUnavailable: Este backend de Hermes no ofrece {0}, así que no se hizo. # [owner]
+    sessionHasChildren: Este chat tiene sesiones hijas (como ejecuciones de subagentes) que también se eliminarían al borrarlo, así que no se borró. # [owner]
+    sessionReadOnly: Este chat es historial guardado que Hermes puede mostrar pero no continuar, así que tu mensaje no se ejecutó. Escribe /new para empezar un chat nuevo. # [owner]
+  turn:
+    code:
+      localRuntimeUnavailable:
+        hint: Prueba /retry cuando esté activo, o cambia con /model.  # [owner]
+        hintNoRetry: Inicia el servidor de modelos local (app de escritorio de Hermes, o `hermes model` → Local models), o cambia con /model. # [owner]
+        title: El servidor de modelos local no está en ejecución # [owner]
