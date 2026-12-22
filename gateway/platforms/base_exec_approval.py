@@ -141,6 +141,13 @@ def render_exec_approval(adapter: Any, command: str, description: str, smart_den
 def _render_card(adapter: Any, command: str, description: str, smart_denied: bool,
                  full_command_shown: bool, audience: str = "") -> tuple[str, bool, str]:
     """Return the fitted reason separately: the command may itself contain the reason."""
+    # [owner] approval reason display i18n: single render entry for card + send_exec_approval
+    try:
+        from owner.i18n.approval_reasons import translate_reason
+
+        description = translate_reason(description) or description
+    except Exception:
+        pass
     if adapter._EA_REASON_BUDGET:
         description = adapter._ea_fit(str(description or ""), adapter._EA_REASON_BUDGET)
     key = "truncated_full_above" if full_command_shown else "truncated_deny_only"

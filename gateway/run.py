@@ -587,8 +587,15 @@ def _format_exec_approval_fallback(
     answer a command the user could read in full (#62359)."""
     from gateway.platforms.base_exec_approval import (
         approval_timeout_seconds, ea_header_text, ea_reason_label_text, format_approval_deadline_line)
+    # [owner] approval reason display i18n (see owner/i18n/approval_reasons.py)
+    try:
+        from owner.i18n.approval_reasons import translate_reason
+
+        description = translate_reason(description) or description
+    except Exception:
+        pass
     heading = (t("gateway.exec_approval.smart_deny_heading") if smart_denied
-               else f"⚠️ **{ea_header_text()}**")
+               else f"💡 **{ea_header_text()}**")  # [owner]
 
     choices = [t("gateway.exec_approval.text_choice_once", prefix=command_prefix)]
     if not smart_denied and allow_session:
@@ -700,6 +707,9 @@ def _sanitize_gateway_final_response(platform: Any, text: str) -> str:
     if _eos_start >= 0:
         text = text[:_eos_start].rstrip()
 
+    # [owner] O8: DeepSeek BOS/EOS 特殊 token 出站剥离
+    text = _strip_deepseek_special_tokens(text)
+
     # Cancellation metadata, not prose; ACP/TUI already suppress this sentinel, chat surfaces should too.
     # See #7921.
     if str(text).strip().startswith(INTERRUPT_WAITING_FOR_MODEL_PREFIX):
@@ -725,6 +735,10 @@ def _prepare_gateway_status_message(platform: Any, event_type: str, message: str
         return None
 
     text = _redact_gateway_user_facing_secrets(text)
+    # [owner] C08 interim/status: reuse O8 DeepSeek BOS/EOS strip
+    text = _strip_deepseek_special_tokens(text)
+    if not text:
+        return None
     # Opt-in `compression.progress_notices` lets ROUTINE (template-derived) progress through; other noise stays.
     if _TELEGRAM_NOISY_STATUS_RE.search(text) and not (
         _gateway_compression_progress_notices_enabled() and _COMPRESSION_PROGRESS_STATUS_RE.search(text)
@@ -732,6 +746,13 @@ def _prepare_gateway_status_message(platform: Any, event_type: str, message: str
         return None
     if _looks_like_gateway_provider_error(text):
         return None
+    # [owner] diagnostic notice display i18n (see owner/i18n/diagnostic_notices.py)
+    try:
+        from owner.i18n.diagnostic_notices import translate_diagnostic_notice
+
+        text = translate_diagnostic_notice(text)
+    except Exception:
+        pass
     return text
 
 
@@ -1254,7 +1275,8 @@ def _build_gateway_agent_history(
     for msg in history or []:
         role = msg.get("role")
         # session_meta rows are transcript logging, not LLM input; the agent rebuilds its own system prompt.
-        if not role or role in {"session_meta", "system"}:
+        # [owner] C13 explainer notices (role=notice) are audit rows — never LLM input.
+        if not role or role in {"session_meta", "system", "notice"}:
             continue
 
         content = msg.get("content")
@@ -1363,7 +1385,8 @@ def _last_transcript_timestamp(history: Optional[list[dict[str, Any]]]) -> Any:
         if not isinstance(msg, dict):
             continue
         role = msg.get("role")
-        if not role or role in {"session_meta", "system"}:
+        # [owner] C13 explainer notices (role=notice) are audit rows — never LLM input.
+        if not role or role in {"session_meta", "system", "notice"}:
             continue
         ts = msg.get("timestamp")
         if ts is not None:
@@ -1440,6 +1463,15 @@ from hermes_cli.env_loader import bridge_config_scalars, load_hermes_dotenv, loa
 from hermes_cli._startup_fast import project_root_str
 _env_path = _hermes_home / '.env'
 _home_elsewhere = load_launch_home_dotenv(_hermes_home, Path(project_root_str()) / '.env')
+
+# [owner] C16: scrub inherited cron/session env so get_session_env os.environ
+# fallback cannot misclassify live gateway turns as cron (ContextVar is authority).
+try:
+    from owner.cron.restart_scrub import owner_cron_scrub_process_env
+
+    owner_cron_scrub_process_env()
+except Exception:
+    pass
 
 
 def _reload_runtime_env_preserving_config_authority() -> None:
@@ -1993,6 +2025,7 @@ from gateway.run_plugin_rewire import GatewayPluginRewireMixin
 from gateway.platforms.base import (
     BasePlatformAdapter,
     _reply_anchor_for_event,
+    _strip_deepseek_special_tokens,  # [owner] O8
     _terminal_sentinel_start,
 )
 from gateway.platforms.event import MessageEvent, MessageType

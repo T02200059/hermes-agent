@@ -549,7 +549,8 @@ class GatewayStartupMixin:
             with _log_suppressed(logging.DEBUG, "delivery ledger update failed", exc_info=True):
                 error = str(getattr(result, "error", "") or "send failed")
                 if result is not None and getattr(result, "success", False):
-                    await record_delivered(row["obligation_id"])
+                    # [owner] O6: 重投同样记录平台侧消息 id
+                    await record_delivered(row["obligation_id"], getattr(result, "message_id", None))
                     redelivered += 1
                     logger.info(
                         "Redelivered recovered final response to %s:%s (obligation %s, attempt %d)",
@@ -818,7 +819,8 @@ class GatewayStartupMixin:
         from gateway.warning_notifications import diagnostic_turn_muted
         from hermes_cli.timefmt import coerce_epoch
         from session_rules.turns import is_interrupted_fragment as _interrupted_fragment
-        visible = [m for m in history if m.get("role") not in ("session_meta", "system")]
+        # [owner] C13: exclude explainer notice audit rows from crash-left visible tail.
+        visible = [m for m in history if m.get("role") not in ("session_meta", "system", "notice")]
         last = visible[-1] if visible else {}
         if (last.get("role") != "assistant" or last.get("tool_calls") or not isinstance(last.get("content"), str)
                 or _interrupted_fragment(last) or (coerce_epoch(last.get("timestamp")) or 0) < started):

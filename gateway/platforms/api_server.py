@@ -60,6 +60,8 @@ _STATIC_FEATURE_FLAGS = {
 # feature is advertised only while that "features" flag is truthy on this listener.
 _CAPABILITY_ENDPOINTS = (
     ("health", ("GET", "/health")), ("health_detailed", ("GET", "/health/detailed")),
+    # [owner] C06: LDAP identity access probe
+    ("ldap_identity_access", ("GET", "/v1/ldap/identity/{identity}/access")),
     ("models", ("GET", "/v1/models")), ("model_options", ("GET", "/api/model/options")),
     ("chat_completions", ("POST", "/v1/chat/completions")),
     ("responses", ("POST", "/v1/responses")), ("runs", ("POST", "/v1/runs")),
@@ -1550,7 +1552,12 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
             ("DELETE", "/api/jobs/{job_id}", self._handle_delete_job),
             ("POST", "/api/jobs/{job_id}/pause", self._handle_pause_job),
             ("POST", "/api/jobs/{job_id}/resume", self._handle_resume_job),
-            ("POST", "/api/jobs/{job_id}/run", self._handle_run_job)]
+            ("POST", "/api/jobs/{job_id}/run", self._handle_run_job),
+            # [owner] C05 / C06: thin route hooks (impl in owner/gateway/api_server_extensions.py)
+            ("POST", "/v1/feishu/inbound", self._handle_feishu_inbound),
+            ("POST", "/v1/feishu/card-actions", self._handle_feishu_card_action),
+            ("GET", "/v1/ldap/identity/{identity}/access", self._handle_ldap_identity_access),
+        ]
         routes.extend(_room_grants._http_routes(self))
         routes.extend(_api_runs._http_routes(self))
         if _CRON_AVAILABLE:
@@ -3841,7 +3848,9 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
             return False
         try:
             from gateway.platforms.api_server_config_guard import config_unavailable_middleware
-            mws = [mw for mw in (  # the config guard outermost: entering a profile scope reads config
+            # [owner] C06: identity gate + reverse-proxy runs outermost (before config guard / profile prefix)
+            mws = [mw for mw in (
+                self._make_identity_routing_middleware(),
                 config_unavailable_middleware, self._make_profile_prefix_middleware(), cors_middleware,
                 body_limit_middleware, security_headers_middleware) if mw is not None]
             self._app = web.Application(middlewares=mws, client_max_size=MAX_REQUEST_BYTES)
@@ -3973,6 +3982,30 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
                            metadata: Optional[dict[str, Any]] = None) -> SendResult:
         from gateway.platforms.api_server_authority_runs import send_clarify
         return await send_clarify(self, chat_id=chat_id, clarify_id=clarify_id)
+
+    # [owner] C05 / C06: thin delegates to owner/gateway/api_server_extensions.py
+    def _make_identity_routing_middleware(self):
+        try:
+            from owner.gateway.api_server_extensions import make_identity_routing_middleware
+
+            return make_identity_routing_middleware(web=web, openai_error=_openai_error)
+        except Exception:
+            return None
+
+    async def _handle_ldap_identity_access(self, request: web.Request) -> web.Response:
+        from owner.gateway.api_server_extensions import handle_ldap_identity_access
+
+        return await handle_ldap_identity_access(self, request, web=web, openai_error=_openai_error)
+
+    async def _handle_feishu_inbound(self, request: web.Request) -> web.Response:
+        from owner.gateway.api_server_extensions import handle_feishu_inbound
+
+        return await handle_feishu_inbound(self, request, web=web, openai_error=_openai_error)
+
+    async def _handle_feishu_card_action(self, request: web.Request) -> web.Response:
+        from owner.gateway.api_server_extensions import handle_feishu_card_action
+
+        return await handle_feishu_card_action(self, request, web=web, openai_error=_openai_error)
 
     async def get_chat_info(self, chat_id: str) -> dict[str, Any]:
         """Return basic info about the API server."""

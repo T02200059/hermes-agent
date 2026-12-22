@@ -979,7 +979,16 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
         Called at the start of stop() while adapters are connected; send failures never block shutdown.
         """
         restart_source = self._restart_command_source if self._restart_requested else None
-        msg = t("gateway.shutdown.notice_restart" if self._restart_requested else "gateway.shutdown.notice_shutdown")
+        # [owner] profile display name in restart/shutdown notices
+        # (owner/gateway/lifecycle_copy.py). Fail-open to the official string.
+        try:
+            from owner.gateway.lifecycle_copy import lifecycle_msg
+
+            msg = lifecycle_msg(
+                "gateway.shutdown.notice_restart" if self._restart_requested else "gateway.shutdown.notice_shutdown"
+            )
+        except Exception:
+            msg = t("gateway.shutdown.notice_restart" if self._restart_requested else "gateway.shutdown.notice_shutdown")
         restart_key = None
         if restart_source is not None:
             with suppress(Exception):
@@ -1295,6 +1304,13 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
             watcher_env = gateway_child_env(home)
         watcher_env = drop_bridged_env(watcher_env)
         watcher_env.pop("_HERMES_GATEWAY", None)
+        # [owner] C16: scrub session/cron env (see owner/cron/restart_scrub.py)
+        try:
+            from owner.cron.restart_scrub import owner_cron_scrub_watcher_env
+
+            owner_cron_scrub_watcher_env(watcher_env)
+        except Exception:
+            pass
         from gateway.restart_watcher_env import keep_running_checkout_importable
         return keep_running_checkout_importable(watcher_env)
 

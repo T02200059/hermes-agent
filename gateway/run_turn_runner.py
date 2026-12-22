@@ -263,7 +263,7 @@ def _resolution_failure_reply(exc: Exception, platform: Platform) -> tuple[str, 
         # Session-policy refusals carry a stable reason code (e.g. a CLI launch key revoked by
         # daemon restart): keep it in the reply so clients can act on it, and do not suggest
         # /login — the profile's own credentials were never in play.
-        return (f"⚠️ This session's launch credentials are no longer available ({exc.reason}), so this "
+        return (f"💡 This session's launch credentials are no longer available ({exc.reason}), so this "  # [owner]
                 "message wasn't processed. Start a new session from the CLI to bind them again.", auth_permanent, False)
     if any(is_rate_limited_auth_error(link) for link in _cause_chain(exc)):
         # Quota cap with valid credentials: /login cannot help; name the reset window (#89401).
@@ -285,7 +285,7 @@ def _resolution_failure_reply(exc: Exception, platform: Platform) -> tuple[str, 
     if platform == Platform.LOCAL:
         # The local operator reads the terminal: the resolver's own sentence ("provider 'custom'
         # resolved without credentials ...") is the diagnosis; /login is not.
-        return f"⚠️ {exc}", auth_permanent, False
+        return f"💡 {exc}", auth_permanent, False  # [owner]
     links = list(_cause_chain(exc))
     host = any(isinstance(link, OSError) for link in links)
     auth = any(isinstance(link, AuthError) for link in links)
@@ -906,6 +906,17 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
                 ctx._status_adapter.resume_typing_for_chat(ctx._status_chat_id)
             except Exception:
                 logger.debug("resume_typing_for_chat after clarify answer failed", exc_info=True)
+        # [owner] B17 飞书半边：真超时打断 agent + 补发提示（其它平台保持 timed_out 文案）
+        try:
+            from owner.clarify.feishu_timeout_stop import apply_feishu_timeout_stop
+
+            stopped = apply_feishu_timeout_stop(
+                self, response=response, answered=answered, clarify_mod=clarify_mod,
+            )
+            if stopped is not None:
+                return stopped
+        except Exception:
+            logger.debug("B17 feishu clarify timeout stop failed", exc_info=True)
         return response, answered
 
     def _approval_notify_sync(self, approval_data: dict) -> None:
@@ -948,11 +959,21 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
         # Check the *class*, not the instance — MagicMock auto-creates attributes in tests.
         if _renders_exec_approval_buttons(type(adapter)):
             try:
+                # [owner] C04: pack sender identity into metadata (Feishu name pre-warm / audit)
+                _approval_meta = dict(ctx._status_thread_metadata or {})
+                _src = ctx.source
+                if _src is not None:
+                    _approval_meta.setdefault(
+                        "sender_open_id", str(getattr(_src, "user_id", "") or ""),
+                    )
+                    _approval_meta.setdefault(
+                        "sender_is_bot", bool(getattr(_src, "is_bot", False)),
+                    )
                 fut = self._schedule(
                     adapter.send_exec_approval(
                         chat_id=ctx._status_chat_id, command=cmd, session_key=ctx.session_key or "",
                         description=card_reason_with_why(adapter, cmd, desc, why, flags["smart_denied"], audience),
-                        metadata=ctx._status_thread_metadata,
+                        metadata=_approval_meta,
                         request_id=approval_data.get("request_id"), **flags,
                         **({"audience": audience} if audience else {}),
                     ),

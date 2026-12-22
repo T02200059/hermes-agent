@@ -919,6 +919,32 @@ class GatewayInboundMixin(
         if command and _cmd_def is None and not retired:
             qcmd = self._hm_quick_command(command)[1]
             if qcmd is not None and qcmd.get("type") == "alias":
+                # [owner] C19 chained quick commands — owner/commands/chained_quick.py
+                from owner.commands.chained_quick import (
+                    ensure_leading_slash,
+                    expand_chained_quick_alias,
+                )
+
+                _target = (qcmd.get("target") or "").strip()
+                _chain = (
+                    expand_chained_quick_alias(_target, event.get_command_args().strip())
+                    if _target
+                    else []
+                )
+                if len(_chain) > 1:
+                    results = []
+                    for cmd_text in _chain:
+                        _fragment = await self._handle_message(
+                            dataclasses.replace(event, text=ensure_leading_slash(cmd_text))
+                        )
+                        if _fragment:
+                            results.append(str(_fragment))
+                    return (
+                        True,
+                        "\n".join(results) if results else t("gateway.chained_commands_executed"),
+                        command,
+                        canonical,
+                    )
                 new_command = self._hm_expand_alias_quick_command(event, qcmd)
                 if new_command is not None:
                     command = new_command
@@ -1825,6 +1851,15 @@ class GatewayInboundMixin(
         message_text = self._prepend_inbound_media_file_notes(
             message_text, audio_file_paths, video_paths, self._inbound_original_names(event))
         message_text = self._prepend_inbound_document_notes(event, message_text)
+        # [owner] C04 inbound identity: append [Inbound context] for Feishu (open_id/chat_id/user_name/session)
+        try:
+            from owner.gateway.inbound_context import append_inbound_context
+
+            message_text = append_inbound_context(
+                message_text, source, session_key=session_key,
+            )
+        except Exception:
+            logger.debug("Inbound context append failed (non-fatal)", exc_info=True)
         return self._prepend_inbound_reply_context(event, source, f"{message_text}{attached}")
 
     async def _prepare_profile_scoped_inbound_message_text(

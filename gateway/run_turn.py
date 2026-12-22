@@ -1079,11 +1079,32 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
                 "Skipping stale agent promotion for %s — generation %s is no longer current",
                 session_key or "", run_generation,
             )
+            # [owner] O7: /stop 孤儿轮次硬中断
+            self._cancel_stale_run(session_key, run_generation, agent_holder[0])
             return
         turn_state = self._session_state(session_key).turn
         turn_state.agent, turn_state.ctx = agent_holder[0], turn_ctx
         if self._draining:
             self._update_runtime_status("draining")
+
+    # [owner] O7: /stop 孤儿轮次硬中断 — 清单见 owner/docs/owner改动清单-todo.md § O7
+    def _cancel_stale_run(self, session_key: str, run_generation: int, agent: Any) -> None:
+        """Interrupt an agent whose run lost its generation while it was being constructed."""
+        try:
+            seen = getattr(self, "_stale_runs_cancelled", None)
+            if seen is None:
+                seen = self._stale_runs_cancelled = set()
+            stamp = (session_key, run_generation)
+            if stamp in seen:
+                return
+            if len(seen) >= 256:
+                seen.clear()
+            seen.add(stamp)
+            from agent.interrupt_compat import request_hard_interrupt
+
+            request_hard_interrupt(agent, "Stop requested (stale run cancelled)")
+        except Exception:
+            logger.debug("Could not cancel the stale run for %s", session_key or "", exc_info=True)
 
     async def _run_agent_fire_pending_interrupt(
         self, adapter: Any, agent: Any, source: SessionSource, session_key: str,

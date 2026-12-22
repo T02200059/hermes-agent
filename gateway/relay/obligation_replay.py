@@ -57,7 +57,7 @@ def relay_refused_before_sending(adapter, row, result) -> bool:
     )
 
 
-async def record_delivered(obligation_id) -> bool:
+async def record_delivered(obligation_id, message_id=None) -> bool:
     """Record a redelivery that already succeeded. A failed write is retried on its own: the
     reply is out, and a row left ``attempting`` would be sent again at the next boot."""
     from gateway.delivery_ledger import mark_delivered
@@ -66,7 +66,8 @@ async def record_delivered(obligation_id) -> bool:
         if delay:
             await asyncio.sleep(delay)
         try:
-            await asyncio.to_thread(mark_delivered, obligation_id)
+            # [owner] O6: 重投同样记录平台侧消息 id
+            await asyncio.to_thread(mark_delivered, obligation_id, message_id)
             return True
         except Exception:
             logger.debug("delivery ledger update failed", exc_info=True)

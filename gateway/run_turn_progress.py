@@ -783,9 +783,19 @@ class GatewayTurnProgressMixin:
             if self._settle_partial_progress(st, result, [line for g in groups[1:] for line in g]):
                 return True
             if not result.success:
-                if getattr(result, "retryable", False) or _note_flood(st, result):
+                # [owner] C25: classify overflow edit failure (rotate on Feishu edit-cap)
+                try:
+                    from owner.gateway.turn_helpers import classify_edit_failure
+
+                    _action = classify_edit_failure(result)
+                except Exception:
+                    _action = "retryable" if getattr(result, "retryable", False) else "disable"
+                if _action == "retryable" or _note_flood(st, result):
                     logger.debug("[%s] Transient overflow edit failure — keeping can_edit=True", st.adapter.name)
                     return True
+                if _action == "rotate":
+                    st.progress_msg_id = None
+                    return False
                 st.can_edit = False
                 # Fall back to the existing non-edit behavior.
                 return False
@@ -848,6 +858,10 @@ class GatewayTurnProgressMixin:
         if st.can_edit and st.progress_lines and st.progress_msg_id and not _in_flood_window(st):
             with suppress(Exception):
                 await self._edit_progress_message(st, st.progress_msg_id, self._progress_text(st.progress_lines))
+        elif st.can_edit and st.progress_lines:
+            # [owner] C25: rotate/reset left no bubble id — deliver buffered lines as a fresh message
+            with suppress(Exception):
+                await self._send_progress_text(st, self._progress_text(st.progress_lines))
 
     async def _drain_progress_on_cancel(self, st) -> None:
         ctx = self._ctx
@@ -895,13 +909,28 @@ class GatewayTurnProgressMixin:
                 return True
             if self._settle_partial_progress(st, result, []):
                 return True
-            if getattr(result, "retryable", False):
+            # [owner] C25: classify edit failure (rotate on Feishu edit-cap)
+            try:
+                from owner.gateway.turn_helpers import classify_edit_failure
+
+                _action = classify_edit_failure(result)
+            except Exception:
+                _err = (getattr(result, "error", "") or "").lower()
+                if getattr(result, "retryable", False):
+                    _action = "retryable"
+                elif "flood" in _err or "retry after" in _err:
+                    _action = "flood"
+                else:
+                    _action = "disable"
+            if _action == "retryable":
                 logger.debug("[%s] Transient edit failure — keeping can_edit=True", st.adapter.name)
                 return False
-            if _note_flood(st, result):
-                # Never answer a flood-refused edit with a fresh send into the same chat: Telegram
-                # bills every call against the open penalty and escalates it (#76494). The buffer
-                # stays intact; a later tick (or the final flush) edits the same bubble.
+            if _action == "rotate":
+                st.progress_msg_id = None
+                st.progress_lines = [msg]
+                return True
+            if _action == "flood" or _note_flood(st, result):
+                _note_flood(st, result)
                 logger.info("[%s] Progress edit flood control, backing off", st.adapter.name)
                 return False
             st.can_edit = False
@@ -1228,6 +1257,15 @@ class GatewayTurnProgressMixin:
         from gateway.bot_peer_notices import automatic_notices_allowed
         if not automatic_notices_allowed(ctx.source):
             logger.debug("status_callback suppressed for bot-authored message: %s", event_type)
+            return
+        # [owner] C14/P3: degenerate guard notice → Feishu interactive card (fail-open)
+        try:
+            from owner.feishu.degenerate_card import try_degenerate_card_bridge
+        except Exception:
+            try_degenerate_card_bridge = None
+        if try_degenerate_card_bridge is not None and try_degenerate_card_bridge(
+            self, ctx, event_type, message
+        ):
             return
         prepared = _prepare_gateway_status_message(ctx.source.platform, event_type, message, status_chat_type(ctx.source))
         if prepared is None:

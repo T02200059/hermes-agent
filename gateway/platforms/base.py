@@ -1268,6 +1268,20 @@ def _terminal_sentinel_start(text: str) -> int:
     return start if start < end else -1
 
 
+# [owner] O8: DeepSeek 特殊 token 表与剥离函数(gateway/run.py 出站 sanitize 接线)
+_DEEPSEEK_SPECIAL_TOKENS = ("<｜begin▁of▁sentence｜>", "<｜end▁of▁sentence｜>")
+
+
+def _strip_deepseek_special_tokens(text: str) -> str:
+    """Remove leaked DeepSeek BOS/EOS literals; "" when nothing but specials was left."""
+    if not text or not any(token in text for token in _DEEPSEEK_SPECIAL_TOKENS):
+        return text
+    cleaned = text
+    for token in _DEEPSEEK_SPECIAL_TOKENS:
+        cleaned = cleaned.replace(token, "")
+    return cleaned if cleaned.strip() else ""
+
+
 def _mask_media_scan_text(text: str) -> str:
     """Offset-preserving mask of protected spans (code, quotes, JSON string values) and of a
     terminal ``<|eos|>`` sentinel, so a tag glued to it ends on whitespace like any other.
@@ -1555,6 +1569,8 @@ class SendResult:
     # consumer sends the missing tail); raw_response["failure_notice_sent"] (a failed media send already posted a notice).
     raw_response: Any = None
     retryable: bool = False  # transient connection error — base retries automatically
+    # [owner] C25: adapter signaled bubble is no longer editable (e.g. Feishu edit cap), rotate to fresh bubble
+    rotate: bool = False
     retry_after: Optional[float] = None  # server-requested delay (Telegram FloodWait) beats our backoff
     # Extra ids (send order) of a split payload; ``message_id`` is then the LAST id (edits target the newest chunk).
     continuation_message_ids: tuple = ()
@@ -2589,7 +2605,7 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
 
     @property
     def _EA_HEADER(self) -> str:
-        return f"⚠️ {ea_header_text()}\n\n"
+        return f"💡 {ea_header_text()}\n\n"  # [owner] alert prefix
 
     @property
     def _EA_REASON_LABEL(self) -> str:
@@ -2629,9 +2645,20 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
         self, command: str, description: Optional[str] = None, smart_denied: bool = False,
         full_command_shown: bool = False) -> str:
         """Shared exec-approval prompt text: header + fenced (truncated) command + why it was flagged +
-        the deadline line, plus the smart-deny line (``base_exec_approval.render_exec_approval``)."""
-        return render_exec_approval(self, str(command or ""), ea_default_reason_text() if description is None
-                                    else description, smart_denied, full_command_shown)[0]
+        the deadline line, plus the smart-deny line (``base_exec_approval.render_exec_approval``).
+
+        [owner] approval reason display i18n (see owner/i18n/approval_reasons.py).
+        """
+        if description is None:
+            description = ea_default_reason_text()
+        try:
+            from owner.i18n.approval_reasons import translate_reason
+
+            description = translate_reason(description) or description
+        except Exception:
+            pass
+        return render_exec_approval(
+            self, str(command or ""), description, smart_denied, full_command_shown)[0]
 
     # ── Exec-approval prompt (template method). The choice set is one rule for every button
     # surface — three separate "same fix × N adapters" commits motivated lifting it here.

@@ -414,7 +414,7 @@ python3 owner/scripts/scan_gaps.py
 | 2 · A1-8 | 完成 | 本批次 | `test_feishu_ws_reconnect_guard.py` 改运行期断言；`test_c12_feishu_doc_tool_thin.py` 改纯上游插件字面断言；新增 `tests/owner/test_a1_plugin_patches.py`；更新 `owner/config/upstream_sync.yaml` |
 | 2 · D3 shim 迁移 | 完成 | 本批次 | `approval/gate.py`（C01/C09 6 处薄挂点）+ `approval/clarify_gateway.py`（B17 2 处，丢弃会话级包装）；`terminal_backends/terminal_scope.py` 按 DP2 不改；3 个旧 shim 与 main 字面一致 |
 | 3.0 丢弃/退役项预裁决 | 完成 | 本批次 | DP2 / DP5 与 §4.1 全部条目已带源码证据拍板 |
-| 3 官方薄挂点重放 | 进行中（H/A/B + C/E/F 组已完成） | `5117db1ad0` + 本批次 | 第一批（`5117db1ad0`）：H 工程配置 + A `ConfigStore.read(MERGED)` 统一 overlay + B 持久化/归因（序号 35）。第二批-上（本批次）：C checkpoint + E 审批/工具（C34 remote-ssh 抽入 `owner/security/remote_ssh_exemption.py`，`guards.py` 补齐 main `unattended_deny_message`）+ F 插件/模型/CLI/O3/O5/C02。下一步：第二批-下（D 组 Gateway + `api_server.py`） |
+| 3 官方薄挂点重放 | 进行中（H/A/B + C/E/F + D 组已完成） | `5117db1ad0` + `8dc80e3227` + 本批次 | 第一批（`5117db1ad0`）：H + A + B。第二批-上（`8dc80e3227`）：C + E + F。第二批-下（本批次）：D 组 Gateway 全部 22 文件，其中 `api_server.py` 370 行重度侵入完整抽入 `owner/gateway/api_server_extensions.py`（官方文件仅留 31 行薄委托）。下一步：第三批（G 组 Agent/其他平台/cron/TUI + I 组官方测试） |
 | 4 bug fix 处置 + locale | 未开始 | — | §4.1 留痕 + 33 locale |
 | 5 整体验证与收口 | 未开始 | — | 合并全部完成后才跑固化清单全量；DP3 收口（push 不自动） |
 

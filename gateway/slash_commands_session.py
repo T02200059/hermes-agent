@@ -792,8 +792,8 @@ class GatewaySessionCommandsMixin:
             return None
         rows = _authority_store(authority).admissions.list(session_id=authority.logical_owner(entry.session_id))
         if sum(row.status == "queued" for row in rows) >= ADMISSION_QUEUE_MAX:
-            from gateway.session_ingress import QUEUE_FULL_REPLY
-            return QUEUE_FULL_REPLY
+            from gateway.session_ingress import queue_full_reply  # [owner] i18n
+            return queue_full_reply()
         return None
 
     def _record_model_friction(self, signal: str, source, session_id: str, turns: int = 1) -> None:
@@ -940,6 +940,21 @@ class GatewaySessionCommandsMixin:
                 return ManualCompressionOutcome("\n".join(render_compress_result(result)), "noop")
             reply_text = "\n".join(_manual_compression_reply_lines(
                 result.summary, tmp_agent.context_compressor, request.focus_topic))
+            # [owner] C25: Feishu manual /compress — append Chinese content summary
+            try:
+                if getattr(source.platform, "value", None) == "feishu":
+                    from owner.feishu.compression_summary import build_compression_summary_text
+
+                    _feishu_summary_text = build_compression_summary_text(
+                        result.after_messages,
+                        before_count=len(msgs),
+                        after_count=len(result.after_messages),
+                        compression_count=getattr(tmp_agent.context_compressor, "compression_count", 1),
+                    )
+                    if _feishu_summary_text:
+                        reply_text = f"{reply_text}\n{_feishu_summary_text}"
+            except Exception:
+                logger.debug("[owner] Feishu manual /compress summary failed", exc_info=True)
             if not result.committed:
                 status = "failed" if (result.summary or {}).get("aborted") else "noop"
                 return ManualCompressionOutcome(reply_text, status)
@@ -1321,6 +1336,33 @@ class GatewaySessionCommandsMixin:
         session_key = self._session_key_for_source(source)
         if not name:
             try:
+                # [owner] C27-resume-card: Feishu interactive number card
+                if (
+                    getattr(source.platform, "value", None) == "feishu"
+                    and not search_query
+                    and not include_unnamed
+                ):
+                    rows, _cross, _notice = await self._resume_listing_rows(
+                        source, session_key, allow_all, include_unnamed, search_query
+                    )
+                    adapter = self._adapter_for_source(source) if hasattr(self, "_adapter_for_source") else None
+                    if rows and adapter is not None and hasattr(adapter, "send_resume_card"):
+                        try:
+                            from owner.feishu.resume_card import try_send_resume_card_list
+
+                            return await try_send_resume_card_list(
+                                adapter,
+                                source=source,
+                                event=event,
+                                titled_sessions=rows,
+                                session_key=session_key,
+                                header_text=t("gateway.resume.list_header"),
+                            )
+                        except Exception as card_exc:
+                            logger.warning(
+                                "Feishu /resume card send failed, falling back to plain text: %s",
+                                card_exc,
+                            )
                 return await self._resume_listing_reply(source, session_key, allow_all, include_unnamed, search_query)
             except Exception as e:
                 logger.debug("Failed to list sessions: %s", e)

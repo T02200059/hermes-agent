@@ -33,7 +33,8 @@ def _home_relative_cwd(cwd: str) -> str:
         return ""
     try:
         home = os.path.expanduser("~")
-        p = os.path.abspath(cwd)
+        # [owner] B39 cwd 先 expanduser 再 abspath(字面 ~ 不再被拼成 ~/.hermes/~/.hermes)
+        p = os.path.abspath(os.path.expanduser(cwd))
         if home and (p == home or p.startswith(home + os.sep)):
             return "~" + p[len(home):]
         return p

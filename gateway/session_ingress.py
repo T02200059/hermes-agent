@@ -42,6 +42,12 @@ _CONTENT_CLAUSES = frozenset({
 # Nothing was committed (main's busy-queue cap); /retry answers it before rewriting (#139257).
 QUEUE_FULL_REPLY = ('⏳ Too many messages are already waiting in this conversation; '
                     'send this again after the current reply.')
+
+
+def queue_full_reply():  # [owner] queue_full 提示接 t() i18n(保留 QUEUE_FULL_REPLY 常量兼容)
+    from agent.i18n import t
+
+    return t('gateway.queue_full')
 # Nothing new was committed: the message id is already admitted with other content.
 ALREADY_ADMITTED_REPLY = ('⚠️ Hermes already received a different message under this message id, so this '
                           'version was not saved. Send it again as a new message to continue.')
@@ -65,8 +71,10 @@ async def admit_message(authority, event):
             # The reply reaches the whole chat, so only content clauses are named; trust and provenance
             # clauses (and any new one) stay generic, and gateway.log keeps the clause (``_refuse``).
             named = f'{exc.reason}: {exc.field}' if exc.field in _CONTENT_CLAUSES else exc.reason
-            return (f'⚠️ Hermes refused this message ({named}), so it was not saved '
-                    'or answered. Ask the operator to check gateway.log.')
+            # [owner] message_refused 拒绝提示接 t() i18n
+            from agent.i18n import t
+
+            return t('gateway.message_refused', named=named)
         runner = authority.runner
         if exc.reason == 'runtime_draining' and runner._draining:
             # A restart's after-turn wait or a stop refused it before commit: the same notice the
@@ -82,7 +90,7 @@ async def admit_message(authority, event):
         if exc.reason != 'queue_full':
             raise
         # Nothing was committed (main's busy-queue cap): say so instead of a generic turn error.
-        return QUEUE_FULL_REPLY
+        return queue_full_reply()
     finally:
         messaging_admission.reset(ingress)
     if receipt.status == 'terminal':
@@ -305,24 +313,18 @@ def pause_notice(authority, ref, reason):
                                 or now - live.pause_notified_at < _PAUSE_RENOTIFY_INTERVAL_SECONDS):
         return None
     live.pause_notified_at = now
+    # [owner] pause_notice 各分支文案接 t() i18n（保留 main 的 _PAUSE_RENOTIFY_INTERVAL_SECONDS 逻辑）
+    from agent.i18n import t
+
     if reason == 'runtime_draining':
-        # Transient: the row runs when the restarted owner drains it, so /reset would be wrong advice.
-        return '⏳ Hermes is restarting — your message is saved and will be answered when it is back.'
+        return t('gateway.pause_notice.runtime_draining')
     if reason == 'session_busy':
-        # Transient: queued behind work already running on this conversation (a worker execution).
-        return '⏳ Your message is saved and will be answered when the work running in this conversation finishes.'
+        return t('gateway.pause_notice.session_busy')
     if reason == 'unknown_execution':
-        # GW-10: the way out is in this chat. /discard acknowledges the lost turn (never replayed)
-        # through the same fenced resolve_unknown as Desktop/TUI, and the saved messages then run.
-        # Slack registers no native /discard (its slash cap): the umbrella `/hermes discard` reaches it.
         slack = getattr(getattr(live.source, 'platform', None), 'value', None) == 'slack'
         discard = '/hermes discard' if slack else '/discard'
-        return ('⏸️ This conversation is paused: a previous turn did not finish when Hermes restarted, '
-                f'and only you know whether to send it again. Your message is saved. Send {discard} to drop '
-                'the lost turn and continue (it is not re-run), or /reset to start a fresh conversation.')
-    cause = f'a queued message could not be re-authorized ({reason})'
-    return (f'⏸️ This conversation is paused: {cause}. Your message is saved but will not be answered here. '
-            'Send /reset to start a fresh conversation, or ask the operator to resume this one.')
+        return t('gateway.pause_notice.unknown_execution', discard=discard)
+    return t('gateway.pause_notice.generic', reason=reason)
 
 
 def row_turn_author(policy, row):
