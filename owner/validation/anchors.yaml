@@ -38,3 +38,7 @@ anchors:
   - id: stream-delivery-seam
     file: agent/stream_delivery.py
     note: 官方树内流式 seam（stream_guard 挂载点，官方重构最易冲掉）
+
+  - id: force-approval-core
+    file: owner/approval/force_approval.py
+    note: 强制人工审批规则引擎（overlay.yaml force_approval：SSH 远程重启、IP 网段管控、自定义脚本规则）

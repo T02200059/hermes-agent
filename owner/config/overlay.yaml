@@ -10,6 +10,51 @@
 # feishu_card.split_* / notice_titles 等）。缺省行为见各模块 DEFAULTS。
 # 本机不写 fleet_profiles / user_routing（留给 C05b）。
 
+# ── 强制人工审批规则（跳过 Smart LLM，无视 /yolo 与 approvals.mode: off） ─────
+# 逻辑模块：owner/approval/force_approval.py；修改本节可热生效（mtime + 60s TTL）。
+force_approval:
+  enabled: true
+  default_once_only: true
+  # 解析 `ssh <alias>` 时读取 ~/.ssh/config 的 HostName 映射真实 IP（纯本地静态解析，无 DNS）
+  resolve_ssh_config: true
+
+  # 1. 内置语义护栏：仅拦整机级远程重启/关机，单服务 `ssh host 'systemctl restart xxx'` 正常放行
+  builtins:
+    ssh_remote_power:
+      enabled: true
+      once_only: true
+      include_ssh_stdin: true   # 覆盖 `echo reboot | ssh host`、heredoc/here-string 喂 stdin
+      include_sysrq: true       # 覆盖 `/proc/sysrq-trigger`、`systemctl --force reboot`、`systemctl isolate reboot.target`
+      reason: "远程物理机重启/关机（SSH 强制人工审批）"
+
+  # 2. 按 SSH 目标（IP / CIDR 网段 / 主机名 glob）的集中审批规则（按需取消注释或追加）
+  ssh_targets: []
+  # 示例：
+  # - id: prod-baremetal
+  #   enabled: true
+  #   targets:
+  #     - "10.10.200.0/24"      # IPv4/IPv6 CIDR 网段
+  #     - "10.10.201.15"        # 单 IP
+  #     - "gpu-node-*"          # 主机名或 ~/.ssh/config 别名通配符
+  #   mode: all                 # all | non_readonly | matching
+  #   include_commands: []      # 仅 mode: matching 时生效（正则列表）
+  #   exclude_commands: []      # 任意模式下可排除特定只读/高频命令（正则列表）
+  #   include_file_transfer: false  # true 时同步把 scp / sftp / rsync 纳入网段审批
+  #   once_only: true           # true=每次都审；false=允许点「本次会话允许」
+  #   session_scope: rule       # once_only: false 时生效：rule（同规则）| host（仅同目标主机）
+  #   reason: "生产物理机网段 SSH 操作需人工审批"
+
+  # 3. 自定义命令/脚本审批规则（未来有内置重启的运维脚本直接在此追加）
+  rules: []
+  # 示例：
+  # - id: custom-reboot-scripts
+  #   enabled: true
+  #   pattern: '\b(node-reboot\.sh|bmc-reset|ipmitool\b.*\bpower\s+(reset|cycle|off|soft))\b'
+  #   exclude_pattern: '(?:^|\s)(?:--help|-h)(?:\s|$)|\bpower\s+status\b'
+  #   scope: terminal           # terminal | execute_code | all
+  #   once_only: true
+  #   reason: "自定义物理机重启脚本（强制人工审批）"
+
 # ── C11 飞书 auto-card ───────────────────────────────────────────────────────
 # notice_titles 默认表在 owner/feishu/auto_card._DEFAULT_NOTICE_RULES（含 recap）；
 # 覆盖为「整表替换」，非追加。

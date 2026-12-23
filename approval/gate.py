@@ -1826,7 +1826,8 @@ def check_all_command_guards(command: str, env_type: str,
 
 def _command_guards(command: str, env_type: str, approval_callback, has_host_access: bool, *,
                     use_prepared: bool) -> dict:
-    if (floor := _floor_verdict(command, env_type, has_host_access)) is not None:
+    floor = _floor_verdict(command, env_type, has_host_access)
+    if floor is not None and not floor.get("approved"):
         return floor
 
     if use_prepared:
@@ -1835,6 +1836,20 @@ def _command_guards(command: str, env_type: str, approval_callback, has_host_acc
         prepared = consume_prepared_guard(command, env_type, has_host_access)
         if prepared is not None:
             return prepared
+
+    # [owner] force_approval: human-only forced approval rules from overlay.yaml (bypasses /yolo, mode=off, allowlist, smart LLM)
+    try:
+        from owner.approval.force_approval import run_forced_command_gate
+        forced = run_forced_command_gate(
+            command, env_type=env_type, approval_callback=approval_callback, has_host_access=has_host_access,
+        )
+        if forced is not None:
+            return forced
+    except Exception:
+        logger.debug("owner force_approval command gate failed", exc_info=True)
+
+    if floor is not None:
+        return floor
 
     approval_mode = approval_context._get_approval_mode()
     # A command the hardline scan could not finish is human-only: no bypass, allowlist glob,
@@ -1969,6 +1984,17 @@ def check_execute_code_guard(code: str | Callable[[], str], env_type: str, has_h
     """
     pattern_key = tool
     gate_spec, description = _CODE_GATES[tool]
+
+    # [owner] force_approval: custom execute_code/all rules from overlay.yaml (bypasses /yolo, mode=off, allowlist, smart LLM)
+    try:
+        from owner.approval.force_approval import run_forced_execute_code_gate
+        forced = run_forced_execute_code_gate(
+            code, env_type=env_type, has_host_access=has_host_access, tool=tool,
+        )
+        if forced is not None:
+            return forced
+    except Exception:
+        logger.debug("owner force_approval execute_code gate failed", exc_info=True)
 
     # Isolated backends already sandbox the child.
     if _should_skip_container_guards(env_type, has_host_access=has_host_access):
