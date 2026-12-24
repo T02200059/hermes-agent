@@ -1345,8 +1345,9 @@ class GatewaySessionCommandsMixin:
                     rows, _cross, _notice = await self._resume_listing_rows(
                         source, session_key, allow_all, include_unnamed, search_query
                     )
+                    pickable_rows = [r for r in rows if not r.get("is_current_session")]
                     adapter = self._adapter_for_source(source) if hasattr(self, "_adapter_for_source") else None
-                    if rows and adapter is not None and hasattr(adapter, "send_resume_card"):
+                    if pickable_rows and adapter is not None and hasattr(adapter, "send_resume_card"):
                         try:
                             from owner.feishu.resume_card import try_send_resume_card_list
 
@@ -1354,9 +1355,10 @@ class GatewaySessionCommandsMixin:
                                 adapter,
                                 source=source,
                                 event=event,
-                                titled_sessions=rows,
+                                titled_sessions=pickable_rows,
                                 session_key=session_key,
                                 header_text=t("gateway.resume.list_header"),
+                                allow_all=allow_all,
                             )
                         except Exception as card_exc:
                             logger.warning(

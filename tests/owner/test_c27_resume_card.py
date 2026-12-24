@@ -294,3 +294,161 @@ def test_adapter_exposes_send_resume_card():
 
     assert hasattr(FeishuAdapter, "send_resume_card")
     assert hasattr(FeishuAdapter, "_handle_resume_card_action")
+
+
+def test_build_resume_card_excludes_current_session_and_embeds_session_id():
+    rows = [
+        {"id": "cur_new", "title": None, "preview": "", "is_current_session": True},
+        {"id": "20261224_174304_2da4bfaa", "title": "排查 pending", "preview": "p1"},
+        {"id": "20261224_200520_9f64f3c2", "title": "确认实例别名并强制释放", "preview": "p2"},
+        {"id": "20261224_194717_f8e7b71a", "title": "排查丹摩容器停止是否欠费", "preview": "p3"},
+    ]
+    with patch.object(rc, "t", side_effect=lambda key, **kw: {
+        "gateway.resume.list_preview_suffix": f" — _{kw.get('preview')}_",
+        "gateway.resume.list_item_numbered": f"{kw.get('index')}. **{kw.get('title')}**{kw.get('preview_part')}",
+        "gateway.resume.list_footer_numbered": "footer",
+        "gateway.resume.card_title": "Resume",
+    }.get(key, key)):
+        card = rc.build_resume_card(
+            header_text="HEADER",
+            sessions=rows,
+            session_key="k",
+            source_dict={"platform": "feishu", "chat_id": "oc_1", "user_id": "ou_x"},
+            allow_all=True,
+        )
+    md = card["body"]["elements"][0]["content"]
+    assert "None" not in md
+    assert "1. **排查 pending**" in md
+    assert "2. **确认实例别名并强制释放**" in md
+    assert "3. **排查丹摩容器停止是否欠费**" in md
+    buttons = [
+        b
+        for e in card["body"]["elements"]
+        if e.get("tag") == "column_set"
+        for col in e["columns"]
+        for b in col["elements"]
+    ]
+    assert [b["text"]["content"] for b in buttons] == ["1", "2", "3"]
+    assert buttons[1]["value"]["resume_index"] == 2
+    assert buttons[1]["value"]["session_id"] == "20261224_200520_9f64f3c2"
+    assert buttons[1]["value"]["session_title"] == "确认实例别名并强制释放"
+    assert buttons[1]["value"]["allow_all"] is True
+
+
+@pytest.mark.asyncio
+async def test_try_send_resume_card_list_filters_current_session():
+    adapter = MagicMock()
+    adapter.send_resume_card = AsyncMock()
+    source = SimpleNamespace(
+        chat_id="oc_1",
+        chat_type="dm",
+        user_id="ou_owner",
+        user_id_alt=None,
+        to_dict=lambda: {"platform": "feishu", "chat_id": "oc_1", "user_id": "ou_owner"},
+    )
+    rows = [
+        {"id": "cur", "title": None, "is_current_session": True},
+        {"id": "s1", "title": "Session 1", "preview": "p1"},
+        {"id": "s2", "title": "Session 2", "preview": "p2"},
+    ]
+    out = await rc.try_send_resume_card_list(
+        adapter,
+        source=source,
+        event=SimpleNamespace(metadata={}),
+        titled_sessions=rows,
+        session_key="k",
+        header_text="H",
+    )
+    assert out == ""
+    sent_sessions = adapter.send_resume_card.await_args.kwargs["sessions"]
+    assert [s["id"] for s in sent_sessions] == ["s1", "s2"]
+
+
+@pytest.mark.asyncio
+async def test_try_send_resume_card_list_raises_when_only_current_session():
+    adapter = MagicMock()
+    adapter.send_resume_card = AsyncMock()
+    source = SimpleNamespace(
+        chat_id="oc_1",
+        chat_type="dm",
+        user_id="ou_owner",
+        user_id_alt=None,
+        to_dict=lambda: {"platform": "feishu", "chat_id": "oc_1", "user_id": "ou_owner"},
+    )
+    with pytest.raises(ValueError):
+        await rc.try_send_resume_card_list(
+            adapter,
+            source=source,
+            event=SimpleNamespace(metadata={}),
+            titled_sessions=[{"id": "cur", "title": None, "is_current_session": True}],
+            session_key="k",
+            header_text="H",
+        )
+    adapter.send_resume_card.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_handle_resume_prefers_session_id_and_preserves_allow_all():
+    adapter = _mock_card_adapter()
+    adapter._loop_accepts_callbacks = MagicMock(return_value=True)
+    dispatched_events = []
+    adapter._handle_message_with_guards = AsyncMock(
+        side_effect=lambda ev: dispatched_events.append(ev)
+    )
+    submitted_coros = []
+
+    def _submit(_loop, coro):
+        submitted_coros.append(coro)
+        return True
+
+    adapter._submit_on_loop = _submit
+    event = SimpleNamespace(operator=SimpleNamespace(open_id="ou_owner"))
+    source_dict = {"platform": "feishu", "chat_id": "oc_1", "user_id": "ou_owner", "chat_type": "dm"}
+    fake_source = SimpleNamespace(user_id="ou_owner", chat_id="oc_1")
+
+    with patch("gateway.session.SessionSource") as SS:
+        SS.from_dict.return_value = fake_source
+        with patch("owner.feishu.sender_name_helpers.operator_display_name", return_value="杨天宝"):
+            rc.handle_resume_card_action(
+                adapter=adapter,
+                event=event,
+                action_value={
+                    "resume_index": 3,
+                    "session_id": "20261224_200520_9f64f3c2",
+                    "session_title": "确认实例别名并强制释放",
+                    "source_dict": source_dict,
+                },
+                loop=object(),
+            )
+            rc.handle_resume_card_action(
+                adapter=adapter,
+                event=event,
+                action_value={
+                    "resume_index": 2,
+                    "session_id": "20261224_194717_f8e7b71a",
+                    "session_title": "排查丹摩容器停止是否欠费",
+                    "allow_all": True,
+                    "source_dict": source_dict,
+                },
+                loop=object(),
+            )
+            # Legacy card without session_id still falls back to resume_index
+            rc.handle_resume_card_action(
+                adapter=adapter,
+                event=event,
+                action_value={
+                    "resume_index": 4,
+                    "session_title": "Legacy",
+                    "source_dict": source_dict,
+                },
+                loop=object(),
+            )
+
+    for coro in submitted_coros:
+        await coro
+
+    assert [ev.text for ev in dispatched_events] == [
+        "/resume 20261224_200520_9f64f3c2",
+        "/resume all 20261224_194717_f8e7b71a",
+        "/resume 4",
+    ]

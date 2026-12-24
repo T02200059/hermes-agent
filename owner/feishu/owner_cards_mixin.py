@@ -255,12 +255,14 @@ class OwnerCardsMixin:
         self, chat_id: str, header_text: str, sessions: list, session_key: str,
         source_dict: Optional[dict[str, Any]] = None,
         metadata: Optional[dict[str, Any]] = None,
+        allow_all: bool = False,
     ) -> Any:
         from owner.feishu.resume_card import send_resume_card as _owner_send
 
         return await _owner_send(
             adapter=self, chat_id=chat_id, header_text=header_text, sessions=sessions,
             session_key=session_key, source_dict=source_dict, metadata=metadata,
+            allow_all=allow_all,
         )
 
     def _handle_resume_card_action(

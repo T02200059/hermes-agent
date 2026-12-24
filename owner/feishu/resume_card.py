@@ -22,6 +22,7 @@ state — group members must not impersonate the card owner (IDOR).
 from __future__ import annotations
 
 import logging
+import shlex
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -38,24 +39,30 @@ def build_resume_card(
     sessions: list[dict[str, Any]],
     session_key: str,
     source_dict: dict[str, Any] | None = None,
+    allow_all: bool = False,
 ) -> dict[str, Any]:
     """Build the interactive card for /resume.
 
     Args:
         header_text: Translated header text from gateway i18n
-        sessions: 1-10 titled sessions to list (each: id/title/preview)
+        sessions: 1-10 resumable sessions to list (each: id/title/preview).
+            Current-session rows (``is_current_session=True``) are excluded so
+            card numbering matches ``_resolve_resume_target`` picks.
         session_key: Current session key for correlation/debugging
         source_dict: Serialized SessionSource for button callback to reuse
             (avoids reconstruction errors in card-action context)
+        allow_all: Whether the listing was opened with ``/resume all``
 
     Returns:
         Feishu v2-schema card dict ready to send via send_card_via_rest.
     """
+    pickable = [s for s in sessions if not s.get("is_current_session")]
+
     # Markdown content keeps the full session list visible on mobile
     # (button labels are just digits, list text holds the full preview).
     content_lines = [header_text]
-    for idx, s in enumerate(sessions, start=1):
-        title = s["title"]
+    for idx, s in enumerate(pickable, start=1):
+        title = str(s.get("title") or s.get("id") or "—")
         preview = s.get("preview", "")[:40]
         preview_part = (
             t("gateway.resume.list_preview_suffix", preview=preview)
@@ -80,26 +87,35 @@ def build_resume_card(
     # this capability". `column_set` is the supported way to lay out multiple
     # buttons in one row in v2.
     def _btn(idx: int) -> dict[str, Any]:
-        # Click callback has no session list — stash title for the frozen card.
+        # Click callback has no session list — stash id & title for exact
+        # dispatch (immune to index drift) and frozen card rendering.
         title = ""
-        if 1 <= idx <= len(sessions):
-            title = str(sessions[idx - 1].get("title") or "")
+        target_session_id = ""
+        if 1 <= idx <= len(pickable):
+            row = pickable[idx - 1]
+            title = str(row.get("title") or row.get("id") or "")
+            target_session_id = str(row.get("id") or "").strip()
+        value: dict[str, Any] = {
+            "hermes_action": "resume_select",
+            "resume_index": idx,
+            "session_key": session_key,
+            "session_title": title,
+            # Stash source_dict so button callback can reconstruct
+            # SessionSource without guessing chat_type / user_id.
+            "source_dict": source_dict or {},
+        }
+        if target_session_id:
+            value["session_id"] = target_session_id
+        if allow_all:
+            value["allow_all"] = True
         return {
             "tag": "button",
             "text": {"tag": "plain_text", "content": str(idx)},
             "type": "primary" if idx == 1 else "default",
-            "value": {
-                "hermes_action": "resume_select",
-                "resume_index": idx,
-                "session_key": session_key,
-                "session_title": title,
-                # Stash source_dict so button callback can reconstruct
-                # SessionSource without guessing chat_type / user_id.
-                "source_dict": source_dict or {},
-            },
+            "value": value,
         }
 
-    total = len(sessions)
+    total = len(pickable)
     current_row: list[dict[str, Any]] = []
     for idx in range(1, total + 1):
         current_row.append(_btn(idx))
@@ -152,6 +168,7 @@ async def try_send_resume_card_list(
     titled_sessions: list[Any],
     session_key: str,
     header_text: str,
+    allow_all: bool = False,
 ) -> str:
     """Feishu-specific path for /resume list: send an interactive number card.
 
@@ -166,13 +183,19 @@ async def try_send_resume_card_list(
     if not adapter or not hasattr(adapter, "send_resume_card"):
         raise RuntimeError("Feishu adapter does not support resume card")
 
+    # Exclude the active session so card button 1..N matches _resolve_resume_target's
+    # non-current picks (and never displays an unnamed /new session as #1).
+    pickable = [s for s in titled_sessions if not s.get("is_current_session")]
+    if not pickable:
+        raise ValueError("No resumable sessions available for card")
+
     card_sessions = [
         {
             "id": s.get("id"),
-            "title": s.get("title"),
+            "title": s.get("title") or s.get("id") or "—",
             "preview": s.get("preview", ""),
         }
-        for s in titled_sessions[:10]
+        for s in pickable[:10]
     ]
 
     # send_card_via_rest needs chat_type + open_id to compute receive_id_type
@@ -185,14 +208,17 @@ async def try_send_resume_card_list(
     elif source.user_id_alt:
         metadata["open_id"] = source.user_id_alt
 
-    await adapter.send_resume_card(
-        chat_id=source.chat_id,
-        header_text=header_text,
-        sessions=card_sessions,
-        session_key=session_key,
-        source_dict=source.to_dict(),
-        metadata=metadata,
-    )
+    send_kwargs: dict[str, Any] = {
+        "chat_id": source.chat_id,
+        "header_text": header_text,
+        "sessions": card_sessions,
+        "session_key": session_key,
+        "source_dict": source.to_dict(),
+        "metadata": metadata,
+    }
+    if allow_all:
+        send_kwargs["allow_all"] = True
+    await adapter.send_resume_card(**send_kwargs)
     # Card path delivered (or already fell back to plain text inside the helper).
     return ""
 
@@ -206,6 +232,7 @@ async def send_resume_card(
     session_key: str,
     source_dict: dict[str, Any] | None = None,
     metadata: dict[str, Any] | None = None,
+    allow_all: bool = False,
 ) -> SendResult:
     """Send the /resume interactive card; fall back to plain text on failure.
 
@@ -219,12 +246,15 @@ async def send_resume_card(
 
     from owner.feishu.card_sender import send_card_via_rest
 
+    pickable = [s for s in sessions if not s.get("is_current_session")]
+
     try:
         card = build_resume_card(
             header_text=header_text,
-            sessions=sessions,
+            sessions=pickable,
             session_key=session_key,
             source_dict=source_dict,
+            allow_all=allow_all,
         )
         result = await send_card_via_rest(adapter, chat_id, card, metadata)
         if result.success:
@@ -232,7 +262,7 @@ async def send_resume_card(
                 "[Feishu card] resume sent OK chat_id=%s message_id=%s sessions=%d",
                 chat_id,
                 result.message_id or "(none)",
-                len(sessions or []),
+                len(pickable),
             )
             return result
         logger.info(
@@ -246,7 +276,7 @@ async def send_resume_card(
         )
 
     # Plain-text fallback path (also reached when card build/send raised).
-    plain_text = _build_plain_text(header_text, sessions)
+    plain_text = _build_plain_text(header_text, pickable)
     try:
         await adapter.send(chat_id=chat_id, content=plain_text, metadata=metadata)
         # Card path failed but text fallback succeeded — caller can treat as delivered.
@@ -260,7 +290,7 @@ def _build_plain_text(header_text: str, sessions: list[dict[str, Any]]) -> str:
     """Plain-text version of the resume list (used as card fallback)."""
     lines = [header_text]
     for idx, s in enumerate(sessions, start=1):
-        title = s["title"]
+        title = str(s.get("title") or s.get("id") or "—")
         preview = s.get("preview", "")[:40]
         preview_part = (
             t("gateway.resume.list_preview_suffix", preview=preview)
@@ -398,8 +428,18 @@ def handle_resume_card_action(
     """
     resume_index = action_value.get("resume_index")
     session_title = str(action_value.get("session_title") or "")
-    if resume_index is None:
+    target_session_id = str(action_value.get("session_id") or "").strip()
+    allow_all = bool(action_value.get("allow_all"))
+    if resume_index is None and not target_session_id:
         return adapter._card_response()
+
+    logger.info(
+        "[Feishu card] resume click index=%s session_id=%s title=%r allow_all=%s",
+        resume_index,
+        target_session_id or "(index-fallback)",
+        session_title,
+        allow_all,
+    )
 
     try:
         idx_int = int(resume_index)
@@ -470,13 +510,16 @@ def handle_resume_card_action(
     except Exception:
         user_name = operator_id or "用户"
 
+    cmd_target = shlex.quote(target_session_id) if target_session_id else str(resume_index)
+    resume_cmd = f"/resume all {cmd_target}" if allow_all else f"/resume {cmd_target}"
+
     async def _dispatch() -> None:
         try:
             from datetime import datetime
             from gateway.platforms.base import MessageEvent, MessageType
 
             synthetic_event = MessageEvent(
-                text=f"/resume {resume_index}",
+                text=resume_cmd,
                 message_type=MessageType.COMMAND,
                 source=source,
                 raw_message=None,
