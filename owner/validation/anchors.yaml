@@ -42,3 +42,7 @@ anchors:
   - id: force-approval-core
     file: owner/approval/force_approval.py
     note: 强制人工审批规则引擎（overlay.yaml force_approval：SSH 远程重启、IP 网段管控、自定义脚本规则）
+
+  - id: chat-egress-redaction-policy
+    file: owner/security/chat_egress_redaction.py
+    note: C36 聊天出站脱敏热开关（overlay.yaml security.redact_chat_egress）

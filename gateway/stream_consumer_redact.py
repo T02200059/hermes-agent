@@ -251,6 +251,11 @@ def redact_settled(text: str, redacted_prefix: str, *, done: bool) -> tuple[str,
     """Redact ``text`` up to its settled boundary (all of it when ``done``); returns the new text
     and where its settled part ends. ``redacted_prefix`` is the settled part returned last time:
     while ``text`` still starts with it, only the new text plus a bounded lookback is redacted."""
+    # [owner] C36: skip holdback & incremental redaction when chat-egress redaction is disabled.
+    from owner.security.chat_egress_redaction import chat_egress_redaction_enabled
+
+    if not chat_egress_redaction_enabled():
+        return text, len(text)
     upto = len(redacted_prefix) if text.startswith(redacted_prefix) else 0
     # Monotonic: once settled, text stays settled. A hold rule that fires on a later character
     # (``https://a`` may start ``am_…``) only holds what follows, so frames stay prefix-stable.

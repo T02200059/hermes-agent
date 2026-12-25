@@ -37,6 +37,11 @@ def chat_keeps_phone_numbers() -> bool:
 
 def redact_for_chat_egress(text: str) -> str:
     """``redact_for_egress`` for text sent to a chat platform, honouring the phone-number opt-in."""
+    # [owner] C36: overlay.yaml `security.redact_chat_egress: false` skips chat-egress redaction.
+    from owner.security.chat_egress_redaction import chat_egress_redaction_enabled
+
+    if not chat_egress_redaction_enabled():
+        return str(text or "")
     return redact_for_egress(text, keep_phone_numbers=chat_keeps_phone_numbers())
 
 

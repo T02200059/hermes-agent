@@ -10,6 +10,14 @@
 # feishu_card.split_* / notice_titles 等）。缺省行为见各模块 DEFAULTS。
 # 本机不写 fleet_profiles / user_routing（留给 C05b）。
 
+# ── C36 聊天出站脱敏控制 ────────────────────────────────────────────────────
+# 逻辑模块：owner/security/chat_egress_redaction.py（热生效：mtime + 60s TTL）。
+# 上游 redact_for_chat_egress() 硬编码 force=True，忽略 config.yaml 的 security.redact_secrets: false。
+# 设为 false 时，发往聊天平台（飞书等）的最终回复、流式输出与状态通知跳过出站脱敏；
+# 设为 true 或删除本项时恢复上游强制脱敏（memory / 遥测 / A2A 等非聊天通道不受影响）。
+security:
+  redact_chat_egress: false
+
 # ── 强制人工审批规则（跳过 Smart LLM，无视 /yolo 与 approvals.mode: off） ─────
 # 逻辑模块：owner/approval/force_approval.py；修改本节可热生效（mtime + 60s TTL）。
 force_approval:
