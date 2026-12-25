@@ -14,6 +14,10 @@ FeishuAdapter)`` 动态子类 + 替换 ``platform_registry`` 的 ``adapter_facto
 - bot menu：``_on_bot_menu_event`` 入口，并在 ``_build_event_handler`` 里通过
   构建器代理补挂 ``register_p2_application_bot_menu_v6``（SDK 无该 API 时跳过）。
 - DP1：``_resolve_channel_prompt`` 恒返回 ``None``，维持频道级 channel_prompts 关闭。
+- C12-at-all（方案 B）：覆写 ``_mentions_self`` 与 ``_admit``，受 ``overlay.yaml`` 中
+  ``feishu.ignore_at_all``（默认 ``True``，热生效）控制；开启时任何群聊（含
+  ``require_mention=False`` 免 @ 群/话题）只要消息包含 ``@_all`` 且未显式 @ 机器人，
+  一律拒绝。
 """
 
 from __future__ import annotations
@@ -219,6 +223,81 @@ class OwnerCardsMixin:
 
     # ── DP1：关闭插件自带的 channel_prompts ──────────────────────────────
     def _resolve_channel_prompt(self, chat_id: str, parent_id: Optional[str] = None) -> Optional[str]:
+        return None
+
+    # ── C12-at-all（方案 B）：群聊忽略 @所有人（@_all）─────────────────────
+    @staticmethod
+    def _ignore_at_all_enabled() -> bool:
+        """读取 overlay.yaml 中 ``feishu.ignore_at_all``（默认 True，热加载、fail-open）。"""
+        try:
+            from owner.patch_config import load_owner_config
+
+            feishu_cfg = load_owner_config().get("feishu")
+            if isinstance(feishu_cfg, dict) and "ignore_at_all" in feishu_cfg:
+                val = feishu_cfg["ignore_at_all"]
+                if isinstance(val, bool):
+                    return val
+                if isinstance(val, str):
+                    low = val.strip().lower()
+                    if low in {"false", "0", "no", "off"}:
+                        return False
+                    if low in {"true", "1", "yes", "on"}:
+                        return True
+                return bool(val)
+        except Exception:
+            pass
+        return True
+
+    @staticmethod
+    def _message_has_at_all(message: Any) -> bool:
+        """判断飞书入站消息是否包含 @所有人（文本/post 占位符 ``@_all`` 或 mentions key）。"""
+        raw_content = getattr(message, "content", "") or ""
+        if isinstance(raw_content, str) and "@_all" in raw_content:
+            return True
+        for mention in getattr(message, "mentions", None) or []:
+            if str(getattr(mention, "key", "") or "") == "@_all":
+                return True
+        return False
+
+    def _mentions_self(self, message: Any) -> bool:
+        """C12-at-all：开启 ``ignore_at_all`` 时，不把 ``@_all`` 当作提到机器人。"""
+        if not self._ignore_at_all_enabled():
+            return super()._mentions_self(message)
+        raw_content = getattr(message, "content", "") or ""
+        mentions = [
+            m
+            for m in (getattr(message, "mentions", None) or [])
+            if str(getattr(m, "key", "") or "") != "@_all"
+        ]
+        if mentions and self._message_mentions_bot(mentions):
+            return True
+        normalized = self._normalize(
+            getattr(message, "message_type", "") or "",
+            raw_content,
+            getattr(message, "mentions", None),
+        )
+        return self._post_mentions_bot(normalized.mentions)
+
+    def _admit(
+        self,
+        sender: Any,
+        message: Any,
+        *,
+        require_mention: Optional[bool] = None,
+    ) -> Optional[Any]:
+        """C12-at-all（方案 B）：任何群聊（含 ``require_mention=False`` 免 @ 群/话题），
+        只要消息包含 ``@_all`` 且未显式 @ 机器人，一律拒绝。"""
+        reason = super()._admit(sender, message, require_mention=require_mention)
+        if reason is not None:
+            return reason
+        is_group = getattr(message, "chat_type", "p2p") != "p2p"
+        if (
+            is_group
+            and self._ignore_at_all_enabled()
+            and self._message_has_at_all(message)
+            and not self._mentions_self(message)
+        ):
+            return "at_all_ignored"
         return None
 
     # ── 卡片发送入口（薄委托到 owner.feishu.*）───────────────────────────

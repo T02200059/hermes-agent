@@ -66,6 +66,8 @@ feishu_card:
 
 # ── 飞书行为 ────────────────────────────────────────────────────────────────
 feishu:
+  # C12-at-all（方案 B）：群聊忽略 @所有人（含免 @ 群），仅响应显式 @机器人；设为 false 恢复上游行为（热生效）
+  ignore_at_all: true
   # C09 skill_manage 写审批门（默认关；chat_id 来自旧树迁移）
   skill_approval:
     enabled: false
