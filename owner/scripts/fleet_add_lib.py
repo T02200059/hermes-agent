@@ -66,6 +66,19 @@ DEFAULT_ANSIBLE_TMPFS = "/root/.ansible/cp"
 # Profile containers mount HERMES_HOME at /root/.hermes (per-profile dir), so
 # the fleet overlay is bind-mounted here and advertised via HERMES_OVERLAY_PATH.
 DEFAULT_OVERLAY_CONTAINER = "/etc/hermes/overlay.yaml"
+# v3 外部插件种子：feishu/qqbot/openviking 等从 Hub plugins/ 种子到 profiles/<uid>/plugins/，
+# image-hub 统一建指向容器内只读代码仓 owner/image_hub 的软链。
+DEFAULT_IMAGE_HUB_CONTAINER = f"{DEFAULT_CODE_CONTAINER}/owner/image_hub"
+IMAGE_HUB_PLUGIN_NAME = "image-hub"
+DEFAULT_PLUGIN_METADATA_FILE = ".install-metadata.json"
+_PLUGIN_COPY_SKIP_NAMES = frozenset(
+    {
+        ".install-metadata.json.lock",
+        "__pycache__",
+        ".DS_Store",
+        ".git",
+    }
+)
 
 _PORT_IN_URL = re.compile(r":(\d+)(?:/|$)")
 
@@ -501,10 +514,19 @@ def build_seed_plan(
     compose_file: str,
     port: int,
     compose_link: str = "",
+    hub_home: str = DEFAULT_HUB_HOME,
+    code_dir: str = DEFAULT_CODE_DIR,
+    plugins_source_dir: Optional[str] = None,
 ) -> dict[str, Any]:
-    """O3 种子计划：profiles 目录骨架 + 可选最小 config/.env（无真密钥）。"""
+    """O3 种子计划：profiles 目录骨架 + 可选最小 config/.env + v3 外部插件种子（无真密钥）。"""
     hermes = hermes_dir.rstrip("/")
     home = home_dir.rstrip("/")
+    resolved_plugins_src = (
+        plugins_source_dir.rstrip("/")
+        if plugins_source_dir
+        else f"{hub_home.rstrip('/')}/plugins"
+    )
+    image_hub_host_src = f"{code_dir.rstrip('/')}/owner/image_hub"
     files: list[dict[str, Any]] = [
         {
             "path": f"{hermes}/config.yaml",
@@ -544,9 +566,25 @@ def build_seed_plan(
             hermes,
             f"{hermes}/memories",
             f"{hermes}/logs",
+            f"{hermes}/plugins",
             f"{home}",
         ],
         "files": files,
+        "plugins": {
+            "source_dir": resolved_plugins_src,
+            "target_dir": f"{hermes}/plugins",
+            "metadata_file": DEFAULT_PLUGIN_METADATA_FILE,
+            "image_hub_symlink": {
+                "name": IMAGE_HUB_PLUGIN_NAME,
+                "target": DEFAULT_IMAGE_HUB_CONTAINER,
+                "host_source": image_hub_host_src,
+            },
+            "note": (
+                "v3 外部插件（feishu/qqbot/openviking 等）与 .install-metadata.json "
+                "从 Hub plugins/ 种子（仅补缺不覆盖，跳过 lock/__pycache__）；"
+                f"image-hub 建指向容器内 {DEFAULT_IMAGE_HUB_CONTAINER} 的软链。"
+            ),
+        },
         "host_commands": [
             {
                 "step": "useradd",
@@ -564,16 +602,127 @@ def build_seed_plan(
             },
             {
                 "step": "mkdir_profile",
-                "cmd": f"mkdir -p {hermes}/memories {hermes}/logs",
+                "cmd": f"mkdir -p {hermes}/memories {hermes}/logs {hermes}/plugins",
                 "phase": "O3",
             },
         ],
         "port": port,
         "notes": [
             "增量新人种子；存量 /home/.../.hermes → profiles/ rsync 另开 Ops",
+            "v3 外部插件与 .install-metadata.json 由 O3 从 Hub plugins/ 补缺种子；image-hub 建软链",
             "Mac 无 useradd：apply-host 标 unsupported，只写目录+compose",
         ],
     }
+
+
+def seed_profile_plugins(
+    *,
+    source_dir: Path,
+    target_dir: Path,
+    image_hub_target: str = DEFAULT_IMAGE_HUB_CONTAINER,
+    image_hub_host_source: Optional[Path] = None,
+) -> dict[str, Any]:
+    """O3：把 Hub 的 v3 外部插件与 ``.install-metadata.json`` 补缺种子到新 profile。
+
+    - 仅补缺、不覆盖目标已存在的插件或 metadata 文件（幂等）。
+    - 跳过 ``.install-metadata.json.lock``、``__pycache__``、``*.pyc``、``.DS_Store``、``.git``。
+    - ``image-hub`` 统一建指向容器内 ``/data/hermes/hermes-agent/owner/image_hub`` 的软链，
+      不复制 Hub 的旧实体目录。
+    - 若 ``source_dir`` 不存在，优雅降级返回 warning（不阻断单测/冷环境）。
+    """
+    target_dir.mkdir(parents=True, exist_ok=True)
+    result: dict[str, Any] = {
+        "source_dir": str(source_dir),
+        "target_dir": str(target_dir),
+        "source_status": "ok",
+        "copied": [],
+        "skipped": [],
+        "metadata": {"file": DEFAULT_PLUGIN_METADATA_FILE, "copied": False},
+        "image_hub": {
+            "name": IMAGE_HUB_PLUGIN_NAME,
+            "path": str(target_dir / IMAGE_HUB_PLUGIN_NAME),
+            "target": image_hub_target,
+            "created": False,
+        },
+        "warnings": [],
+    }
+
+    has_source_dir = source_dir.is_dir()
+    same_dir = False
+    if has_source_dir:
+        try:
+            same_dir = source_dir.resolve() == target_dir.resolve()
+        except OSError:
+            same_dir = False
+
+    if not has_source_dir:
+        result["source_status"] = "missing_source"
+        result["warnings"].append(
+            f"未找到 Hub 插件源目录 {source_dir}；v3 容器启动前需手工补齐外部插件"
+            "（feishu/qqbot/openviking 等与 .install-metadata.json）"
+        )
+    elif same_dir:
+        result["source_status"] = "same_as_target"
+    else:
+        meta_src = source_dir / DEFAULT_PLUGIN_METADATA_FILE
+        meta_dst = target_dir / DEFAULT_PLUGIN_METADATA_FILE
+        if meta_src.is_file():
+            if not meta_dst.exists() and not meta_dst.is_symlink():
+                shutil.copy2(meta_src, meta_dst)
+                result["metadata"]["copied"] = True
+            else:
+                result["metadata"]["skipped"] = "already_exists"
+        else:
+            result["metadata"]["skipped"] = "source_missing"
+
+        ignore_fn = shutil.ignore_patterns(
+            "__pycache__",
+            "*.pyc",
+            "*.pyo",
+            ".DS_Store",
+            "*.lock",
+            ".git",
+        )
+        for entry in sorted(source_dir.iterdir(), key=lambda p: p.name):
+            name = entry.name
+            if (
+                name in _PLUGIN_COPY_SKIP_NAMES
+                or name == DEFAULT_PLUGIN_METADATA_FILE
+                or name == IMAGE_HUB_PLUGIN_NAME
+                or name.endswith((".pyc", ".pyo", ".lock"))
+            ):
+                continue
+            dst = target_dir / name
+            if dst.exists() or dst.is_symlink():
+                result["skipped"].append({"name": name, "reason": "already_exists"})
+                continue
+            if entry.is_symlink():
+                os.symlink(os.readlink(entry), dst)
+                result["copied"].append({"name": name, "kind": "symlink"})
+            elif entry.is_dir():
+                shutil.copytree(entry, dst, symlinks=True, ignore=ignore_fn)
+                result["copied"].append({"name": name, "kind": "dir"})
+
+    # image-hub 软链：与现网子容器一致，指向容器内只读代码仓 owner/image_hub
+    img_dst = target_dir / IMAGE_HUB_PLUGIN_NAME
+    if img_dst.exists() or img_dst.is_symlink():
+        result["image_hub"]["skipped"] = "already_exists"
+    else:
+        has_img_source = (
+            (has_source_dir and (
+                (source_dir / IMAGE_HUB_PLUGIN_NAME).exists()
+                or (source_dir / IMAGE_HUB_PLUGIN_NAME).is_symlink()
+            ))
+            or (image_hub_host_source is not None and image_hub_host_source.is_dir())
+            or Path(image_hub_target).is_dir()
+        )
+        if has_img_source:
+            os.symlink(image_hub_target, img_dst)
+            result["image_hub"]["created"] = True
+        else:
+            result["image_hub"]["skipped"] = "source_missing"
+
+    return result
 
 
 def minimal_profile_config_yaml() -> str:
@@ -1059,6 +1208,7 @@ def plan_fleet_add(
     hub_home: str = DEFAULT_HUB_HOME,
     hub_allow_all: bool = False,
     compose_file: Optional[str] = None,
+    plugins_source_dir: Optional[str] = None,
     port_base: int = DEFAULT_PORT_BASE,
     port_ceiling: int = DEFAULT_PORT_CEILING,
 ) -> dict[str, Any]:
@@ -1085,6 +1235,8 @@ def plan_fleet_add(
     validate_host_path(venv_dir, field="venv_dir")
     if compose_file:
         validate_host_path(compose_file, field="compose_file")
+    if plugins_source_dir:
+        validate_host_path(plugins_source_dir, field="plugins_source_dir")
 
     oids = _normalize_ids(open_ids)
     tids = _normalize_ids(tenant_user_ids)
@@ -1167,6 +1319,9 @@ def plan_fleet_add(
         compose_file=resolved_compose_file,
         port=port,
         compose_link=resolved_compose_link,
+        hub_home=hub_home,
+        code_dir=code_dir,
+        plugins_source_dir=plugins_source_dir,
     )
     allowlist = build_allowlist_plan(
         ldap_uid=uid,
@@ -1923,9 +2078,37 @@ def apply_fleet_add_host(
         compose_link = validate_host_path(compose_link, field="plan.compose_link")
     for i, d in enumerate(dirs):
         validate_host_path(d, field=f"plan.seed.directories[{i}]")
+    plugins_plan = seed.get("plugins") if isinstance(seed.get("plugins"), dict) else None
+    plugins_src_path: Optional[str] = None
+    plugins_dst_path: Optional[str] = None
+    image_hub_target = DEFAULT_IMAGE_HUB_CONTAINER
+    image_hub_host_src: Optional[str] = None
+    if plugins_plan:
+        if plugins_plan.get("source_dir"):
+            plugins_src_path = validate_host_path(
+                plugins_plan["source_dir"], field="plan.seed.plugins.source_dir"
+            )
+        if plugins_plan.get("target_dir"):
+            plugins_dst_path = validate_host_path(
+                plugins_plan["target_dir"], field="plan.seed.plugins.target_dir"
+            )
+        img_cfg = plugins_plan.get("image_hub_symlink")
+        if isinstance(img_cfg, dict):
+            if img_cfg.get("target"):
+                image_hub_target = validate_host_path(
+                    img_cfg["target"],
+                    field="plan.seed.plugins.image_hub_symlink.target",
+                )
+            if img_cfg.get("host_source"):
+                image_hub_host_src = validate_host_path(
+                    img_cfg["host_source"],
+                    field="plan.seed.plugins.image_hub_symlink.host_source",
+                )
     paths_to_check = [Path(compose_file), *[Path(d) for d in dirs]]
     if compose_link:
         paths_to_check.append(Path(compose_link))
+    if plugins_dst_path:
+        paths_to_check.append(Path(plugins_dst_path))
     # 也检查 person_card docker paths
     person = plan.get("person_card") or {}
     docker = person.get("docker") if isinstance(person, dict) else {}
@@ -1963,7 +2146,9 @@ def apply_fleet_add_host(
         hermes_dir = str(docker.get("hermes_dir") or "")
     if not hermes_dir:
         for d in dirs:
-            if "/profiles/" in d.replace("\\", "/") and not d.rstrip("/").endswith(("memories", "logs")):
+            if "/profiles/" in d.replace("\\", "/") and not d.rstrip("/").endswith(
+                ("memories", "logs", "plugins")
+            ):
                 # 取最短的 profiles 路径当 hermes_dir
                 if not hermes_dir or len(d) < len(hermes_dir):
                     hermes_dir = d
@@ -2012,6 +2197,22 @@ def apply_fleet_add_host(
                     "skipped": "already_exists",
                 }
             )
+
+    # v3 外部插件 + image-hub 软链种子（幂等补缺，不覆盖已有）
+    plugins_result: Optional[dict[str, Any]] = None
+    if hermes_dir or plugins_dst_path:
+        resolved_dst = Path(plugins_dst_path) if plugins_dst_path else (Path(hermes_dir) / "plugins")
+        resolved_src = (
+            Path(plugins_src_path)
+            if plugins_src_path
+            else (Path(DEFAULT_HUB_HOME) / "plugins")
+        )
+        plugins_result = seed_profile_plugins(
+            source_dir=resolved_src,
+            target_dir=resolved_dst,
+            image_hub_target=image_hub_target,
+            image_hub_host_source=Path(image_hub_host_src) if image_hub_host_src else None,
+        )
 
     # compose 实体
     compose_p = Path(compose_file)
@@ -2162,6 +2363,14 @@ def apply_fleet_add_host(
     for w in written:
         if w.get("kind") in ("minimal_config", "dotenv_stub") and w.get("created"):
             rollback.append(f"  rm -f {w['path']}")
+    if plugins_result and (
+        plugins_result.get("copied")
+        or (plugins_result.get("metadata") or {}).get("copied")
+        or (plugins_result.get("image_hub") or {}).get("created")
+    ):
+        rollback.append(
+            f"  # 本次种子 plugins（确认无自定义插件后）: rm -rf {plugins_result['target_dir']}"
+        )
     rollback.append(
         "  # useradd：若曾 --run-useradd 成功，需运维审慎 userdel（本工具不自动删用户）"
     )
@@ -2175,13 +2384,14 @@ def apply_fleet_add_host(
         "stamp": st,
         "created_directories": created_dirs,
         "written": written,
+        "plugins": plugins_result,
         "backups": backups,
         "useradd": useradd_result,
         "compose_file": str(compose_p),
         "compose_link": compose_link or None,
         "rollback": rollback,
         "notes": [
-            "O3 已种子目录 + 三层 compose 文件；未 docker up（O4）",
+            "O3 已种子目录 + v3 外部插件 + 三层 compose 文件；未 docker up（O4）",
             "useradd 默认跳过；Linux 需 --run-useradd；Mac 为 unsupported",
             "禁止把真实密钥写入 compose / 种子模板",
         ],
@@ -2210,6 +2420,10 @@ def format_host_apply_text(result: Mapping[str, Any]) -> str:
     lines.append("## 已写文件")
     lines.append(json.dumps(result.get("written"), ensure_ascii=False, indent=2))
     lines.append("")
+    if result.get("plugins") is not None:
+        lines.append("## plugins 种子")
+        lines.append(json.dumps(result.get("plugins"), ensure_ascii=False, indent=2))
+        lines.append("")
     lines.append("## useradd")
     lines.append(json.dumps(result.get("useradd"), ensure_ascii=False, indent=2))
     lines.append("")

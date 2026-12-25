@@ -438,3 +438,21 @@ def test_cli_fixture_dry_run_still_allowed(staged, capsys):
     # dry-run 零写盘
     assert staged["overlay_path"].read_bytes() == before
     assert not staged["compose_file"].exists()
+
+
+def test_apply_o3_rejects_tampered_plugins_paths(fixture_overlay, staged):
+    plan = _plan(fixture_overlay, staged)
+    bad_src = copy.deepcopy(plan)
+    bad_src["seed"]["plugins"]["source_dir"] = "/tmp/p; rm -rf /"
+    with pytest.raises(FleetAddError, match="plugins.source_dir"):
+        apply_fleet_add_host(bad_src, stamp="pinj1", mock_useradd=True)
+
+    bad_dst = copy.deepcopy(plan)
+    bad_dst["seed"]["plugins"]["target_dir"] = "/tmp/`pwn`/plugins"
+    with pytest.raises(FleetAddError, match="plugins.target_dir"):
+        apply_fleet_add_host(bad_dst, stamp="pinj2", mock_useradd=True)
+
+    bad_img = copy.deepcopy(plan)
+    bad_img["seed"]["plugins"]["image_hub_symlink"]["target"] = "/data/$(id)/image_hub"
+    with pytest.raises(FleetAddError, match="image_hub_symlink.target"):
+        apply_fleet_add_host(bad_img, stamp="pinj3", mock_useradd=True)

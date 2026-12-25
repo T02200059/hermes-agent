@@ -146,6 +146,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="O3 compose 实体路径（默认 <hermes-dir>/docker-compose.yml；并在 <hermes-root>/compose/docker-compose.fleet-<uid>.yml 建软链）",
     )
     p.add_argument(
+        "--plugins-source",
+        default="",
+        help="O3 外部插件源目录（默认 <hub-home>/plugins；用于种子 feishu/openviking 等与 .install-metadata.json）",
+    )
+    p.add_argument(
         "--hub-allow-all",
         action="store_true",
         help=(
@@ -265,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
             hub_home=args.hub_home or DEFAULT_HUB_HOME,
             hub_allow_all=args.hub_allow_all,
             compose_file=args.compose_file or None,
+            plugins_source_dir=args.plugins_source or None,
         )
     except FleetAddError as exc:
         print(f"错误: {exc}", file=sys.stderr)

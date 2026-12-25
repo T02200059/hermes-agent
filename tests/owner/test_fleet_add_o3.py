@@ -297,3 +297,62 @@ def test_host_useradd_support_reports_platform():
     info = host_useradd_support()
     assert "system" in info
     assert info["status"] in {"unsupported", "available"}
+
+
+def test_apply_host_seeds_v3_plugins_and_image_hub_symlink(fixture_overlay, staged):
+    """v3 O3：从 Hub plugins/ 拷贝锁定版外部插件与 .install-metadata.json，
+    跳过 lock/__pycache__，并将 image-hub 建为指向容器内代码仓 owner/image_hub 的软链。
+    """
+    hub_plugins = staged["tmp_path"] / "hub" / "plugins"
+    (hub_plugins / "feishu" / "__pycache__").mkdir(parents=True)
+    (hub_plugins / "feishu" / "adapter.py").write_text("# feishu\n", encoding="utf-8")
+    (hub_plugins / "feishu" / "__pycache__" / "adapter.cpython-314.pyc").write_bytes(b"pyc")
+    (hub_plugins / "openviking").mkdir(parents=True)
+    (hub_plugins / "openviking" / "plugin.yaml").write_text("name: openviking\n", encoding="utf-8")
+    # Hub 上的旧实体 image-hub 目录：O3 不应整目录拷贝，而应建指向容器内 owner/image_hub 的软链
+    (hub_plugins / "image-hub").mkdir(parents=True)
+    (hub_plugins / "image-hub" / "stale.txt").write_text("old", encoding="utf-8")
+    (hub_plugins / ".install-metadata.json").write_text('{"feishu": {"pinned": true}}', encoding="utf-8")
+    (hub_plugins / ".install-metadata.json.lock").write_text("", encoding="utf-8")
+    (staged["code_dir"] / "owner" / "image_hub").mkdir(parents=True)
+
+    plan = _plan(fixture_overlay, staged)
+    assert str(staged["hermes_dir"] / "plugins") in plan["seed"]["directories"]
+    assert plan["seed"]["plugins"]["source_dir"] == str(hub_plugins)
+
+    result = apply_fleet_add_host(plan, stamp="plug1", mock_useradd=True)
+    plug_res = result["plugins"]
+    assert plug_res["source_status"] == "ok"
+    assert plug_res["metadata"]["copied"] is True
+    assert {c["name"] for c in plug_res["copied"]} == {"feishu", "openviking"}
+    assert plug_res["image_hub"]["created"] is True
+
+    dst_plugins = staged["hermes_dir"] / "plugins"
+    assert (dst_plugins / "feishu" / "adapter.py").is_file()
+    assert not (dst_plugins / "feishu" / "__pycache__").exists()
+    assert (dst_plugins / "openviking" / "plugin.yaml").is_file()
+    assert (dst_plugins / ".install-metadata.json").read_text(encoding="utf-8") == '{"feishu": {"pinned": true}}'
+    assert not (dst_plugins / ".install-metadata.json.lock").exists()
+    img_link = dst_plugins / "image-hub"
+    assert img_link.is_symlink()
+    assert os.readlink(img_link) == "/data/hermes/hermes-agent/owner/image_hub"
+
+    # 幂等性：修改已有插件与 metadata 后二次执行，不得覆盖
+    (dst_plugins / "feishu" / "adapter.py").write_text("# custom\n", encoding="utf-8")
+    (dst_plugins / ".install-metadata.json").write_text('{"custom": true}', encoding="utf-8")
+    result2 = apply_fleet_add_host(plan, stamp="plug2", mock_useradd=True)
+    assert (dst_plugins / "feishu" / "adapter.py").read_text(encoding="utf-8") == "# custom\n"
+    assert (dst_plugins / ".install-metadata.json").read_text(encoding="utf-8") == '{"custom": true}'
+    assert result2["plugins"]["metadata"]["skipped"] == "already_exists"
+    assert result2["plugins"]["image_hub"]["skipped"] == "already_exists"
+    assert {s["name"] for s in result2["plugins"]["skipped"]} == {"feishu", "openviking"}
+
+
+def test_apply_host_missing_plugins_source_warns_without_failing(fixture_overlay, staged):
+    """Hub plugins/ 源目录不存在时优雅降级并输出 warning，不阻断 O3。"""
+    plan = _plan(fixture_overlay, staged)
+    result = apply_fleet_add_host(plan, stamp="plug_miss", mock_useradd=True)
+    plug_res = result["plugins"]
+    assert plug_res["source_status"] == "missing_source"
+    assert plug_res["warnings"]
+    assert (staged["hermes_dir"] / "plugins").is_dir()
