@@ -494,6 +494,10 @@ def ensure_defaults(
     from pm.plugins_state import dependency_homes
 
     t0 = time.monotonic()
+    # [owner] 容器化子 profile 由宿主机维护默认插件，直接返回 skipped
+    from pm.install import _members_unobservable
+    if _members_unobservable():
+        return ENSURE_EXIT_SKIPPED, _ensure_payload("skipped", [], [], [], t0)
     budget = max(0.0, float(timeout))
     deadline = t0 + budget
     emit: Callable[[str], None] = say if say is not None else (lambda msg: print(msg, file=sys.stderr))

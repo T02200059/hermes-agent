@@ -696,6 +696,10 @@ def refresh_in_background() -> bool:
     re-marks the revision settled) without unsettling it first, so a start meanwhile still answers from the
     stale copy rather than waiting on this pass's lock. Skipped while a pass runs or after a recent failure
     (the backoff). Never waits."""
+    # [owner] 容器化子 profile 由宿主机统一维护默认插件，禁止容器内写 dependency_home_root()
+    from pm.install import _members_unobservable
+    if _members_unobservable():
+        return False
     from hermes_cli.memory_provider_migration import _failed_recently
     from pm.environments import dependency_home_root
     root = Path(dependency_home_root())
@@ -732,6 +736,10 @@ def spawn_install(home: Optional[Path] = None) -> bool:
     recently or an install pass is running now (it reports for this revision; a boot only asks that one
     runs). *home* (a profile just created; it must allow fetching) is a rescan request: a running pass
     scans again when it finishes cleanly. Never waits."""
+    # [owner] 容器化子 profile 由宿主机统一维护默认插件，禁止派生后台安装子进程
+    from pm.install import _members_unobservable
+    if _members_unobservable():
+        return False
     from hermes_cli.memory_provider_migration import _failed_recently
     from pm.environments import dependency_home_root
     # v0.23.6 processes cache hermes_cli._subprocess_compat at boot before reap_in_background existed.
@@ -818,6 +826,10 @@ def step_install_default_plugins() -> dict:
     """Boot-bootstrap step, never blocking startup on the network: owed until a pass reports every default
     settled for this revision AND recorded in every allowed home for the cached catalog's default set;
     when local files cannot prove settled (e.g. cache missing/expired), spawns the detached child."""
+    # [owner] 容器化子 profile 跳过默认插件自检与后台安装
+    from pm.install import _members_unobservable
+    if _members_unobservable():
+        return {"ok": True, "skipped": "supervised-profile-child"}
     from pm.environments import dependency_home_root
     from pm.plugins_state import dependency_homes
     try:

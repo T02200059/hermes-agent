@@ -49,20 +49,19 @@ DEFAULT_HERMES_ROOT = "/data/hermes"
 DEFAULT_HUB_HOME = "/data/hermes"  # Hub HERMES_HOME；.env 在此下
 # 容器内路径与现网一致：entrypoint-fleet.sh / facts.json 都按这些绝对路径解析。
 DEFAULT_CODE_CONTAINER = "/data/hermes/hermes-agent"
-DEFAULT_VENV_CONTAINER = "/data/hermes/hermes-agent/venv"
+DEFAULT_CACHE_CONTAINER = "/data/hermes/cache"
 DEFAULT_TOOLS_CONTAINER = "/data/hermes/tools"
 DEFAULT_INSTALLS_CONTAINER = "/data/hermes/installs"
 DEFAULT_ENTRYPOINT_CONTAINER = "/entrypoint.sh"
-DEFAULT_SQLITE_LIB_CONTAINER = "/usr/local/lib/libsqlite3.so.3.53.4"
+DEFAULT_INSPECT_SSH_CONTAINER = "/etc/hermes/inspect-ssh"
+DEFAULT_INSPECT_ANSIBLE_CFG_CONTAINER = "/etc/hermes/inspect-ssh/ansible.cfg"
 DEFAULT_COMPOSE_IMAGE = "hermes-profile:latest"
 DEFAULT_COMPOSE_FILENAME = "docker-compose.fleet-{uid}.yml"  # compose/ 下软链名
 DEFAULT_COMPOSE_ENTITY_NAME = "docker-compose.yml"  # profiles/<uid>/ 下实体
-# 容器内 OpenViking 连宿主机；13 份现网 compose 同值，非密钥。
+# 容器内 OpenViking 连宿主机；现网 compose 同值，非密钥。
 DEFAULT_OPENVIKING_ENDPOINT = "http://host.docker.internal:1933"
-# 现网运维卷（13 份 compose 共性；挂的是宿主机 root 的 ssh/ansible，不是用户家目录）。
-DEFAULT_HOST_SSH = "/root/.ssh"
-DEFAULT_HOST_ANSIBLE_CFG = "/root/.ansible.cfg"
-DEFAULT_ANSIBLE_TMPFS = "/root/.ansible/cp"
+# 独立只读内网巡检 SSH 密钥目录（不再叠挂宿主机 /root/.ssh，把 ~/.ssh 归还给各用户 /home/<uid>/.ssh）。
+DEFAULT_ANSIBLE_TMPFS = "/run/ansible-cp"
 # Profile containers mount HERMES_HOME at /root/.hermes (per-profile dir), so
 # the fleet overlay is bind-mounted here and advertised via HERMES_OVERLAY_PATH.
 DEFAULT_OVERLAY_CONTAINER = "/etc/hermes/overlay.yaml"
@@ -334,47 +333,43 @@ def build_compose_service_draft(
     hermes_root: str = DEFAULT_HERMES_ROOT,
     overlay_path: Optional[str] = None,
 ) -> dict[str, Any]:
-    """目标态 compose 服务草稿：与 node010 现网 13 份 YAML 同构。
+    """目标态 compose 服务草稿：全落盘、不怕重启/重建容器的三层叠挂架构。
 
-    挂载顺序（13 份共性）：先 home 再 ``.hermes``，再共用 ``tools`` / ``installs``，
-    代码/venv RO，运维卷（ssh / ansible.cfg / inventory / scripts / cron），
-    sqlite 修复库、``entrypoint-fleet.sh``、舰队 overlay RO。
-    宿主 tools/installs 取 ``{hermes_root}/tools|installs``，容器内固定
-    ``/data/hermes/tools|installs``，与 facts.json 及入口符号链接对齐。
+    挂载顺序：先 home→/root 再 profiles/<uid>→/root/.hermes（叠挂），
+    持久临时目录 tmp/<uid>→/tmp，共享 cache / tools(RO) / installs(RW) / 代码(RO)，
+    独立只读巡检密钥 inspect-ssh→/etc/hermes/inspect-ssh（不覆盖用户 ~/.ssh），
+    运维只读卷（inventory / scripts）、入库 entrypoint-fleet.sh、舰队 overlay RO。
     **禁止**仅 ``/home/<name>:/root`` 单挂；**不要**把共用树直接 bind 到
     ``/root/.hermes/tools|installs``（路径前缀不一致会触发 pm repair）。
-    overlay 默认 ``{hermes_root}/overlay.yaml`` → 容器内
-    ``/etc/hermes/overlay.yaml``（RO），并设置 ``HERMES_OVERLAY_PATH``。
-    启动走 ``entrypoint-fleet.sh`` + hermes wrapper（Python 3.14.9），
-    不用 ``venv-docker`` 里的 3.11.0rc1。
-    服务名 = LDAP uid，``container_name`` = ``hermes-<uid>``（与现网一致）。
-    ``FEISHU_HOME_CHANNEL`` 由 O2 写入 profile ``.env``，不写进 compose 模板
-    （避免把频道 ID 入库）；现网 12/13 份 compose 另有一份，不作为模板值。
+    ``venv_dir`` 仅作旧调用方兼容形参保留，不再挂载废弃的 ``venv-docker``。
+    服务名 = LDAP uid，``container_name`` = ``hermes-<uid>``。
+    ``FEISHU_HOME_CHANNEL`` 由 O2 写入 profile ``.env``，不写进 compose 模板。
     """
+    _ = venv_dir  # 兼容保留旧参数签名，不再生成 venv-docker 挂载
     service_name = ldap_uid
     container_name = f"hermes-{ldap_uid}"
     overlay_host = (overlay_path or f"{hermes_root.rstrip('/')}/overlay.yaml").strip()
     root = hermes_root.rstrip("/")
+    code = code_dir.rstrip("/")
+    tmp_host = f"{root}/tmp/{ldap_uid}"
+    cache_host = f"{root}/cache"
     tools_host = f"{root}/tools"
     installs_host = f"{root}/installs"
-    entrypoint_host = f"{root}/sqlite-fixed/entrypoint-fleet.sh"
-    sqlite_lib_host = f"{root}/sqlite-fixed/output/lib/libsqlite3.so.3.53.4"
+    inspect_ssh_host = f"{root}/inspect-ssh"
+    entrypoint_host = f"{code}/owner/docker/hermes-profile/entrypoint-fleet.sh"
     inventory_host = f"{root}/inventory"
     scripts_host = f"{root}/scripts"
-    cron_host = f"{root}/cron"
     volumes = [
         f"{home_dir}:/root:rw",
         f"{hermes_dir}:/root/.hermes:rw",
+        f"{tmp_host}:/tmp:rw",
+        f"{cache_host}:{DEFAULT_CACHE_CONTAINER}:rw",
         f"{tools_host}:{DEFAULT_TOOLS_CONTAINER}:ro",
         f"{installs_host}:{DEFAULT_INSTALLS_CONTAINER}:rw",
-        f"{code_dir}:{DEFAULT_CODE_CONTAINER}:ro",
-        f"{venv_dir}:{DEFAULT_VENV_CONTAINER}:ro",
-        f"{DEFAULT_HOST_SSH}:{DEFAULT_HOST_SSH}:ro",
-        f"{DEFAULT_HOST_ANSIBLE_CFG}:{DEFAULT_HOST_ANSIBLE_CFG}:ro",
+        f"{code}:{DEFAULT_CODE_CONTAINER}:ro",
+        f"{inspect_ssh_host}:{DEFAULT_INSPECT_SSH_CONTAINER}:ro",
         f"{inventory_host}:{inventory_host}:ro",
         f"{scripts_host}:{scripts_host}:ro",
-        f"{cron_host}:{cron_host}:rw",
-        f"{sqlite_lib_host}:{DEFAULT_SQLITE_LIB_CONTAINER}:ro",
         f"{entrypoint_host}:{DEFAULT_ENTRYPOINT_CONTAINER}:ro",
         f"{overlay_host}:{DEFAULT_OVERLAY_CONTAINER}:ro",
     ]
@@ -391,6 +386,7 @@ def build_compose_service_draft(
             "HERMES_PROFILE": ldap_uid,
             "HERMES_SUPERVISED_CHILD": "1",
             "HERMES_OVERLAY_PATH": DEFAULT_OVERLAY_CONTAINER,
+            "ANSIBLE_CONFIG": DEFAULT_INSPECT_ANSIBLE_CFG_CONTAINER,
             "FEISHU_CONNECTION_MODE": "send_only",
             "API_SERVER_HOST": "0.0.0.0",
             "OPENVIKING_ENDPOINT": DEFAULT_OPENVIKING_ENDPOINT,
@@ -398,10 +394,10 @@ def build_compose_service_draft(
         "volumes": volumes,
         "notes": [
             "三层挂载：home→/root + profiles→/root/.hermes（.hermes 叠在 home 上）+ 代码 RO",
-            "共用 Python 3.14.9 tools（RO）与完整 PM installs（RW，供锁/lease）；入口 entrypoint-fleet.sh 把 profile 内 tools/installs 链到共用树",
-            "venv-docker 仍挂到代码树 /venv，但启动解释器不用 3.11.0rc1",
-            "运维卷与现网 13 人共性一致：ssh / ansible.cfg / inventory / scripts / cron + ansible tmpfs",
-            "舰队 overlay 只读挂到 /etc/hermes/overlay.yaml，并设 HERMES_OVERLAY_PATH（生命周期中文名）",
+            "容器 /tmp 挂载至落盘 tmp/<uid>，共享 cache 挂载至 /data/hermes/cache，消灭 UpperDir 膨胀",
+            "共用 Python 3.14.9 tools（RO）与完整 PM installs（RW）；entrypoint-fleet.sh 把 profile 内 tools/installs 链到共用树",
+            "巡检 SSH key 独立只读挂到 /etc/hermes/inspect-ssh（配合 ssh_config.d 与 ANSIBLE_CONFIG），容器 ~/.ssh 完整归还用户 /home/<uid>/.ssh",
+            "舰队 overlay 只读挂到 /etc/hermes/overlay.yaml，并设 HERMES_OVERLAY_PATH",
             "服务名=<uid>，container_name=hermes-<uid>；实体写在 profiles/<uid>/docker-compose.yml，compose/ 下建软链",
             "禁止照抄「只挂 /home」单挂模板；禁止把共用树直接 bind 到 /root/.hermes/tools|installs",
             "FEISHU_HOME_CHANNEL 由 O2 写 .env，不写进 compose 模板",
@@ -433,21 +429,22 @@ def render_compose_yaml(
     has_ro_code = any(":ro" in str(v) for v in volumes)
     has_tools = any(f":{DEFAULT_TOOLS_CONTAINER}:" in str(v) for v in volumes)
     has_installs = any(f":{DEFAULT_INSTALLS_CONTAINER}:" in str(v) for v in volumes)
-    has_ops = any(str(v).startswith(f"{DEFAULT_HOST_SSH}:") for v in volumes)
+    has_cache = any(f":{DEFAULT_CACHE_CONTAINER}:" in str(v) for v in volumes)
+    has_ops = any(f":{DEFAULT_INSPECT_SSH_CONTAINER}:ro" in str(v) for v in volumes)
     has_entrypoint = any(
         str(v).rstrip().endswith(f":{DEFAULT_ENTRYPOINT_CONTAINER}:ro") for v in volumes
     )
     if not (has_root and has_hermes and has_ro_code):
         raise FleetAddError(
-            "compose 必须含三层：代码/venv RO + home→/root + profiles→/root/.hermes"
+            "compose 必须含三层：代码 RO + home→/root + profiles→/root/.hermes"
         )
-    if not (has_tools and has_installs and has_entrypoint):
+    if not (has_tools and has_installs and has_cache and has_entrypoint):
         raise FleetAddError(
-            "compose 必须挂共用 tools/installs，并用 sqlite-fixed/entrypoint-fleet.sh 作入口"
+            "compose 必须挂共用 tools/installs/cache，并用 owner/docker/hermes-profile/entrypoint-fleet.sh 作入口"
         )
     if not has_ops:
         raise FleetAddError(
-            "compose 必须挂现网运维卷（/root/.ssh、ansible、inventory、scripts、cron）"
+            "compose 必须挂独立巡检密钥卷（inspect-ssh→/etc/hermes/inspect-ssh:ro）与运维只读卷"
         )
     # 仅 home→/root、无 profiles 叠挂 → 拒绝
     if has_root and not has_hermes:
@@ -481,9 +478,9 @@ def render_compose_yaml(
     }
     header_lines = [
         "# Generated by owner/scripts/fleet_add (O3). 勿手改密钥进仓。",
-        "# 三层挂载：代码 RO + home→/root + profiles→/root/.hermes",
-        "# 另挂共用 tools/installs（Python 3.14.9 + 完整 PM env）与 entrypoint-fleet.sh。",
-        "# 另挂现网运维卷：ssh / ansible.cfg / inventory / scripts / cron + ansible tmpfs。",
+        "# 三层挂载：代码 RO + home→/root + profiles→/root/.hermes + tmp/<uid>→/tmp",
+        "# 另挂共用 cache/tools/installs（Python 3.14.9 + 完整 PM env）与入库 entrypoint-fleet.sh。",
+        "# 另挂独立巡检卷 inspect-ssh→/etc/hermes/inspect-ssh:ro（容器 ~/.ssh 归还用户）及 inventory/scripts RO。",
         "# 另挂舰队 overlay.yaml → /etc/hermes/overlay.yaml:ro（HERMES_OVERLAY_PATH）。",
         "# 实体：profiles/<uid>/docker-compose.yml；compose/docker-compose.fleet-<uid>.yml 为软链。",
         "# 服务名=<uid>，container_name=hermes-<uid>。",
@@ -516,11 +513,13 @@ def build_seed_plan(
     compose_link: str = "",
     hub_home: str = DEFAULT_HUB_HOME,
     code_dir: str = DEFAULT_CODE_DIR,
+    hermes_root: str = DEFAULT_HERMES_ROOT,
     plugins_source_dir: Optional[str] = None,
 ) -> dict[str, Any]:
     """O3 种子计划：profiles 目录骨架 + 可选最小 config/.env + v3 外部插件种子（无真密钥）。"""
     hermes = hermes_dir.rstrip("/")
     home = home_dir.rstrip("/")
+    tmp_dir = f"{hermes_root.rstrip('/')}/tmp/{ldap_uid}"
     resolved_plugins_src = (
         plugins_source_dir.rstrip("/")
         if plugins_source_dir
@@ -567,6 +566,7 @@ def build_seed_plan(
             f"{hermes}/memories",
             f"{hermes}/logs",
             f"{hermes}/plugins",
+            tmp_dir,
             f"{home}",
         ],
         "files": files,
@@ -1324,6 +1324,7 @@ def plan_fleet_add(
         compose_link=resolved_compose_link,
         hub_home=hub_home,
         code_dir=code_dir,
+        hermes_root=hermes_root,
         plugins_source_dir=plugins_source_dir,
     )
     allowlist = build_allowlist_plan(
@@ -2340,6 +2341,15 @@ def apply_fleet_add_host(
             useradd_result["executed"] = True
             useradd_result["returncode"] = proc.returncode
             useradd_result["status"] = "ok" if proc.returncode == 0 else "failed"
+            if proc.returncode == 0 and os.path.isdir(home_dir_u):
+                try:
+                    import pwd as _pwd
+                    pw = _pwd.getpwnam(uid)
+                    if os.stat(home_dir_u).st_uid == 0:
+                        os.chown(home_dir_u, pw.pw_uid, pw.pw_gid)
+                        useradd_result["home_chowned"] = True
+                except (ImportError, KeyError, OSError):
+                    pass
             # 不回显可能含路径外的噪声过大 stderr 截断
             err = (proc.stderr or "").strip()
             if err:

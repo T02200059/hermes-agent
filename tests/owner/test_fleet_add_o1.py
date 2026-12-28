@@ -73,7 +73,11 @@ def test_plan_dry_run_structured(fixture_overlay):
     assert any(v.endswith(":/root/.hermes:rw") and "profiles/alice" in v for v in vols)
     assert any(":ro" in v for v in vols)
     assert any(v.endswith("/etc/hermes/overlay.yaml:ro") and "overlay.yaml:" in v for v in vols)
-    assert any(v.endswith("/root/.ssh:ro") for v in vols)
+    assert any(v.endswith(":/etc/hermes/inspect-ssh:ro") for v in vols)
+    assert any(v.endswith(":/data/hermes/cache:rw") for v in vols)
+    assert any(v.endswith(":/tmp:rw") and "/tmp/alice:" in v for v in vols)
+    assert not any(v.endswith("/root/.ssh:ro") for v in vols)
+    assert not any("/cron:" in v for v in vols)
     assert plan["compose"]["service"] == "alice"
     assert plan["compose"]["container_name"] == "hermes-alice"
     assert plan["compose"]["environment"]["FEISHU_CONNECTION_MODE"] == "send_only"

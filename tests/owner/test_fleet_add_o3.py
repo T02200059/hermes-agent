@@ -81,23 +81,26 @@ def test_compose_draft_three_layer_not_single_home():
     )
     vols = draft["volumes"]
     assert any(v.endswith(":/data/hermes/hermes-agent:ro") for v in vols)
-    assert any(v.endswith(":/data/hermes/hermes-agent/venv:ro") for v in vols)
+    assert not any(v.endswith(":/data/hermes/hermes-agent/venv:ro") for v in vols)
+    assert any(v.endswith(":/data/hermes/cache:rw") and "/cache:" in v for v in vols)
+    assert any(v.endswith(":/tmp:rw") and "/tmp/alice:" in v for v in vols)
     assert any(v.endswith(":/data/hermes/tools:ro") and "/tools:" in v for v in vols)
     assert any(v.endswith(":/data/hermes/installs:rw") and "/installs:" in v for v in vols)
-    assert any(v.endswith(":/entrypoint.sh:ro") and "entrypoint-fleet.sh" in v for v in vols)
-    assert any("libsqlite3.so.3.53.4" in v for v in vols)
+    assert any(v.endswith(":/entrypoint.sh:ro") and "owner/docker/hermes-profile/entrypoint-fleet.sh" in v for v in vols)
     assert any(v.endswith(":/root:rw") and "home/alice" in v for v in vols)
     assert any(v.endswith(":/root/.hermes:rw") and "profiles/alice" in v for v in vols)
     assert any(v.endswith("/etc/hermes/overlay.yaml:ro") for v in vols)
-    assert any(v.endswith("/root/.ssh:ro") for v in vols)
-    assert any(v.endswith("/root/.ansible.cfg:ro") for v in vols)
+    assert any(v.endswith(":/etc/hermes/inspect-ssh:ro") for v in vols)
+    assert not any(v.endswith("/root/.ssh:ro") for v in vols)
+    assert not any(v.endswith("/root/.ansible.cfg:ro") for v in vols)
     assert any("/inventory:" in v and v.endswith(":ro") for v in vols)
     assert any("/scripts:" in v and v.endswith(":ro") for v in vols)
-    assert any("/cron:" in v and v.endswith(":rw") for v in vols)
-    assert draft["tmpfs"] == ["/root/.ansible/cp"]
+    assert not any("/cron:" in v for v in vols)
+    assert draft["tmpfs"] == ["/run/ansible-cp"]
     assert draft["service"] == "alice"
     assert draft["container_name"] == "hermes-alice"
     assert draft["environment"]["HERMES_OVERLAY_PATH"] == "/etc/hermes/overlay.yaml"
+    assert draft["environment"]["ANSIBLE_CONFIG"] == "/etc/hermes/inspect-ssh/ansible.cfg"
     assert draft["environment"]["HERMES_SUPERVISED_CHILD"] == "1"
     assert draft["environment"]["API_SERVER_HOST"] == "0.0.0.0"
     assert draft["environment"]["OPENVIKING_ENDPOINT"] == "http://host.docker.internal:1933"
@@ -128,8 +131,8 @@ def test_render_compose_yaml_guards_single_home():
     assert svc["container_name"] == "hermes-alice"
     vols = svc["volumes"]
     assert any("/root/.hermes" in v for v in vols)
-    assert any(v.endswith("/root/.ssh:ro") for v in vols)
-    assert svc["tmpfs"] == ["/root/.ansible/cp"]
+    assert any(v.endswith(":/etc/hermes/inspect-ssh:ro") for v in vols)
+    assert svc["tmpfs"] == ["/run/ansible-cp"]
 
     bad = dict(draft)
     bad["volumes"] = ["/tmp/h/alice:/root"]
@@ -186,7 +189,8 @@ def test_apply_host_writes_dirs_and_compose(fixture_overlay, staged):
     assert "alice" in doc["services"]
     assert doc["services"]["alice"]["container_name"] == "hermes-alice"
     vols = doc["services"]["alice"]["volumes"]
-    assert any(v.endswith("/root/.ssh:ro") for v in vols)
+    assert any(v.endswith(":/etc/hermes/inspect-ssh:ro") for v in vols)
+    assert (staged["hermes_root"] / "tmp" / "alice").is_dir()
     assert "OPENVIKING_ENDPOINT" in text
     # 无生产密钥泄漏
     assert "fixture-shared-key" not in json.dumps(result)
@@ -264,8 +268,8 @@ def test_cli_apply_host_on_tmp(staged, fixture_overlay):
     assert svc["container_name"] == "hermes-alice"
     vols = svc["volumes"]
     assert any("/root/.hermes" in v for v in vols)
-    assert any(v.endswith("/root/.ssh:ro") for v in vols)
-    assert svc["tmpfs"] == ["/root/.ansible/cp"]
+    assert any(v.endswith(":/etc/hermes/inspect-ssh:ro") for v in vols)
+    assert svc["tmpfs"] == ["/run/ansible-cp"]
     assert any(v.endswith(":ro") for v in vols)
 
 
