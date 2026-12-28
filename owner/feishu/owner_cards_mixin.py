@@ -66,6 +66,22 @@ class _OwnerBuilderProxy:
 class OwnerCardsMixin:
     """挂在 ``FeishuAdapter`` 之前的 owner 混合类（机制 A 子类的第一基类）。"""
 
+    # ── C13 approval explainer + C04 名称预热（v2 in-tree adapter 挂点的 v3 替代）──
+    async def _send_exec_approval_prompt(self, prompt: Any) -> Any:
+        if not getattr(self, "_client", None):
+            return await super()._send_exec_approval_prompt(prompt)
+        try:
+            from owner.feishu.approval import (
+                pre_warm_sender_from_metadata,
+                with_command_explanation,
+            )
+
+            pre_warm_sender_from_metadata(self, getattr(prompt, "metadata", None))
+            prompt = await with_command_explanation(prompt)
+        except Exception:
+            logger.debug("[owner] approval explainer hook skipped", exc_info=True)
+        return await super()._send_exec_approval_prompt(prompt)
+
     # ── SDL 事件处理器：bot menu 事件补挂 ────────────────────────────────
     def _build_event_handler(self) -> Any:
         try:

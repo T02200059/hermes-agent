@@ -300,3 +300,43 @@ def pre_warm_sender_from_metadata(adapter: Any, metadata: Optional[dict]) -> Non
         pre_warm_sender_name(adapter, open_id, is_bot=is_bot, fire_delegate=True)
     except Exception:
         logger.debug("[Feishu] approval metadata pre-warm failed", exc_info=True)
+
+
+# ---------------------------------------------------------------------------
+# C13 approval explainer — 审批卡「命令说明」附录（v2 在飞书 in-tree adapter 里做，
+# v3 飞书插件外置后挂点丢失；改由 owner 适配器覆写 _send_exec_approval_prompt 注入）
+# ---------------------------------------------------------------------------
+
+
+async def with_command_explanation(prompt: Any) -> Any:
+    """返回把「命令说明」附录拼进正文的 ``ExecApprovalPrompt``（fail-open：失败原样返回）。
+
+    - 未启用 / 平台未开 / 模型失败 → 原 prompt 不动（``explain_command`` 返回空串）。
+    - 附录文案走 ``owner.explainers.approval.format_card_appendix``（命令说明 / What this does），
+      与 v2 同源；正文同时进入 ``body`` 状态，点击后的 resolved 卡仍保留解说。
+    """
+    try:
+        from owner.explainers.approval import explain_command, format_card_appendix
+        from owner.explainers.common import display_language
+
+        command = str(getattr(prompt, "command", "") or "")
+        if not command.strip():
+            return prompt
+        lang = display_language()
+        text = await explain_command(
+            command,
+            platform="feishu",
+            chat_id=str(getattr(prompt, "chat_id", "") or ""),
+            reason=str(getattr(prompt, "description", "") or ""),
+            language=lang,
+        )
+        appendix = format_card_appendix(text or "", language=lang)
+        if not appendix:
+            return prompt
+        body = str(getattr(prompt, "text", "") or "")
+        from dataclasses import replace as _dc_replace
+
+        return _dc_replace(prompt, text=body + appendix)
+    except Exception:
+        logger.debug("[Feishu] approval explainer appendix skipped", exc_info=True)
+        return prompt

@@ -185,6 +185,8 @@ explainers:
       telegram: false
   approval:
     enabled: true
+    # 审批卡同步等待解说后再发出，收紧超时避免辅助模型抖动拖慢弹出
+    timeout_ms: 8000
     platforms:
       feishu: true
   english:
