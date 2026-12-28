@@ -70,9 +70,8 @@ def _dedup_peer_mirrors(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _resolve_ov_provider_cls() -> type[Any]:
     """Locate ``OpenVikingMemoryProvider`` from the installed plugin module.
 
-    Prefer ``hermes_plugins.openviking`` (user plugin after upstream unbundled
-    the provider). Fall back to legacy ``plugins.memory.openviking``, then a
-    ``sys.modules`` scan for already-loaded copies.
+    v3 user memory plugins load lazily under ``_hermes_user_memory.<name>__source_<hash>``;
+    also check ``hermes_plugins.openviking`` and legacy ``plugins.memory.openviking``.
     """
     candidates = (
         "hermes_plugins.openviking",
@@ -87,6 +86,14 @@ def _resolve_ov_provider_cls() -> type[Any]:
                 continue
         cls = getattr(mod, "OpenVikingMemoryProvider", None)
         if cls is not None:
+            return cls
+    for mod_name, mod in list(sys.modules.items()):
+        if mod is None:
+            continue
+        if "openviking" not in mod_name.lower() and not mod_name.startswith("_hermes_user_memory."):
+            continue
+        cls = getattr(mod, "OpenVikingMemoryProvider", None)
+        if cls is not None and getattr(cls, "__name__", "") == "OpenVikingMemoryProvider":
             return cls
     for mod in list(sys.modules.values()):
         if mod is None:
@@ -172,33 +179,156 @@ def _make_select_recall_candidates_wrapper(orig_fn):
     return classmethod(wrapper)
 
 
-def _apply_dedup() -> None:
-    provider_cls = _resolve_ov_provider_cls()
-    desc = provider_cls.__dict__.get("_select_recall_candidates")
-    if isinstance(desc, classmethod):
-        orig_fn = desc.__func__
-        _originals["select_recall_candidates"] = desc
+_VIKING_URI_RE = re.compile(r"viking://[^\s)\]>\"'`]+")
+
+
+def _dedup_recalled_text(raw_text: str) -> str:
+    """Drop duplicate peer-mirror entries from formatted ``prefetch()`` text.
+
+    New external OpenViking plugins (v3 Node-flow) no longer expose Python
+    ``_select_recall_candidates``; they return formatted recall text directly
+    from ``prefetch()``. When two entries carry the same canonical
+    ``viking://`` URI (ignoring ``/peers/<name>``), keep only the first.
+    """
+    if not raw_text or "viking://" not in raw_text or "/peers/" not in raw_text:
+        return raw_text
+    lines = raw_text.splitlines(keepends=True)
+    seen: set[str] = set()
+    kept: list[str] = []
+    skipping_block = False
+    for line in lines:
+        m = _VIKING_URI_RE.search(line)
+        if m is not None:
+            canon = _dedup_uri_canonical(m.group(0).rstrip(".,;:"))
+            if canon in seen:
+                skipping_block = True
+                continue
+            seen.add(canon)
+            skipping_block = False
+            kept.append(line)
+            continue
+        if skipping_block:
+            # Indented continuation lines belonging to a dropped bullet/entry
+            if line.startswith((" ", "\t")) and line.strip():
+                continue
+            skipping_block = False
+        kept.append(line)
+    return "".join(kept)
+
+
+def _make_prefetch_wrapper(orig_fn):
+    """Wrap ``OpenVikingMemoryProvider.prefetch`` for peer-mirror URI dedup."""
+
+    def wrapper(self, query, *args, **kwargs):
+        result = orig_fn(self, query, *args, **kwargs)
+        try:
+            if isinstance(result, str) and result and bool(_load_sync_cfg().get("dedup", True)):
+                return _dedup_recalled_text(result)
+        except Exception:
+            logger.debug("openviking_owner_recall_patch prefetch dedup failed", exc_info=True)
+        return result
+
+    return wrapper
+
+
+_DEFERRED_LOADER_HOOK_ATTR = "_owner_openviking_dedup_hooked"
+_patched_provider_cls: Optional[type[Any]] = None
+_patched_dedup_attr: Optional[str] = None
+
+
+def _apply_dedup(provider_cls: Optional[type[Any]] = None) -> None:
+    global _patched_provider_cls, _patched_dedup_attr
+    if provider_cls is None:
+        provider_cls = _resolve_ov_provider_cls()
+    if _applied["dedup"] and _patched_provider_cls is provider_cls:
+        return
+    if hasattr(provider_cls, "_select_recall_candidates"):
+        desc = provider_cls.__dict__.get("_select_recall_candidates")
+        if isinstance(desc, classmethod):
+            orig_fn = desc.__func__
+            _originals["select_recall_candidates"] = desc
+        else:
+            select = provider_cls._select_recall_candidates
+            orig_fn = getattr(select, "__func__", select)
+            _originals["select_recall_candidates"] = desc if desc is not None else select
+        provider_cls._select_recall_candidates = _make_select_recall_candidates_wrapper(
+            orig_fn
+        )
+        _patched_dedup_attr = "_select_recall_candidates"
+        mode = "select_recall_candidates"
+    elif hasattr(provider_cls, "prefetch"):
+        orig_prefetch = provider_cls.prefetch
+        _originals["prefetch"] = orig_prefetch
+        provider_cls.prefetch = _make_prefetch_wrapper(orig_prefetch)
+        _patched_dedup_attr = "prefetch"
+        mode = "prefetch"
     else:
-        select = provider_cls._select_recall_candidates
-        orig_fn = getattr(select, "__func__", select)
-        _originals["select_recall_candidates"] = desc if desc is not None else select
-    provider_cls._select_recall_candidates = _make_select_recall_candidates_wrapper(
-        orig_fn
-    )
+        raise AttributeError(
+            f"{provider_cls.__name__} exposes neither _select_recall_candidates nor prefetch"
+        )
+    _patched_provider_cls = provider_cls
     _applied["dedup"] = True
-    logger.info("openviking_owner_recall_patch applied: dedup")
+    logger.info("openviking_owner_recall_patch applied: dedup (%s)", mode)
+
+
+def _install_deferred_dedup_hook() -> bool:
+    """Wrap ``plugins.memory._load_provider_from_dir`` so lazy-loaded user memory
+    plugins (``_hermes_user_memory.openviking__source_*``) receive the dedup
+    patch the moment ``OpenVikingMemoryProvider`` is instantiated."""
+    try:
+        import plugins.memory as _mem_plugins
+    except Exception:
+        return False
+    orig_loader = getattr(_mem_plugins, "_load_provider_from_dir", None)
+    if not callable(orig_loader):
+        return False
+    if getattr(orig_loader, _DEFERRED_LOADER_HOOK_ATTR, False):
+        return True
+
+    def _wrapped_load_provider_from_dir(provider_dir, *args, **kwargs):
+        provider = orig_loader(provider_dir, *args, **kwargs)
+        try:
+            if (
+                provider is not None
+                and type(provider).__name__ == "OpenVikingMemoryProvider"
+                and not _applied["dedup"]
+            ):
+                if bool(_load_sync_cfg().get("dedup", True)):
+                    _apply_dedup(type(provider))
+        except Exception:
+            logger.debug(
+                "openviking_owner_recall_patch deferred dedup hook failed",
+                exc_info=True,
+            )
+        return provider
+
+    setattr(_wrapped_load_provider_from_dir, _DEFERRED_LOADER_HOOK_ATTR, True)
+    _mem_plugins._load_provider_from_dir = _wrapped_load_provider_from_dir
+    return True
 
 
 def _revert_dedup() -> None:
-    try:
-        provider_cls = _resolve_ov_provider_cls()
-    except ImportError:
-        _originals.pop("select_recall_candidates", None)
-        _applied["dedup"] = False
-        return
-    orig = _originals.pop("select_recall_candidates", None)
-    if orig is not None:
-        provider_cls._select_recall_candidates = orig
+    global _patched_provider_cls, _patched_dedup_attr
+    provider_cls = _patched_provider_cls
+    if provider_cls is None:
+        try:
+            provider_cls = _resolve_ov_provider_cls()
+        except ImportError:
+            _originals.pop("select_recall_candidates", None)
+            _originals.pop("prefetch", None)
+            _patched_dedup_attr = None
+            _applied["dedup"] = False
+            return
+    if _patched_dedup_attr == "prefetch":
+        orig = _originals.pop("prefetch", None)
+        if orig is not None:
+            provider_cls.prefetch = orig
+    else:
+        orig = _originals.pop("select_recall_candidates", None)
+        if orig is not None:
+            provider_cls._select_recall_candidates = orig
+    _patched_provider_cls = None
+    _patched_dedup_attr = None
     _applied["dedup"] = False
     logger.info("openviking_owner_recall_patch reverted: dedup")
 
@@ -235,9 +365,14 @@ def apply_patch(
             try:
                 _apply_dedup()
             except ImportError as exc:
-                logger.warning(
-                    "openviking_owner_recall_patch: dedup skipped (%s)", exc
-                )
+                if _install_deferred_dedup_hook():
+                    logger.info(
+                        "openviking_owner_recall_patch: dedup deferred until openviking memory provider loads"
+                    )
+                else:
+                    logger.warning(
+                        "openviking_owner_recall_patch: dedup skipped (%s)", exc
+                    )
     else:
         if _applied["dedup"]:
             _revert_dedup()

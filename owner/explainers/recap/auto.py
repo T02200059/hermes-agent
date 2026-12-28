@@ -655,9 +655,13 @@ def _on_agent_loop_stopped(**kwargs: Any) -> None:
 
 
 def _on_session_reset(**kwargs: Any) -> None:
-    sid = str(kwargs.get("session_id") or "").strip()
-    if sid:
-        _clear_turn_state(*_session_keys(sid))
+    keys: list[str] = []
+    for field in ("old_session_id", "session_id", "session_key"):
+        val = str(kwargs.get(field) or "").strip()
+        if val:
+            keys.extend(_session_keys(val))
+    if keys:
+        _clear_turn_state(*dict.fromkeys(keys))
 
 
 def start_auto_recap(
