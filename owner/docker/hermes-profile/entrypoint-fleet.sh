@@ -48,7 +48,9 @@ share_tree "${HERMES_HOME}/tools" /data/hermes/tools
 share_tree "${HERMES_HOME}/installs" /data/hermes/installs
 
 # --- 动态导出共用 tools 工具链 PATH（Node 26 / npm / pnpm / uv / rg / ffmpeg / just / agent-browser） ---
+# 注意：不全局导出 PLAYWRIGHT_BROWSERS_PATH=/data/hermes/tools，避免劫持用户 ~/.cache/ms-playwright 中的 Python Playwright 浏览器
 unset VIRTUAL_ENV
+unset PLAYWRIGHT_BROWSERS_PATH
 if [ -f /data/hermes/tools/facts.json ]; then
     eval "$(python3 - << 'PY'
 import json, os, shlex
@@ -58,14 +60,13 @@ extra_paths = [
     "/data/hermes/hermes-agent/.hermes/bin",
     "/root/.local/bin",
 ]
-playwright_path = ""
 try:
     with open(f"{store}/facts.json", encoding="utf-8") as fh:
         data = json.load(fh)
     pkgs = data.get("packages") or {}
     for name, meta in sorted(pkgs.items()):
         if name == "python":
-            # 保留容器镜像内预装完整办公/Ansible 依赖的 /usr/bin/python3 作为终端默认 python3；
+            # 保留容器镜像内预装完整办公/运维/Ansible 依赖的 /usr/bin/python3 作为终端默认 python3；
             # Hermes gateway 自身通过 .hermes/bin/hermes 走 PM Python 3.14 环境。
             continue
         if not isinstance(meta, dict):
@@ -79,9 +80,6 @@ try:
             uv_dir = os.path.join(store, str(meta.get("entry") or ""))
             if os.path.isdir(uv_dir) and uv_dir not in extra_paths:
                 extra_paths.append(uv_dir)
-        pw = env.get("PLAYWRIGHT_BROWSERS_PATH")
-        if pw:
-            playwright_path = str(pw).replace("{{store}}", store)
 except Exception:
     pass
 
@@ -91,8 +89,6 @@ cur_paths = [
 ]
 final_path = ":".join(extra_paths + cur_paths)
 print(f"export PATH={shlex.quote(final_path)}")
-if playwright_path:
-    print(f"export PLAYWRIGHT_BROWSERS_PATH={shlex.quote(playwright_path)}")
 PY
 )"
 fi

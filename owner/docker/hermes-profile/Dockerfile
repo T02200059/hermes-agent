@@ -79,7 +79,12 @@ RUN pip3 install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple \
     lxml \
     python-pptx \
     python-docx \
-    markitdown
+    markitdown \
+    pymysql \
+    boto3 \
+    pexpect \
+    paramiko \
+    redis
 
 # 固化 SQLite 3.53.4 WAL-reset 修复库与 ldconfig 缓存（启动期无需再写 UpperDir）
 COPY libsqlite3.so.3.53.4 /usr/local/lib/libsqlite3.so.3.53.4
