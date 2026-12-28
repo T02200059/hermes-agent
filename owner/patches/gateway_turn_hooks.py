@@ -31,6 +31,7 @@ _APPLIED = {
     "delivery_gate": False,
     "progress_bubble": False,
     "turn_end_auto_card": False,
+    "progress_explainer": False,
 }
 _DEFER_LOCK = threading.Lock()
 _DEFER_THREAD: threading.Thread | None = None
@@ -158,6 +159,73 @@ def apply_turn_end_auto_card() -> bool:
         return False
 
 
+def apply_progress_explainer_glue() -> bool:
+    """wrap ``_run_agent_start_turn_worker`` / ``_run_agent_cleanup_turn_tasks`` for progress_explainer.
+
+    v2 在 ``gateway/run_turn.py`` 里 executor 启动前 ``install_progress_explainer(...)``、turn 清理里
+    ``stop(_pe_explainer)``；v3 重放丢了这两处挂点 → 「🧭 当前进度」沉默期旁白的 tick 任务从未启动。
+    这里沿用 v2 的两个调用时序（安装早于 executor、清理时 stop），改成运行期 patch 零改 core。
+    """
+    try:
+        with _LOCK:
+            if _APPLIED["progress_explainer"]:
+                return True
+            runner_cls = _runner_cls()
+            if runner_cls is None:
+                return False
+            start_original = getattr(runner_cls, "_run_agent_start_turn_worker", None)
+            cleanup_original = getattr(runner_cls, "_run_agent_cleanup_turn_tasks", None)
+            if not callable(start_original) or not callable(cleanup_original):
+                return False
+
+            def _owner_run_agent_start_turn_worker(self, turn_ctx, run_sync, _orig=start_original):
+                explainer = None
+                try:
+                    if getattr(turn_ctx, "_owner_progress_explainer", None) is None:
+                        from owner.explainers.progress.dispatcher import install_progress_explainer
+
+                        explainer = install_progress_explainer(
+                            runner=self,
+                            agent=None,
+                            source=getattr(turn_ctx, "source", None),
+                            session_key=getattr(turn_ctx, "session_key", None),
+                            turn_ctx=turn_ctx,
+                            # v2 传 _executor_task_holder；v3 该 holder 是 _run_agent_inner 的局部量，
+                            # 拿不到，改为 worker 返回后把 executor_task 直接挂上去。
+                            executor_ref=None,
+                            agent_holder=getattr(turn_ctx, "agent_holder", None),
+                        )
+                        turn_ctx._owner_progress_explainer = explainer
+                except Exception:
+                    logger.debug("[owner] progress_explainer install skipped", exc_info=True)
+                worker = _orig(self, turn_ctx, run_sync)
+                try:
+                    if explainer is not None:
+                        explainer._executor_ref = getattr(worker, "executor_task", None)
+                except Exception:
+                    logger.debug("[owner] progress_explainer executor_ref bind skipped", exc_info=True)
+                return worker
+
+            async def _owner_run_agent_cleanup_turn_tasks(self, turn_ctx, *args, **kwargs):
+                try:
+                    from owner.explainers.progress.dispatcher import stop as stop_progress_explainer
+
+                    stop_progress_explainer(getattr(turn_ctx, "_owner_progress_explainer", None))
+                    turn_ctx._owner_progress_explainer = None
+                except Exception:
+                    logger.debug("[owner] progress_explainer stop failed", exc_info=True)
+                return await cleanup_original(self, turn_ctx, *args, **kwargs)
+
+            runner_cls._run_agent_start_turn_worker = _owner_run_agent_start_turn_worker
+            runner_cls._run_agent_cleanup_turn_tasks = _owner_run_agent_cleanup_turn_tasks
+            _APPLIED["progress_explainer"] = True
+            logger.debug("owner: progress explainer glue installed via runtime patch")
+            return True
+    except Exception:
+        logger.debug("owner: progress explainer patch skipped (fail-open)", exc_info=True)
+        return False
+
+
 def _all_applied() -> bool:
     return all(_APPLIED.values())
 
@@ -165,7 +233,8 @@ def _all_applied() -> bool:
 def _try_apply_runner_patches() -> bool:
     ok_progress = apply_progress_bubble_tag()
     ok_turn = apply_turn_end_auto_card()
-    return ok_progress and ok_turn
+    ok_pe = apply_progress_explainer_glue()
+    return ok_progress and ok_turn and ok_pe
 
 
 def _schedule_deferred_apply() -> None:
