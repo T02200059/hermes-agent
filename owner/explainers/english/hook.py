@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import threading
 from typing import Any, Optional
@@ -52,6 +53,47 @@ def register_hooks(ctx: Any) -> None:
     logger.debug("english_explainer hooks registered")
 
 
+def _derive_session_key(gateway: Any, source: Any, event: Any, session_key: str) -> str:
+    """官方 ``pre_gateway_dispatch`` 只传 ``event`` + ``gateway``（无 ``session_key``）时的兜底推导。
+
+    同 ``owner/explainers/recap/auto.py::_derive_session_key``：先问 gateway，再退回
+    ``build_session_key(source)``。推导不出时返回空串（调用方照旧跳过登记）。
+    """
+    key = str(session_key or "").strip()
+    if key:
+        return key
+    if gateway is not None and source is not None:
+        try:
+            derive = getattr(gateway, "_session_key_for_source", None)
+            if callable(derive):
+                derived = derive(source)
+                if isinstance(derived, str) and derived.strip():
+                    return derived.strip()
+        except Exception:
+            logger.debug("english_explainer derive session_key via gateway failed", exc_info=True)
+    if source is not None:
+        try:
+            from gateway.session import build_session_key
+
+            derived = build_session_key(source)
+            if isinstance(derived, str) and derived.strip():
+                return derived.strip()
+        except Exception:
+            logger.debug("english_explainer build_session_key failed", exc_info=True)
+    return ""
+
+
+def _route_from_session_entry(entry: Any) -> tuple[str, str, str, str]:
+    """``SessionEntry`` → (platform, chat_id, thread_id, reply_to)；缺字段给空串。"""
+    origin = getattr(entry, "origin", None)
+    if origin is None:
+        return pack_explainer_route("", "")
+    platform = normalize_platform(getattr(origin, "platform", "") or getattr(entry, "platform", "") or "")
+    chat_id = str(getattr(origin, "chat_id", "") or "").strip()
+    thread_id = str(getattr(origin, "thread_id", "") or "").strip()
+    return pack_explainer_route(platform, chat_id, thread_id, reply_anchor_from_source(origin))
+
+
 def _on_pre_gateway_dispatch(**kwargs: Any) -> None:
     """缓存 gateway / adapters，并记下本轮 session → platform/chat_id。"""
     global _GATEWAY_REF
@@ -60,11 +102,14 @@ def _on_pre_gateway_dispatch(**kwargs: Any) -> None:
     source = coerce_session_source(kwargs.get("source"))
     if source is None and event is not None:
         source = coerce_session_source(getattr(event, "source", None))
-    session_key = str(
-        kwargs.get("session_key")
-        or kwargs.get("gateway_session_key")
-        or getattr(event, "session_key", "")
-        or ""
+    session_key = _derive_session_key(
+        gateway, source, event,
+        str(
+            kwargs.get("session_key")
+            or kwargs.get("gateway_session_key")
+            or getattr(event, "session_key", "")
+            or ""
+        ),
     )
     platform = ""
     chat_id = ""
@@ -114,6 +159,50 @@ def _on_pre_gateway_dispatch(**kwargs: Any) -> None:
             # 也用尾段做宽松命中
             if ":" in session_key:
                 _SESSION_ROUTES[session_key.split(":")[-1]] = route
+        # 另按 session_id 登记：transform_llm_output 只带 agent.session_id，不带 session_key。
+        try:
+            store = getattr(gateway, "session_store", None) if gateway is not None else None
+            lookup = getattr(store, "lookup_by_session_key", None) if store is not None else None
+            if callable(lookup) and not inspect.iscoroutinefunction(lookup):
+                entry = lookup(session_key)
+                sid = str(getattr(entry, "session_id", "") or "").strip()
+                if sid:
+                    with _ROUTE_LOCK:
+                        _SESSION_ROUTES[sid] = route
+        except Exception:
+            logger.debug("english_explainer session_id alias failed", exc_info=True)
+
+
+def _route_for_session_id(session_id: str) -> Optional[tuple[str, str, str, str]]:
+    """``transform_llm_output`` 只带 ``agent.session_id`` → 回查 gateway session_store 补路由。
+
+    官方 payload 没有 session_key，路由表命中失败时靠 ``SessionEntry.origin`` 还原
+    (platform, chat_id, thread_id, reply_to)。直查 / 异步 store / 查不到都返回 None。
+    """
+    if not session_id:
+        return None
+    with _REF_LOCK:
+        gateway = _GATEWAY_REF
+    store = getattr(gateway, "session_store", None) if gateway is not None else None
+    lookup = getattr(store, "lookup_by_session_id", None) if store is not None else None
+    if not callable(lookup) or inspect.iscoroutinefunction(lookup):
+        return None
+    try:
+        entry = lookup(str(session_id))
+    except Exception:
+        logger.debug("english_explainer lookup_by_session_id failed", exc_info=True)
+        return None
+    if entry is None:
+        return None
+    route = _route_from_session_entry(entry)
+    if not route[1]:
+        return None
+    with _ROUTE_LOCK:
+        _SESSION_ROUTES[str(session_id)] = route
+        sk = str(getattr(entry, "session_key", "") or "").strip()
+        if sk:
+            _SESSION_ROUTES[sk] = route
+    return route
 
 
 def _lookup_route(session_id: str, platform_hint: str) -> tuple[str, str, str, str]:
@@ -225,6 +314,11 @@ def _on_transform_llm_output(
         if "." in platform_l:
             platform_l = platform_l.split(".")[-1]
         route_platform, chat_id, thread_id, reply_to = _lookup_route(session_id, platform_l)
+        if not chat_id:
+            # 路由表未命中 → 回查 session_store（SessionEntry.origin 带 platform/chat_id）
+            fallback = _route_for_session_id(session_id)
+            if fallback is not None:
+                route_platform, chat_id, thread_id, reply_to = fallback
         if not platform_l:
             platform_l = route_platform
         if not resolve_enabled("english", platform_l, chat_id or None):
