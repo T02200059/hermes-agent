@@ -89,3 +89,20 @@ def test_transform_falls_back_to_session_store_and_dispatches_a_side_channel(mon
     tk = captured["thread_kwargs"]
     assert tk["chat_id"] == "oc_after_restart"
     assert tk["session_id"] == "sid-3"
+
+
+def test_session_routes_bounded_and_no_substring_cross_hit(monkeypatch):
+    from owner.explainers.english import hook
+
+    hook._SESSION_ROUTES.clear()
+    monkeypatch.setattr(hook, "_SESSION_ROUTES_MAX", 3)
+
+    with hook._ROUTE_LOCK:
+        for i in range(5):
+            hook._remember_route_locked(f"agent:main:feishu:group:oc_g:topic_{i}", ("feishu", f"oc_{i}", f"t_{i}", ""))
+    assert len(hook._SESSION_ROUTES) == 3
+    assert "agent:main:feishu:group:oc_g:topic_0" not in hook._SESSION_ROUTES
+    assert "agent:main:feishu:group:oc_g:topic_4" in hook._SESSION_ROUTES
+    # 子串不误命中（避免群聊与话题会话串路由）
+    assert hook._lookup_route("oc_g", "feishu")[1] == ""
+    assert hook._lookup_route("topic_4", "feishu")[1] == ""

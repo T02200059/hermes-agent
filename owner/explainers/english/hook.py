@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
 import inspect
 import logging
 import threading
@@ -37,8 +38,18 @@ _ADAPTERS: dict[str, Any] = {}
 _REF_LOCK = threading.Lock()
 
 # session_id / gateway_session_key → (platform, chat_id, thread_id, reply_to_message_id)
-_SESSION_ROUTES: dict[str, tuple[str, str, str, str]] = {}
+_SESSION_ROUTES: OrderedDict[str, tuple[str, str, str, str]] = OrderedDict()
+_SESSION_ROUTES_MAX = 512
 _ROUTE_LOCK = threading.Lock()
+
+
+def _remember_route_locked(key: str, route: tuple[str, str, str, str]) -> None:
+    if not key:
+        return
+    _SESSION_ROUTES[key] = route
+    _SESSION_ROUTES.move_to_end(key)
+    while len(_SESSION_ROUTES) > _SESSION_ROUTES_MAX:
+        _SESSION_ROUTES.popitem(last=False)
 
 # 去重：同一 session+正文指纹短时只解说一次
 _RECENT: dict[str, float] = {}
@@ -155,10 +166,7 @@ def _on_pre_gateway_dispatch(**kwargs: Any) -> None:
     if session_key and platform and chat_id:
         route = pack_explainer_route(platform, chat_id, thread_id, reply_to)
         with _ROUTE_LOCK:
-            _SESSION_ROUTES[session_key] = route
-            # 也用尾段做宽松命中
-            if ":" in session_key:
-                _SESSION_ROUTES[session_key.split(":")[-1]] = route
+            _remember_route_locked(session_key, route)
         # 另按 session_id 登记：transform_llm_output 只带 agent.session_id，不带 session_key。
         try:
             store = getattr(gateway, "session_store", None) if gateway is not None else None
@@ -168,7 +176,7 @@ def _on_pre_gateway_dispatch(**kwargs: Any) -> None:
                 sid = str(getattr(entry, "session_id", "") or "").strip()
                 if sid:
                     with _ROUTE_LOCK:
-                        _SESSION_ROUTES[sid] = route
+                        _remember_route_locked(sid, route)
         except Exception:
             logger.debug("english_explainer session_id alias failed", exc_info=True)
 
@@ -198,21 +206,21 @@ def _route_for_session_id(session_id: str) -> Optional[tuple[str, str, str, str]
     if not route[1]:
         return None
     with _ROUTE_LOCK:
-        _SESSION_ROUTES[str(session_id)] = route
+        _remember_route_locked(str(session_id), route)
         sk = str(getattr(entry, "session_key", "") or "").strip()
         if sk:
-            _SESSION_ROUTES[sk] = route
+            _remember_route_locked(sk, route)
     return route
 
 
 def _lookup_route(session_id: str, platform_hint: str) -> tuple[str, str, str, str]:
-    sid = str(session_id or "")
-    with _ROUTE_LOCK:
-        if sid in _SESSION_ROUTES:
-            return unpack_explainer_route(_SESSION_ROUTES[sid])
-        for key, val in list(_SESSION_ROUTES.items())[-32:]:
-            if sid and (sid in key or key in sid):
-                return unpack_explainer_route(val)
+    sid = str(session_id or "").strip()
+    if sid:
+        with _ROUTE_LOCK:
+            hit = _SESSION_ROUTES.get(sid)
+            if hit is not None:
+                _SESSION_ROUTES.move_to_end(sid)
+                return unpack_explainer_route(hit)
     p = str(platform_hint or "").lower()
     if "." in p:
         p = p.split(".")[-1]

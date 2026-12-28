@@ -178,10 +178,29 @@ def apply_progress_explainer_glue() -> bool:
             if not callable(start_original) or not callable(cleanup_original):
                 return False
 
+            def _should_skip_progress_explainer(turn_ctx) -> bool:
+                if getattr(turn_ctx, "scheduled_heartbeat", False):
+                    return True
+                if getattr(turn_ctx, "mute_notification_reply", False):
+                    return True
+                source = getattr(turn_ctx, "source", None)
+                if source is not None:
+                    try:
+                        from gateway.bot_peer_notices import automatic_notices_allowed
+
+                        if not automatic_notices_allowed(source):
+                            return True
+                    except Exception:
+                        pass
+                return False
+
             def _owner_run_agent_start_turn_worker(self, turn_ctx, run_sync, _orig=start_original):
                 explainer = None
                 try:
-                    if getattr(turn_ctx, "_owner_progress_explainer", None) is None:
+                    if (
+                        getattr(turn_ctx, "_owner_progress_explainer", None) is None
+                        and not _should_skip_progress_explainer(turn_ctx)
+                    ):
                         from owner.explainers.progress.dispatcher import install_progress_explainer
 
                         explainer = install_progress_explainer(
@@ -219,7 +238,7 @@ def apply_progress_explainer_glue() -> bool:
             runner_cls._run_agent_start_turn_worker = _owner_run_agent_start_turn_worker
             runner_cls._run_agent_cleanup_turn_tasks = _owner_run_agent_cleanup_turn_tasks
             _APPLIED["progress_explainer"] = True
-            logger.debug("owner: progress explainer glue installed via runtime patch")
+            logger.info("owner: progress_explainer gateway glue applied")
             return True
     except Exception:
         logger.debug("owner: progress explainer patch skipped (fail-open)", exc_info=True)
@@ -249,7 +268,7 @@ def _schedule_deferred_apply() -> None:
             while time.monotonic() < deadline:
                 if _runner_cls() is not None:
                     if _try_apply_runner_patches():
-                        logger.debug("owner: deferred gateway turn hooks applied")
+                        logger.info("owner: deferred gateway turn hooks applied")
                         return
                 time.sleep(0.5)
             logger.debug("owner: gateway turn hooks deferred apply gave up (gateway.run not loaded)")

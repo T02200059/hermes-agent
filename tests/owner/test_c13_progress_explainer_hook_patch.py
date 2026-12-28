@@ -119,3 +119,31 @@ def test_glue_skipped_when_seams_absent(monkeypatch):
     monkeypatch.setattr(gth, "_runner_cls", lambda: NoSeams)
     assert gth.apply_progress_explainer_glue() is False
     assert gth._APPLIED["progress_explainer"] is False
+
+
+def test_glue_skips_heartbeat_and_muted_turns(monkeypatch):
+    from owner.patches import gateway_turn_hooks as gth
+    from owner.explainers.progress import dispatcher as pe
+
+    events: list = []
+    executor = object()
+    cls = _fake_runner_cls(events, executor)
+    monkeypatch.setitem(gth._APPLIED, "progress_explainer", False)
+    monkeypatch.setattr(gth, "_runner_cls", lambda: cls)
+
+    installed = []
+    monkeypatch.setattr(pe, "install_progress_explainer", lambda **kw: installed.append(kw) or object())
+
+    assert gth.apply_progress_explainer_glue() is True
+    runner = cls()
+    for extra in ({"scheduled_heartbeat": True}, {"mute_notification_reply": True}):
+        ctx = types.SimpleNamespace(
+            source=types.SimpleNamespace(platform="feishu", chat_id="oc_x"),
+            session_key="sk-quiet",
+            agent_holder=[None],
+            message="hi",
+            **extra,
+        )
+        runner._run_agent_start_turn_worker(ctx, lambda: None)
+        assert getattr(ctx, "_owner_progress_explainer", None) is None
+    assert installed == []
