@@ -27,6 +27,7 @@ from collections import OrderedDict
 from datetime import datetime
 import json
 import logging
+import os
 import threading
 from types import SimpleNamespace
 from typing import Any, Optional
@@ -66,7 +67,7 @@ class _OwnerBuilderProxy:
 class OwnerCardsMixin:
     """挂在 ``FeishuAdapter`` 之前的 owner 混合类（机制 A 子类的第一基类）。"""
 
-    # ── C13 approval explainer + C04 名称预热（v2 in-tree adapter 挂点的 v3 替代）──
+    # ── C13 approval explainer + C04 名称预热 / 审批卡回调（v2 in-tree adapter 挂点的 v3 替代）──
     async def _send_exec_approval_prompt(self, prompt: Any) -> Any:
         if not getattr(self, "_client", None):
             return await super()._send_exec_approval_prompt(prompt)
@@ -81,6 +82,41 @@ class OwnerCardsMixin:
         except Exception:
             logger.debug("[owner] approval explainer hook skipped", exc_info=True)
         return await super()._send_exec_approval_prompt(prompt)
+
+    def _handle_approval_card_action(
+        self, *, event: Any, action_value: dict[str, Any], loop: Any
+    ) -> Any:
+        """C04/C13：重复点击已处理审批卡给 toast 反馈；其余授权与解析沿用插件基类。"""
+        approval_id = action_value.get("approval_id")
+        if approval_id is not None and not getattr(self, "_approval_state", {}).get(approval_id):
+            try:
+                from agent.i18n import t
+
+                return self._card_toast(t("platform.feishu.approval.fail_already_handled_title"))
+            except Exception:
+                logger.debug("[Feishu] owner approval already-handled toast failed", exc_info=True)
+        return super()._handle_approval_card_action(
+            event=event, action_value=action_value, loop=loop
+        )
+
+    def _build_resolved_approval_card(
+        self, *, choice: str, user_name: str, body: Optional[str] = None
+    ) -> dict[str, Any]:
+        """C04/C13：已解决卡片使用 owner 构建器，过滤原始 ``ou_xxx`` 并保留命令与解说正文。"""
+        try:
+            from owner.feishu.approval import build_resolved_card
+
+            display = "" if str(user_name or "").startswith("ou_") else str(user_name or "")
+            return build_resolved_card(
+                decision=choice,
+                user_name=display,
+                body_text=body or "",
+            )
+        except Exception:
+            logger.debug("[Feishu] owner build_resolved_card fallback to plugin", exc_info=True)
+            return super()._build_resolved_approval_card(
+                choice=choice, user_name=user_name, body=body
+            )
 
     # ── SDL 事件处理器：bot menu 事件补挂 ────────────────────────────────
     def _build_event_handler(self) -> Any:
@@ -157,7 +193,62 @@ class OwnerCardsMixin:
             except Exception:
                 logger.debug("[Feishu] owner user_store init failed", exc_info=True)
                 return None
+        client = getattr(self, "_client", None)
+        if client is not None and getattr(store, "_client", None) is not client:
+            try:
+                store.bind_client(client)
+            except Exception:
+                logger.debug("[Feishu] owner user_store lazy bind_client failed", exc_info=True)
         return store
+
+    # ── C04：飞书中文名 24h 磁盘缓存 + platform_users 双写 ──────────────────
+    def _get_cached_sender_name(self, sender_id: Optional[str]) -> Optional[str]:
+        try:
+            from owner.feishu.sender_name_helpers import get_cached_sender_name
+
+            return get_cached_sender_name(self, sender_id)
+        except Exception:
+            logger.debug("[Feishu] owner _get_cached_sender_name fallback", exc_info=True)
+            return super()._get_cached_sender_name(sender_id)
+
+    async def _resolve_sender_name_from_api(
+        self, sender_id: Optional[str], *, is_bot: bool = False, aliases: tuple[str, ...] = ()
+    ) -> Optional[str]:
+        try:
+            _ = self._user_store
+            from owner.feishu.sender_name_helpers import resolve_sender_name
+
+            name = await resolve_sender_name(self, sender_id, is_bot=is_bot)
+            if name:
+                return name
+        except Exception:
+            logger.debug("[Feishu] owner _resolve_sender_name_from_api fallback", exc_info=True)
+        return await super()._resolve_sender_name_from_api(
+            sender_id, is_bot=is_bot, aliases=aliases
+        )
+
+    async def _process_inbound_message(
+        self, *, data: Any, message: Any, sender_id: Any, chat_type: str,
+        message_id: str, is_bot: bool = False,
+    ) -> None:
+        """C11-bot-menu / C04：私聊入站消息同步预热 ``open_id → p2p_chat_id``。"""
+        try:
+            chat_id = str(getattr(message, "chat_id", "") or "").strip()
+            open_id = str(getattr(sender_id, "open_id", "") or "").strip()
+            if chat_type == "p2p" and chat_id and open_id:
+                store = self._user_store
+                if store is not None:
+                    store.cache_p2p_chat_id(open_id, chat_id)
+        except Exception:
+            logger.debug("[Feishu] owner p2p_chat_id inbound warm failed", exc_info=True)
+        return await super()._process_inbound_message(
+            data=data,
+            message=message,
+            sender_id=sender_id,
+            chat_type=chat_type,
+            message_id=message_id,
+            is_bot=is_bot,
+        )
 
     @property
     def _bot_menu_dedup(self) -> dict:
@@ -635,7 +726,15 @@ class OwnerCardsMixin:
             except Exception as exc:
                 logger.error("[Feishu] send_only connect failed: %s", exc, exc_info=True)
                 return False
-        return await super().connect(*args, **kwargs)
+        ok = await super().connect(*args, **kwargs)
+        if ok and getattr(self, "_client", None) is not None:
+            try:
+                store = self._user_store
+                if store is not None:
+                    store.bind_client(self._client)
+            except Exception:
+                logger.debug("[Feishu] user_store bind_client after connect failed", exc_info=True)
+        return ok
 
     # ── C05：多 profile 入站路由（Hub → 子容器）与转发注入（子容器 doorway）────
     async def _dispatch_inbound_event(self, event: Any) -> None:
@@ -914,6 +1013,138 @@ class OwnerCardsMixin:
             src_chat_type, src_chat_id, open_id, bool(message_id),
         )
         return event
+
+    # ── C12-upload-guard：飞书 10MB 图片 / 30MB 文件超限拦截与上传异常中文提示 ──
+    async def _send_media_guard_hint(
+        self,
+        chat_id: str,
+        hint_text: Optional[str],
+        reply_to: Optional[str],
+        metadata: Optional[dict[str, Any]],
+    ) -> None:
+        try:
+            from owner.feishu.media_guard import send_media_guard_hint
+        except ImportError:
+            return
+        await send_media_guard_hint(self, chat_id, hint_text, reply_to, metadata)
+
+    async def send_image_file(
+        self,
+        chat_id: str,
+        image_path: str,
+        caption: Optional[str] = None,
+        reply_to: Optional[str] = None,
+        metadata: Optional[dict[str, Any]] = None,
+        **kwargs: Any,
+    ) -> Any:
+        if getattr(self, "_client", None) and os.path.exists(image_path):
+            try:
+                from owner.feishu.media_guard import check_image_size
+            except ImportError:
+                check_image_size = None
+            if check_image_size is not None:
+                oversize = check_image_size(image_path)
+                if oversize is not None:
+                    await self._send_media_guard_hint(chat_id, oversize.error, reply_to, metadata)
+                    return oversize
+        try:
+            result = await super().send_image_file(
+                chat_id,
+                image_path,
+                caption=caption,
+                reply_to=reply_to,
+                metadata=metadata,
+                **kwargs,
+            )
+        except Exception as exc:
+            try:
+                from owner.feishu.media_guard import check_image_upload_exception
+            except ImportError:
+                raise
+            warn_res = check_image_upload_exception(exc, image_path=image_path)
+            await self._send_media_guard_hint(chat_id, warn_res.error, reply_to, metadata)
+            return warn_res
+        if (
+            result is not None
+            and not getattr(result, "success", True)
+            and getattr(self, "_client", None)
+            and os.path.exists(image_path)
+        ):
+            err_text = str(getattr(result, "error", "") or "")
+            if "Expecting value" in err_text or "No JSON object" in err_text:
+                try:
+                    from owner.feishu.media_guard import check_image_upload_exception
+
+                    warn_res = check_image_upload_exception(
+                        ValueError(err_text), image_path=image_path
+                    )
+                    await self._send_media_guard_hint(chat_id, warn_res.error, reply_to, metadata)
+                    return warn_res
+                except Exception:
+                    pass
+        return result
+
+    async def _send_uploaded_file_message(
+        self,
+        *,
+        chat_id: str,
+        file_path: str,
+        reply_to: Optional[str],
+        metadata: Optional[dict[str, Any]],
+        caption: Optional[str] = None,
+        file_name: Optional[str] = None,
+        outbound_message_type: str = "file",
+    ) -> Any:
+        display_name = file_name or os.path.basename(file_path)
+        if getattr(self, "_client", None) and os.path.exists(file_path):
+            try:
+                from owner.feishu.media_guard import check_file_size
+            except ImportError:
+                check_file_size = None
+            if check_file_size is not None:
+                oversize = check_file_size(file_path, display_name=display_name)
+                if oversize is not None:
+                    await self._send_media_guard_hint(chat_id, oversize.error, reply_to, metadata)
+                    return oversize
+        try:
+            result = await super()._send_uploaded_file_message(
+                chat_id=chat_id,
+                file_path=file_path,
+                reply_to=reply_to,
+                metadata=metadata,
+                caption=caption,
+                file_name=file_name,
+                outbound_message_type=outbound_message_type,
+            )
+        except Exception as exc:
+            try:
+                from owner.feishu.media_guard import check_upload_exception
+            except ImportError:
+                raise
+            warn_res = check_upload_exception(
+                exc, file_path=file_path, display_name=display_name
+            )
+            await self._send_media_guard_hint(chat_id, warn_res.error, reply_to, metadata)
+            return warn_res
+        if (
+            result is not None
+            and not getattr(result, "success", True)
+            and getattr(self, "_client", None)
+            and os.path.exists(file_path)
+        ):
+            err_text = str(getattr(result, "error", "") or "")
+            if "Expecting value" in err_text or "No JSON object" in err_text:
+                try:
+                    from owner.feishu.media_guard import check_upload_exception
+
+                    warn_res = check_upload_exception(
+                        ValueError(err_text), file_path=file_path, display_name=display_name
+                    )
+                    await self._send_media_guard_hint(chat_id, warn_res.error, reply_to, metadata)
+                    return warn_res
+                except Exception:
+                    pass
+        return result
 
     # ── C25：飞书编辑次数上限 (230072 / 230075) 置 rotate=True ─────────────────
     async def edit_message(

@@ -138,15 +138,18 @@ class TestAppliedSchemaExtensions(unittest.TestCase):
         self.assertIn("merge_forward", props["offset"]["description"])
 
     def test_apply_is_idempotent(self):
-        from owner.feishu.doc_tool import SCHEMA_OVERRIDES, apply_patch
+        from owner.feishu.doc_tool import SCHEMA_OVERRIDES, apply_patch, handle_feishu_doc_read
         from tools.registry import registry
 
         self.assertTrue(apply_patch())
-        first = registry.get_entry("feishu_doc_read").dynamic_schema_overrides
+        entry = registry.get_entry("feishu_doc_read")
+        first = entry.dynamic_schema_overrides
+        self.assertIs(entry.handler, handle_feishu_doc_read, "apply_patch must wire owner handler in v3")
         self.assertTrue(apply_patch(), "re-apply must not fail")
         second = registry.get_entry("feishu_doc_read").dynamic_schema_overrides
         self.assertIs(first, second, "re-apply must not stack wrappers or replace the callable")
         self.assertIs(first, SCHEMA_OVERRIDES)
+        self.assertIs(registry.get_entry("feishu_doc_read").handler, handle_feishu_doc_read)
         fn = self._definitions()
         self.assertEqual(sorted(fn["parameters"]["properties"]), sorted(EXTENDED_PROPS))
 

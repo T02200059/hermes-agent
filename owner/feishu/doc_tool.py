@@ -275,12 +275,12 @@ def handle_feishu_doc_read(args: dict, **kwargs) -> str:
 
 
 def apply_patch() -> bool:
-    """Install SCHEMA_OVERRIDES on the registered entry (idempotent, fail-open).
+    """Install SCHEMA_OVERRIDES and handler on the registered entry (idempotent, fail-open).
 
-    Called from owner-extensions ``register()``. Only the schema is patched —
-    the handler side is the official file's thin delegate, which needs no
-    patching. Re-applying is a no-op (``dynamic_schema_overrides`` is set to
-    the same callable, no stacked side effects).
+    Called from owner-extensions ``register()``. In v3 the Feishu doc tool lives
+    in the external Feishu plugin (upstream-literal, no in-tree owner delegate),
+    so both ``dynamic_schema_overrides`` AND ``entry.handler`` must be patched
+    to activate wiki/bitable/sheet/docx-OCR/merge-forward paging.
     """
     from tools.registry import registry
 
@@ -296,16 +296,19 @@ def apply_patch() -> bool:
         except Exception:
             logger.warning(
                 "owner: %s is not registered and the feishu plugin doc tool is not "
-                "loadable; schema overrides skipped (fail-open)", TOOL_NAME)
+                "loadable; schema/handler overrides skipped (fail-open)", TOOL_NAME)
             return False
         entry = registry.get_entry(TOOL_NAME)
     if entry is None:
         logger.warning(
-            "owner: %s missing from the registry; schema overrides skipped "
+            "owner: %s missing from the registry; schema/handler overrides skipped "
             "(fail-open)", TOOL_NAME)
         return False
-    if entry.dynamic_schema_overrides is SCHEMA_OVERRIDES:
+    already_schema = entry.dynamic_schema_overrides is SCHEMA_OVERRIDES
+    already_handler = entry.handler is handle_feishu_doc_read
+    if already_schema and already_handler:
         return True  # already applied — idempotent
     entry.dynamic_schema_overrides = SCHEMA_OVERRIDES
-    logger.debug("owner: feishu_doc_read schema overrides installed (post-registration)")
+    entry.handler = handle_feishu_doc_read
+    logger.info("owner: feishu_doc_read schema + handler overrides installed")
     return True
