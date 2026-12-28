@@ -532,7 +532,7 @@ def build_seed_plan(
             "path": f"{hermes}/config.yaml",
             "kind": "minimal_config",
             "action": "create_if_missing",
-            "note": "最小骨架；无 API/飞书密钥。home_channel 由 O2 写入。含 gateway.standalone: true。",
+            "note": "最小骨架；无 API/飞书密钥。home_channel 由 O2 写入。含 gateway.standalone: true 与 plugins 自动更新关闭。",
         },
         {
             "path": f"{hermes}/.env",
@@ -737,6 +737,9 @@ def minimal_profile_config_yaml() -> str:
         "  # 自认 root）。宿主默认网关不得把它当成要 serve / cron tick 的子 profile，\n"
         "  # 否则容器路径与宿主路径身份不一致会报 Gateway inaccessible: profile_mismatch。\n"
         "  standalone: true\n"
+        "plugins:\n"
+        "  auto_apply: false\n"
+        "  auto_update_check_hours: 0\n"
     )
 
 

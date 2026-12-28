@@ -175,6 +175,9 @@ def test_apply_host_writes_dirs_and_compose(fixture_overlay, staged):
     assert result["useradd"]["executed"] is False
     cfg_text = (staged["hermes_dir"] / "config.yaml").read_text(encoding="utf-8")
     assert "standalone: true" in cfg_text
+    cfg_doc = yaml.safe_load(cfg_text)
+    assert cfg_doc["plugins"]["auto_apply"] is False
+    assert cfg_doc["plugins"]["auto_update_check_hours"] == 0
     link = staged["compose_link"]
     assert link.is_symlink()
     assert Path(os.readlink(link)).name == "docker-compose.yml"
