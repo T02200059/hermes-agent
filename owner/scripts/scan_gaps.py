@@ -188,6 +188,19 @@ SEAMS: list[tuple[str, str, str]] = [
     ("gateway/run_turn_progress.py", "try_degenerate_card_bridge", "P3 网关薄胶水"),
     ("owner/output_guard/__init__.py", "def register_hooks", "output_guard 注册入口"),
     ("owner/stream_guard/__init__.py", "def register_hooks", "stream_guard 注册入口"),
+    # v2→v3 关键功能与运行期补丁 seam（防止外置插件/重放时静默丢挂）
+    ("owner/feishu/doc_tool.py", "entry.handler = handle_feishu_doc_read", "C12-doc-ocr: feishu_doc_read handler 覆写"),
+    ("owner/feishu/owner_cards_mixin.py", "check_image_size", "C12-upload-guard: 图片上传超限护栏"),
+    ("owner/feishu/owner_cards_mixin.py", "check_file_size", "C12-upload-guard: 文件上传超限护栏"),
+    ("owner/feishu/owner_cards_mixin.py", "def _get_cached_sender_name", "C04: FeishuUserStore 中文名缓存读取"),
+    ("owner/feishu/owner_cards_mixin.py", "def _resolve_sender_name_from_api", "C04: FeishuUserStore 中文名 API 解析"),
+    ("owner/feishu/owner_cards_mixin.py", "def _handle_approval_card_action", "C04/C13: 审批卡重复点击 toast 与中文名"),
+    ("owner/feishu/owner_cards_mixin.py", "def _send_exec_approval_prompt", "C13: 审批卡命令说明与名称预热"),
+    ("owner/patches/gateway_turn_hooks.py", "def apply_progress_explainer_glue", "C13: progress_explainer 运行期 install/stop"),
+    ("owner/explainers/english/hook.py", "def _route_for_session_id", "C13: english_explainer session_id 路由兜底"),
+    ("owner/patches/openviking_owner_recall_patch.py", "def _install_deferred_dedup_hook", "C15: OpenViking 延迟加载 peer-mirror 去重"),
+    ("gateway/run.py", '"owner_provider_name": runtime.get("owner_provider_name")', "C02: Gateway 主链路归因透传"),
+    ("gateway/run_turn.py", "localize_activity_desc", "C10/C13: 长运行心跳活动文案中文化"),
 ]
 
 
@@ -222,7 +235,7 @@ def _check_profiles(home: Path) -> Findings:
     if not profiles_dir.is_dir():
         return findings
     for prof in sorted(profiles_dir.iterdir()):
-        if not prof.is_dir():
+        if not prof.is_dir() or prof.name.startswith("."):
             continue
         overlay = prof / "overlay.yaml"
         rel = f"profiles/{prof.name}/overlay.yaml"
