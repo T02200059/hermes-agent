@@ -352,3 +352,165 @@ def test_v3_three_tier_ids_accepted_in_resume_queue_and_degenerate_cards(monkeyp
     finally:
         with qcp._token_lock:
             qcp._token_state.clear()
+
+
+@pytest.mark.asyncio
+async def test_bot_menu_feishu_guide_routes_to_subprofile_before_local_card(monkeypatch):
+    """Regression: clicking feishu_guide in bot menu for a bound user must forward /feishu-guide
+    to the sub-profile container instead of sending an untagged Hub-local guide card."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from owner.feishu import bot_menu
+
+    store = MagicMock()
+    store.get_p2p_chat_id.return_value = "oc_fca005"
+    monkeypatch.setattr("owner.feishu.user_store.get_user_store", lambda a: store)
+    monkeypatch.setattr(bot_menu, "_send_with_timeout", AsyncMock())
+
+    routed_calls: list[dict] = []
+
+    async def _fake_route(adapter, *, chat_id, open_id, synthetic_text):
+        routed_calls.append({"chat_id": chat_id, "open_id": open_id, "text": synthetic_text})
+        return True
+
+    monkeypatch.setattr("owner.feishu.profile_routing.try_route_bot_menu_command", _fake_route)
+
+    adapter = MagicMock()
+    adapter.send_guide_card = AsyncMock()
+
+    await bot_menu._process_bot_menu_click(adapter, MagicMock(), "ou_caocan", "feishu_guide")
+    assert routed_calls == [
+        {"chat_id": "oc_fca005", "open_id": "ou_caocan", "text": "/feishu-guide"}
+    ]
+    adapter.send_guide_card.assert_not_awaited()
+
+    # Unrouted (Hub-local) user still gets the direct fast-path guide card
+    async def _not_routed(adapter, *, chat_id, open_id, synthetic_text):
+        return False
+
+    monkeypatch.setattr("owner.feishu.profile_routing.try_route_bot_menu_command", _not_routed)
+    await bot_menu._process_bot_menu_click(adapter, MagicMock(), "ou_hub_admin", "feishu_guide")
+    adapter.send_guide_card.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_forwarded_quoted_reply_media_and_thread_anchor_rehydrate():
+    """Regression: forwarded text message quoting a parent image rehydrates via _fetch_reply_media
+    and registers _remember_thread_anchor in the sub-profile container."""
+    from unittest.mock import AsyncMock
+
+    from gateway.config import PlatformConfig
+    from owner.feishu.adapter_patches import apply_all
+    from owner.feishu.inbound_context import build_feishu_inbound_context_block
+    from owner.plugin_bridge import feishu_adapter_class
+
+    assert apply_all() is True
+    cls = feishu_adapter_class()
+    adapter = cls(PlatformConfig(enabled=True, extra={"connection_mode": "send_only"}))
+    adapter._connection_mode = "send_only"
+
+    async def _fake_profile(sender_id, *, is_bot=False):
+        return {"user_id": "ce8666a5", "user_name": "曹灿", "user_id_alt": "on_caocan"}
+
+    from gateway.platforms.base import MessageType
+
+    adapter._resolve_sender_profile = _fake_profile
+    adapter.get_chat_info = AsyncMock(return_value={"name": "交付群", "type": "group", "raw_mode": "topic"})
+    adapter._extract_message_content = AsyncMock(
+        return_value=("看下这张截图", MessageType.TEXT, [], [], [], [])
+    )
+    adapter._fetch_reply_media = AsyncMock(
+        return_value=(["/tmp/quoted.png"], ["image/png"], [False], "")
+    )
+
+    ev = await adapter.build_forwarded_inbound_event(
+        text="看下这张截图",
+        open_id="ou_0ee19dca9f6983a1e197aa1685a54ba3",
+        user_id="ce8666a5",
+        union_id="on_caocan",
+        chat_id="oc_topic_group",
+        chat_type="group",
+        message_id="om_reply_1",
+        thread_id="omt_thread_9",
+        reply_to_message_id="om_parent_img",
+        raw_message_type="text",
+        raw_content='{"text":"看下这张截图"}',
+        media_expected=True,
+    )
+    assert ev is not None
+    assert ev.media_urls == ["/tmp/quoted.png"]
+    assert ev.media_types == ["image/png"]
+    assert adapter._thread_anchor_cache.get("omt_thread_9") == "om_reply_1"
+
+    # Inbound context block must expose both real open_id (ou_*) and tenant user_id (ce8666a5)
+    block = build_feishu_inbound_context_block(ev.source, session_id="s1")
+    assert block is not None
+    assert "open_id: ou_0ee19dca9f6983a1e197aa1685a54ba3" in block
+    assert "user_id: ce8666a5" in block
+    assert "open_id: ce8666a5" not in block
+
+
+def test_inbound_context_never_mislabels_tenant_user_id_as_open_id():
+    from owner.feishu.inbound_context import _OPEN_ID_LOCK, _OPEN_ID_MAP, build_feishu_inbound_context_block
+
+    with _OPEN_ID_LOCK:
+        _OPEN_ID_MAP.pop("cold_uid_99", None)
+        _OPEN_ID_MAP.pop("on_cold_99", None)
+    source = SimpleNamespace(
+        user_id="cold_uid_99",
+        user_id_alt="on_cold_99",
+        chat_id="oc_1",
+        user_name="李四",
+        chat_type="dm",
+    )
+    block = build_feishu_inbound_context_block(source)
+    assert block is not None
+    assert "open_id:" not in block
+    assert "user_id: cold_uid_99" in block
+    assert "union_id: on_cold_99" in block
+
+
+@pytest.mark.asyncio
+async def test_meeting_invite_routes_to_subprofile_for_bound_inviter(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from gateway.config import PlatformConfig
+    from owner.feishu.adapter_patches import apply_all
+    from owner.plugin_bridge import feishu_adapter_class
+
+    assert apply_all() is True
+    cls = feishu_adapter_class()
+    adapter = cls(PlatformConfig(enabled=True))
+    adapter._connection_mode = "websocket"
+    adapter._is_duplicate = AsyncMock(return_value=False)
+
+    monkeypatch.setattr(
+        "owner.feishu.profile_routing.resolve_profile_route",
+        lambda chat_id, open_id, chat_type="p2p": ("caocan", "http://127.0.0.1:26040", "k")
+        if open_id == "ou_caocan"
+        else None,
+    )
+    routed: list[dict] = []
+
+    async def _fake_route_inbound(adp, **kwargs):
+        routed.append(kwargs)
+        return True
+
+    monkeypatch.setattr("owner.feishu.profile_routing.try_route_inbound_message", _fake_route_inbound)
+
+    data = {
+        "header": {"event_id": "ev_meet_1"},
+        "event": {
+            "meeting": {"id": "m1", "topic": "交付评审", "meeting_no": "123456789"},
+            "inviter": {
+                "id": {"open_id": "ou_caocan", "user_id": "ce8666a5", "union_id": "on_caocan"},
+                "user_name": "曹灿",
+            },
+            "invite_time": 1798600000,
+        },
+    }
+    await adapter._handle_owner_meeting_invited(data)
+    assert len(routed) == 1
+    assert routed[0]["open_id"] == "ou_caocan"
+    assert routed[0]["user_id"] == "ce8666a5"
+    assert "123456789" in routed[0]["text"]

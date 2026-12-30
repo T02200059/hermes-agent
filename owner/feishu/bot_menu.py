@@ -54,6 +54,7 @@ BUILTIN_BOT_MENU: dict[str, str] = {
     "model_flash": "/model deepseek-v4-flash --provider damodel",
     "model_pro": "/model deepseek-v4-pro --provider damodel",
     "model_max": "/model qwen3.7-max --provider damodel",
+    "feishu_guide": "/feishu-guide",
 }
 
 
@@ -393,13 +394,51 @@ async def _process_bot_menu_click(
             payload=json.dumps({"text": ack_text}, ensure_ascii=False),
         )
 
-    # [owner] feishu_guide: send the interactive card directly after ack,
-    # bypassing the message pipeline.  The card is a read-only UI element
-    # (queue/steer/goal/subgoal/background picker) — it does not need agent
-    # processing, and routing through _handle_message_with_guards would block
-    # behind the per-chat lock until the current turn finishes, causing a
-    # multi-second delay between the ack and the card appearing.
-    # [owner] C12-feishu-guide: 有 send_guide_card 则直发卡（绕过 per-chat lock）；无则走下方命令映射。
+    command = resolve_bot_menu_command(event_key)
+    if command:
+        synthetic_text = command
+        msg_type = MessageType.COMMAND
+        logger.info(
+            "[Feishu] Bot menu event_key=%r mapped to command=%r for %s",
+            event_key,
+            command,
+            open_id,
+        )
+    else:
+        synthetic_text = (
+            f'💡 未配置的菜单事件: event_key="{event_key}"\n'
+            f"请在 overlay.yaml → feishu.bot_menu 中添加映射，\n"
+            f'例如: {event_key}: "/help"'
+        )
+        msg_type = MessageType.TEXT
+        logger.warning(
+            "[Feishu] Unknown bot menu event_key=%r for %s", event_key, open_id
+        )
+
+    # Multi-profile routing MUST run BEFORE Hub-local feishu_guide direct send:
+    # bot_menu events arrive only at the main gateway (single WebSocket). If Hub
+    # sent the guide card itself for a routed user, the card would lack
+    # ``hermes_profile`` and its state would live on Hub, causing submitted
+    # /queue / /steer / /goal prompts to execute on Hub instead of the user's
+    # sub-profile container. Forwarding ``/feishu-guide`` lets the sub-container
+    # pop the tagged guide card mid-turn (registered with busy_policy="dispatch").
+    try:
+        from owner.feishu.profile_routing import try_route_bot_menu_command
+    except ImportError:
+        try_route_bot_menu_command = None  # type: ignore[assignment]
+
+    if try_route_bot_menu_command is not None:
+        _routed = await try_route_bot_menu_command(
+            adapter,
+            chat_id=chat_id,
+            open_id=open_id,
+            synthetic_text=synthetic_text,
+        )
+        if _routed:
+            return
+
+    # [owner] C12-feishu-guide (Hub-local users only): send the interactive card
+    # directly after ack, bypassing the per-chat lock.
     if event_key == "feishu_guide" and callable(getattr(adapter, "send_guide_card", None)):
         try:
             _source = adapter.build_source(
@@ -423,45 +462,6 @@ async def _process_bot_menu_click(
             return
         except Exception as exc:
             logger.warning("[Feishu] Failed to send guide card directly: %s", exc)
-            return
-
-    command = resolve_bot_menu_command(event_key)
-    if command:
-        synthetic_text = command
-        msg_type = MessageType.COMMAND
-        logger.info(
-            "[Feishu] Bot menu event_key=%r mapped to command=%r for %s",
-            event_key,
-            command,
-            open_id,
-        )
-    else:
-        synthetic_text = (
-            f'💡 未配置的菜单事件: event_key="{event_key}"\n'
-            f"请在 overlay.yaml → feishu.bot_menu 中添加映射，\n"
-            f'例如: {event_key}: "/help"'
-        )
-        msg_type = MessageType.TEXT
-        logger.warning(
-            "[Feishu] Unknown bot menu event_key=%r for %s", event_key, open_id
-        )
-
-    # Multi-profile routing: bot_menu events arrive only at the main gateway
-    # (single WebSocket), so forward the resolved synthetic command to the
-    # routed container. Logic lives in owner/feishu/profile_routing.py.
-    try:
-        from owner.feishu.profile_routing import try_route_bot_menu_command
-    except ImportError:
-        try_route_bot_menu_command = None  # type: ignore[assignment]
-
-    if try_route_bot_menu_command is not None:
-        _routed = await try_route_bot_menu_command(
-            adapter,
-            chat_id=chat_id,
-            open_id=open_id,
-            synthetic_text=synthetic_text,
-        )
-        if _routed:
             return
 
     # [owner] bot-menu: pre-warm name cache before profile resolve (see owner/feishu/sender_name_helpers.py)

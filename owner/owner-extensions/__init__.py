@@ -29,6 +29,7 @@ def register(ctx) -> None:
             "feishu-guide",
             handle_feishu_guide_command,
             description="Feishu interactive guide card (queue/steer/goal/subgoal/background)",
+            busy_policy="dispatch",
         )
         logger.debug("owner: /feishu-guide registered via plugin command")
     except Exception:

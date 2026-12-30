@@ -170,9 +170,17 @@ def make_identity_routing_middleware(
             parsed_body = json.loads(body) if body else None
         except (ValueError, TypeError):
             parsed_body = None
-        is_sse_request = request.method == "POST" and (
-            request.path.endswith("/chat/stream")
-            or (isinstance(parsed_body, dict) and bool(parsed_body.get("stream")))
+        accept_hdr = (request.headers.get("Accept") or "").lower()
+        is_sse_request = (
+            "text/event-stream" in accept_hdr
+            or (request.method == "GET" and request.path.endswith("/events"))
+            or (
+                request.method == "POST"
+                and (
+                    request.path.endswith("/chat/stream")
+                    or (isinstance(parsed_body, dict) and bool(parsed_body.get("stream")))
+                )
+            )
         )
 
         import aiohttp

@@ -221,3 +221,75 @@ async def test_access_endpoint_tri_state():
     data3 = json.loads(resp3.body.decode())
     assert data3["allowed"] is False
     assert data3["routing_dormant"] is False
+
+
+@pytest.mark.asyncio
+async def test_middleware_uses_streaming_timeout_for_get_sse_run_events(monkeypatch):
+    """GET /v1/runs/{id}/events SSE stream must get total=None timeout, not 120s hard cap."""
+    import aiohttp
+
+    captured_timeouts: list = []
+    real_client_session = aiohttp.ClientSession
+
+    class _SpySession:
+        def __init__(self, *a, **kw):
+            self._inner = real_client_session(*a, **kw)
+
+        async def __aenter__(self):
+            await self._inner.__aenter__()
+            return self
+
+        async def __aexit__(self, *exc):
+            return await self._inner.__aexit__(*exc)
+
+        def request(self, *a, **kw):
+            captured_timeouts.append(kw.get("timeout"))
+            return self._inner.request(*a, **kw)
+
+    monkeypatch.setattr(aiohttp, "ClientSession", _SpySession)
+
+    async def upstream_events(request):
+        sr = web.StreamResponse(status=200, headers={"Content-Type": "text/event-stream"})
+        await sr.prepare(request)
+        await sr.write(b"data: hello\n\n")
+        await sr.write_eof()
+        return sr
+
+    up_app = web.Application()
+    up_app.router.add_get("/v1/runs/r1/events", upstream_events)
+    up_server = TestServer(up_app)
+    await up_server.start_server()
+    try:
+        endpoint = str(up_server.make_url("/")).rstrip("/")
+
+        async def gate_rejection(identity, request):
+            return None
+
+        def owner_import(mod, name):
+            if name == "is_api_identity_whitelisted":
+                return lambda ident: False
+            if name == "resolve_api_identity_route":
+                return lambda ident: ("caocan", endpoint, "secret-key")
+            return None
+
+        mw = ir.make_identity_routing_middleware(
+            web=web, owner_import=owner_import, gate_rejection=gate_rejection
+        )
+        async def local_events(request):
+            return web.Response(text="local")
+
+        app = web.Application(middlewares=[mw])
+        app.router.add_get("/v1/runs/r1/events", local_events)
+        async with TestClient(TestServer(app)) as client:
+            resp = await client.get(
+                "/v1/runs/r1/events",
+                headers={"X-Hermes-Identity": "caocan", "Accept": "text/event-stream"},
+            )
+            assert resp.status == 200
+            body = await resp.text()
+            assert "data: hello" in body
+            assert len(captured_timeouts) == 1
+            assert captured_timeouts[0].total is None
+            assert captured_timeouts[0].sock_read == 600
+    finally:
+        await up_server.close()

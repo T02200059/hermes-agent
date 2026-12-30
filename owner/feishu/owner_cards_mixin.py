@@ -254,10 +254,16 @@ class OwnerCardsMixin:
         self, *, data: Any, message: Any, sender_id: Any, chat_type: str,
         message_id: str, is_bot: bool = False,
     ) -> None:
-        """C11-bot-menu / C04：私聊入站消息同步预热 ``open_id → p2p_chat_id``。"""
+        """C11-bot-menu / C04：私聊入站消息同步预热 ``open_id → p2p_chat_id`` 及三层 ID 映射。"""
         try:
             chat_id = str(getattr(message, "chat_id", "") or "").strip()
             open_id = str(getattr(sender_id, "open_id", "") or "").strip()
+            user_id = str(getattr(sender_id, "user_id", "") or "").strip()
+            union_id = str(getattr(sender_id, "union_id", "") or "").strip()
+            if open_id:
+                from owner.feishu.inbound_context import remember_feishu_open_id
+
+                remember_feishu_open_id(open_id=open_id, user_id=user_id, union_id=union_id)
             if chat_type == "p2p" and chat_id and open_id:
                 store = self._user_store
                 if store is not None:
@@ -875,6 +881,65 @@ class OwnerCardsMixin:
             message_id=message_id,
         )
 
+    def _on_meeting_invited_event(self, data: Any) -> None:
+        """C05：飞书会议邀请（``vc.bot.meeting_invited_v1``）按邀请人 ``open_id`` 路由到子容器。
+
+        插件默认实现直接 ``_handle_message_with_guards`` 落 Hub 本地；此处对绑定到
+        子 profile 的邀请人先经 ``try_route_inbound_message`` 转发，未绑定用户回落插件原实现。
+        """
+        if getattr(self, "_connection_mode", "") == "send_only":
+            return super()._on_meeting_invited_event(data)
+        loop = getattr(self, "_loop", None)
+        if not self._loop_accepts_callbacks(loop):
+            logger.warning("[Feishu] Dropping meeting invite event before adapter loop is ready")
+            return
+        self._submit_on_loop(loop, self._handle_owner_meeting_invited(data))
+
+    async def _handle_owner_meeting_invited(self, data: Any) -> None:
+        try:
+            from owner.feishu.profile_routing import (
+                resolve_profile_route,
+                try_route_inbound_message,
+            )
+            from owner.plugin_bridge import plugin_module
+
+            mod = plugin_module("feishu", "feishu_meeting_invite")
+            if mod is not None:
+                payload = mod.parse_meeting_invited_event(data)
+                inviter = getattr(payload, "inviter", None) if payload is not None else None
+                open_id = str(getattr(inviter, "open_id", "") or "").strip()
+                if payload is not None and open_id and resolve_profile_route("", open_id, "p2p") is not None:
+                    dedup_key = mod._dedup_key(payload)
+                    is_dup = getattr(self, "_is_duplicate", None)
+                    if callable(is_dup) and await is_dup(dedup_key):
+                        logger.debug("[Feishu-MeetingInvite] Dropping duplicate routed event: %s", dedup_key)
+                        return
+                    routed = await try_route_inbound_message(
+                        self,
+                        chat_id=open_id,
+                        open_id=open_id,
+                        chat_type="p2p",
+                        text=mod.build_meeting_invite_prompt(payload),
+                        message_id=None,
+                        user_id=str(getattr(inviter, "user_id", "") or ""),
+                        union_id=str(getattr(inviter, "union_id", "") or ""),
+                    )
+                    if routed:
+                        return
+                if mod is not None and hasattr(mod, "handle_meeting_invited_event"):
+                    await mod.handle_meeting_invited_event(self, data)
+                    return
+        except Exception:
+            logger.warning("[Feishu] owner meeting invite routing failed, falling back", exc_info=True)
+            try:
+                from owner.plugin_bridge import plugin_module
+
+                mod = plugin_module("feishu", "feishu_meeting_invite")
+                if mod is not None and hasattr(mod, "handle_meeting_invited_event"):
+                    await mod.handle_meeting_invited_event(self, data)
+            except Exception:
+                logger.debug("[Feishu] fallback handle_meeting_invited_event failed", exc_info=True)
+
     async def inject_inbound(
         self,
         *,
@@ -954,6 +1019,13 @@ class OwnerCardsMixin:
             return None
 
         chat_name = "Feishu DM" if is_dm else src_chat_id
+        if open_id:
+            try:
+                from owner.feishu.inbound_context import remember_feishu_open_id
+
+                remember_feishu_open_id(open_id=open_id, user_id=user_id, union_id=union_id)
+            except Exception:
+                pass
         if is_dm:
             chat_cache = getattr(self, "_chat_info_cache", None)
             if isinstance(chat_cache, dict) and src_chat_id.startswith("oc_") and src_chat_id not in chat_cache:
@@ -964,10 +1036,23 @@ class OwnerCardsMixin:
                     "raw_type": "private",
                     "raw_mode": "p2p",
                 }
+            if open_id.startswith("ou_") and src_chat_id.startswith("oc_"):
+                try:
+                    store = self._user_store
+                    if store is not None:
+                        store.cache_p2p_chat_id(open_id, src_chat_id)
+                except Exception:
+                    pass
         else:
             try:
                 info = await self.get_chat_info(src_chat_id)
                 chat_name = info.get("name") or src_chat_id
+            except Exception:
+                pass
+
+        if thread_id and message_id and hasattr(self, "_remember_thread_anchor"):
+            try:
+                self._remember_thread_anchor(thread_id, message_id)
             except Exception:
                 pass
 
@@ -1000,26 +1085,52 @@ class OwnerCardsMixin:
         media_types: list[str] = []
         media_text_inlined: list[bool] = []
         if media_expected:
-            if not message_id or not raw_message_type or not raw_content:
+            if (not message_id or not raw_message_type or not raw_content) and not reply_to_message_id:
                 raise ValueError(
                     "forwarded Feishu media requires message_id, "
                     "raw_message_type, and raw_content"
                 )
             if not defer_media:
-                media_message = SimpleNamespace(
-                    message_id=message_id,
-                    message_type=raw_message_type,
-                    content=raw_content,
-                    mentions=None,
-                )
-                (
-                    extracted_text,
-                    extracted_type,
-                    media_urls,
-                    media_types,
-                    media_text_inlined,
-                    _mentions,
-                ) = await self._extract_message_content(media_message)
+                extracted_text = ""
+                extracted_type = resolved_message_type
+                if message_id and raw_message_type and raw_content:
+                    media_message = SimpleNamespace(
+                        message_id=message_id,
+                        message_type=raw_message_type,
+                        content=raw_content,
+                        mentions=None,
+                    )
+                    (
+                        extracted_text,
+                        extracted_type,
+                        media_urls,
+                        media_types,
+                        media_text_inlined,
+                        _mentions,
+                    ) = await self._extract_message_content(media_message)
+                # [owner] 引用图片/文件回复复水：Hub 因被引用消息含媒体将 media_expected 置 True，
+                # 但当前回复消息本身可能是纯文本（raw_message_type="text"）。若直提无媒体且携带
+                # reply_to_message_id，补调 _fetch_reply_media 下载被引用资源到本容器缓存。
+                is_cmd = resolved_message_type == MessageType.COMMAND or str(text or "").lstrip().startswith("/")
+                if not media_urls and reply_to_message_id and not is_cmd and hasattr(self, "_fetch_reply_media"):
+                    r_urls, r_types, r_inlined, r_text = await self._fetch_reply_media(
+                        reply_to_message_id=reply_to_message_id,
+                        chat_id=src_chat_id,
+                        is_command=False,
+                    )
+                    if r_urls:
+                        media_urls.extend(r_urls)
+                        media_types.extend(r_types)
+                        media_text_inlined.extend(r_inlined)
+                        if r_text and r_text not in (text or ""):
+                            text = f"{text}\n\n{r_text}" if text else r_text
+                        if resolved_message_type == MessageType.TEXT and not (text or "").strip():
+                            resolve_media_type = getattr(self, "_resolve_media_message_type", None)
+                            extracted_type = (
+                                resolve_media_type(r_types[0] if r_types else "", default=MessageType.PHOTO)
+                                if callable(resolve_media_type)
+                                else MessageType.PHOTO
+                            )
                 if not media_urls:
                     raise RuntimeError(
                         f"failed to rehydrate forwarded Feishu media for {message_id}"
