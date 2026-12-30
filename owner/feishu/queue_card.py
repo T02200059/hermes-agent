@@ -514,14 +514,21 @@ def queue_owner_open_id(token: str) -> str:
 
 
 def is_queue_operator_authorized(token: str, event: Any) -> bool:
-    """True 仅当点击者是排队归属者；身份信息缺失时 fail-closed 返回 False。"""
-    operator_id = queue_operator_open_id(event)
-    if not operator_id:
+    """True 仅当点击者与排队归属者在任一飞书身份层（open_id / user_id / union_id）命中；缺失时 fail-closed。"""
+    from owner.feishu.sender_name_helpers import event_operator_ids, source_owner_ids
+
+    operator_ids = event_operator_ids(event)
+    if not operator_ids or not token:
         return False
-    owner_id = queue_owner_open_id(token)
-    if not owner_id:
+    try:
+        from owner.patches.queue_cancel_patch import get_token_meta
+    except Exception:  # pragma: no cover - owner 包内部互引，仅防御
         return False
-    return operator_id == owner_id
+    meta = get_token_meta(token)
+    owner_ids = source_owner_ids(meta.get("source"))
+    if not owner_ids:
+        return False
+    return bool(operator_ids & owner_ids)
 
 
 def queue_denied_response(resp_cls: Any) -> Any:

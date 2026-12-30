@@ -302,10 +302,15 @@ async def handle_feishu_card_action(
     if send_only_err is not None:
         return send_only_err
 
+    handle_payload = owner_import("owner.feishu.profile_routing", "handle_card_action_payload")
     handle = owner_import("owner.feishu.profile_routing", "handle_card_action_request")
     try:
-        card = handle(adapter, body) if handle is not None else None
+        if handle_payload is not None:
+            payload = handle_payload(adapter, body)
+        else:
+            card = handle(adapter, body) if handle is not None else None
+            payload = {"card": card}
     except Exception:
         logger.warning("[api_server] /v1/feishu/card-actions dispatch failed", exc_info=True)
         return web.json_response({"card": None}, status=200)
-    return web.json_response({"card": card}, status=200)
+    return web.json_response(payload, status=200)

@@ -48,6 +48,54 @@ def operator_display_name(adapter: Any, open_id: str) -> str:
     return _legacy_get_cached_sender_name(adapter, open_id) or ""
 
 
+def event_operator_ids(event: Any) -> set[str]:
+    """Collect all non-empty Feishu operator ID tiers (``open_id``, ``user_id``, ``union_id``).
+
+    v3 Feishu plugin stores ``user_id or open_id`` in ``SessionSource.user_id`` and
+    ``union_id`` in ``SessionSource.user_id_alt``, whereas ``event.operator`` on a
+    card callback presents ``open_id`` alongside ``user_id`` / ``union_id``. Matching
+    across all tiers prevents false unauthorized rejections when ``source.user_id``
+    is a tenant ``user_id`` (e.g. ``ce8666a5``) rather than ``ou_xxx``.
+    """
+    operator = getattr(event, "operator", None)
+    if operator is None:
+        return set()
+    return {
+        s
+        for attr in ("open_id", "user_id", "union_id")
+        if (s := str(getattr(operator, attr, "") or "").strip())
+    }
+
+
+def source_owner_ids(source: Any, *extra_ids: Any) -> set[str]:
+    """Collect all non-empty owner ID tiers from a ``SessionSource`` (or dict) + extras."""
+    ids: set[str] = set()
+    if isinstance(source, dict):
+        candidates = (source.get("user_id"), source.get("user_id_alt"), *extra_ids)
+    elif source is not None:
+        candidates = (
+            getattr(source, "user_id", None),
+            getattr(source, "user_id_alt", None),
+            *extra_ids,
+        )
+    else:
+        candidates = extra_ids
+    for item in candidates:
+        s = str(item or "").strip()
+        if s:
+            ids.add(s)
+    return ids
+
+
+def pick_feishu_open_id(*candidates: Any) -> str:
+    """Return the first candidate formatted as a Feishu ``open_id`` (``ou_...``), else ``""``."""
+    for item in candidates:
+        s = str(item or "").strip()
+        if s.startswith("ou_"):
+            return s
+    return ""
+
+
 async def resolve_sender_name(
     adapter: Any,
     sender_id: Optional[str],

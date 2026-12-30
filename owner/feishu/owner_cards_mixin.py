@@ -83,6 +83,29 @@ class OwnerCardsMixin:
             logger.debug("[owner] approval explainer hook skipped", exc_info=True)
         return await super()._send_exec_approval_prompt(prompt)
 
+    async def _send_interactive_card(
+        self,
+        chat_id: str,
+        card: dict[str, Any],
+        metadata: Optional[dict[str, Any]],
+        failure_message: str,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Any:
+        """C05：插件原生交互卡（审批 / update / slash_confirm / multi_select clarify / choice_picker）
+        直接走 ``_send_interactive_card -> _feishu_send_with_retry``，不经过 ``owner.send_card``；
+        在 ``send_only`` 子容器发送前补打 ``hermes_profile`` 标签，使点击回调能由 Hub 转发回本容器。
+        """
+        try:
+            from owner.feishu.card_sender import _maybe_tag_card_profile
+
+            _maybe_tag_card_profile(self, card)
+        except Exception:
+            logger.debug("[Feishu] owner _send_interactive_card profile tag skipped", exc_info=True)
+        return await super()._send_interactive_card(
+            chat_id, card, metadata, failure_message, *args, **kwargs
+        )
+
     def _handle_approval_card_action(
         self, *, event: Any, action_value: dict[str, Any], loop: Any
     ) -> Any:
@@ -931,7 +954,17 @@ class OwnerCardsMixin:
             return None
 
         chat_name = "Feishu DM" if is_dm else src_chat_id
-        if not is_dm:
+        if is_dm:
+            chat_cache = getattr(self, "_chat_info_cache", None)
+            if isinstance(chat_cache, dict) and src_chat_id.startswith("oc_") and src_chat_id not in chat_cache:
+                chat_cache[src_chat_id] = {
+                    "chat_id": src_chat_id,
+                    "name": chat_name,
+                    "type": "dm",
+                    "raw_type": "private",
+                    "raw_mode": "p2p",
+                }
+        else:
             try:
                 info = await self.get_chat_info(src_chat_id)
                 chat_name = info.get("name") or src_chat_id

@@ -198,12 +198,23 @@ async def try_send_resume_card_list(
         for s in pickable[:10]
     ]
 
-    # send_card_via_rest needs chat_type + open_id to compute receive_id_type
+    # send_card_via_rest needs chat_type (+ real ou_* open_id when available; in v3
+    # source.user_id may be tenant user_id while source.chat_id is oc_*, which
+    # _resolve_receive_target handles safely by prefix).
+    from owner.feishu.sender_name_helpers import pick_feishu_open_id
+
     event_meta = getattr(event, "metadata", None)
     metadata = dict(event_meta) if event_meta is not None else {}
     metadata["chat_type"] = source.chat_type
-    # SessionSource.user_id holds the Feishu open_id (see _resolve_sender_profile)
-    if source.user_id:
+    real_open_id = pick_feishu_open_id(
+        metadata.get("open_id"),
+        metadata.get("sender_open_id"),
+        source.user_id,
+        source.user_id_alt,
+    )
+    if real_open_id:
+        metadata["open_id"] = real_open_id
+    elif source.user_id:
         metadata["open_id"] = source.user_id
     elif source.user_id_alt:
         metadata["open_id"] = source.user_id_alt
@@ -478,12 +489,19 @@ def handle_resume_card_action(
 
     # [owner] Clicker must be the card owner. Resume switches session state
     # (unlike approval cards, where the frozen card already shows who approved).
+    # v3 SessionSource.user_id may be tenant user_id while user_id_alt is union_id,
+    # so match across all Feishu operator ID tiers (open_id / user_id / union_id).
+    from owner.feishu.sender_name_helpers import event_operator_ids, source_owner_ids
+
     operator = getattr(event, "operator", None)
     operator_id = str(getattr(operator, "open_id", "") or "")
-    if operator_id and operator_id != source.user_id:
+    operator_ids = event_operator_ids(event)
+    owner_ids = source_owner_ids(source, source_dict.get("user_id"), source_dict.get("user_id_alt"))
+    if operator_ids and (not owner_ids or not (operator_ids & owner_ids)):
         logger.warning(
-            "[owner] resume card action rejected: operator %s != source user %s",
-            operator_id, source.user_id,
+            "[owner] resume card action rejected: operator %s not in source owner %s",
+            sorted(operator_ids),
+            sorted(owner_ids),
         )
         return adapter._card_response(
             build_failed_card(

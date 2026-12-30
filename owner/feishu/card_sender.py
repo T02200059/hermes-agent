@@ -46,9 +46,17 @@ def _resolve_receive_target(chat_id: str, metadata: Optional[dict[str, Any]] = N
     is_dm = raw_chat_type.strip().lower() in ("p2p", "dm")
 
     if is_dm:
-        open_id = (metadata or {}).get("open_id") or (metadata or {}).get("sender_open_id")
-        if open_id:
+        open_id = str(
+            (metadata or {}).get("open_id") or (metadata or {}).get("sender_open_id") or ""
+        ).strip()
+        if open_id.startswith("ou_"):
             return open_id, "open_id"
+        if chat_id.startswith("oc_"):
+            return chat_id, "chat_id"
+        if open_id.startswith("on_"):
+            return open_id, "union_id"
+        if open_id:
+            return open_id, "user_id"
         logger.warning(
             "DM metadata missing open_id; falling back to chat_id (will likely 230001). "
             "chat_id=%r metadata_keys=%s",

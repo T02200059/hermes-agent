@@ -229,11 +229,22 @@ def try_degenerate_card_bridge(runner: Any, ctx: Any, event_type: str, message: 
 
         card = build_degenerate_card(str(message), payload, session_key=session_key, source_dict=source_dict)
         metadata = dict(getattr(ctx, "_status_thread_metadata", None) or {})
-        # send_card_via_rest 依赖 chat_type/open_id 解析 receive_id（resume 卡同法）
+        # send_card_via_rest 依赖 chat_type/open_id 解析 receive_id（v3 兼容租户 user_id + oc_* chat_id）
+        from owner.feishu.sender_name_helpers import pick_feishu_open_id
+
         chat_type = getattr(ctx.source, "chat_type", None)
         if chat_type:
             metadata["chat_type"] = chat_type
-        open_id = getattr(ctx.source, "user_id", None) or getattr(ctx.source, "user_id_alt", None)
+        open_id = (
+            pick_feishu_open_id(
+                metadata.get("open_id"),
+                metadata.get("sender_open_id"),
+                getattr(ctx.source, "user_id", None),
+                getattr(ctx.source, "user_id_alt", None),
+            )
+            or getattr(ctx.source, "user_id", None)
+            or getattr(ctx.source, "user_id_alt", None)
+        )
         if open_id:
             metadata["open_id"] = open_id
 
@@ -320,13 +331,18 @@ def handle_degenerate_card_action(
             build_failed_card("missing_source", model=model, detail=f"无法还原会话来源：{exc}")
         )
 
-    # [owner] IDOR 防护：重试会回绕会话状态，clicker 必须是卡片归属者
+    # [owner] IDOR 防护：重试会回绕会话状态，clicker 必须是卡片归属者（兼容 v3 三层飞书 ID）
+    from owner.feishu.sender_name_helpers import event_operator_ids, source_owner_ids
+
     operator = getattr(event, "operator", None)
     operator_id = str(getattr(operator, "open_id", "") or "")
-    if operator_id and operator_id != source.user_id:
+    operator_ids = event_operator_ids(event)
+    owner_ids = source_owner_ids(source, source_dict.get("user_id"), source_dict.get("user_id_alt"))
+    if operator_ids and (not owner_ids or not (operator_ids & owner_ids)):
         logger.warning(
-            "[owner] degenerate card action rejected: operator %s != source user %s",
-            operator_id, source.user_id,
+            "[owner] degenerate card action rejected: operator %s not in source owner %s",
+            sorted(operator_ids),
+            sorted(owner_ids),
         )
         return adapter._card_response(build_failed_card("unauthorized", model=model))
 
@@ -399,9 +415,13 @@ def _submit_switch_model(adapter: Any, loop: Any, source: Any, *, model: str, us
                 )
                 return
             from owner.feishu.model_picker import send_model_picker_card
+            from owner.feishu.sender_name_helpers import pick_feishu_open_id
 
             metadata = {"chat_type": source.chat_type}
-            if source.user_id:
+            real_open_id = pick_feishu_open_id(source.user_id, source.user_id_alt)
+            if real_open_id:
+                metadata["open_id"] = real_open_id
+            elif source.user_id:
                 metadata["open_id"] = source.user_id
             elif source.user_id_alt:
                 metadata["open_id"] = source.user_id_alt

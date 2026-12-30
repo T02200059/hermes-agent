@@ -790,8 +790,8 @@ async def _notify_forward_failure(
         pass
 
 
-def _lark_response_classes() -> tuple[Any, Any]:
-    """Return ``(P2CardActionTriggerResponse, CallBackCard)`` or ``(None, None)``.
+def _lark_response_classes() -> tuple[Any, Any, Any]:
+    """Return ``(P2CardActionTriggerResponse, CallBackCard, CallBackToast)`` or Nones.
 
     Imported from the submodule (not the top-level ``lark_oapi`` module, which
     does not export them on lark-oapi 1.5.x).
@@ -799,22 +799,29 @@ def _lark_response_classes() -> tuple[Any, Any]:
     try:
         from lark_oapi.event.callback.model.p2_card_action_trigger import (
             CallBackCard,
+            CallBackToast,
             P2CardActionTriggerResponse,
         )
 
-        return P2CardActionTriggerResponse, CallBackCard
+        return P2CardActionTriggerResponse, CallBackCard, CallBackToast
     except Exception:
-        return None, None
+        return None, None, None
 
 
-def _build_card_response(card_data: Optional[dict[str, Any]]) -> Any:
-    """Build a ``P2CardActionTriggerResponse``, inline-updating the card if given.
+def _build_card_response(
+    card_data: Optional[dict[str, Any]],
+    *,
+    toast_data: Optional[dict[str, Any]] = None,
+) -> Any:
+    """Build a ``P2CardActionTriggerResponse``, inline-updating the card / toast if given.
 
     ``card_data`` is the raw Feishu card JSON the sub-profile computed for the
     resolved state. Returning it as ``CallBackCard(type="raw")`` lets the main
-    gateway relay the sub-profile's card update over the WebSocket it owns.
+    gateway relay the sub-profile's card update over the WebSocket it owns;
+    ``toast_data`` relays toast-only feedback (already-handled / unauthorized /
+    expired notices) without mutating shared cards.
     """
-    response_cls, callback_cls = _lark_response_classes()
+    response_cls, callback_cls, toast_cls = _lark_response_classes()
     if response_cls is None:
         return None
     resp = response_cls()
@@ -823,6 +830,11 @@ def _build_card_response(card_data: Optional[dict[str, Any]]) -> Any:
         cb.type = "raw"
         cb.data = card_data
         resp.card = cb
+    if isinstance(toast_data, dict) and toast_data.get("content") and toast_cls is not None:
+        tb = toast_cls()
+        tb.type = str(toast_data.get("type") or "info")
+        tb.content = str(toast_data["content"])
+        resp.toast = tb
     return resp
 
 
@@ -847,8 +859,8 @@ def _forward_card_action_sync(
 
     Runs in the Feishu SDK callback thread (synchronous context), so uses
     ``urllib`` rather than ``aiohttp``. The sub-profile resolves the click and
-    returns ``{"card": <json|null>}``; we wrap that card into the
-    ``P2CardActionTriggerResponse`` so the card updates inline for all clients
+    returns ``{"card": <json|null>, "toast": <json|optional>}``; we wrap that
+    into ``P2CardActionTriggerResponse`` so the card/toast updates inline
     (the main gateway owns the only WebSocket). On any failure the user sees an
     explicit "sub-gateway unavailable" card — never a silent drop.
     """
@@ -864,7 +876,9 @@ def _forward_card_action_sync(
         TARGET_PROFILE_KEY: profile_name,
         "open_id": str(getattr(operator, "open_id", "") or ""),
         "user_id": str(getattr(operator, "user_id", "") or ""),
+        "union_id": str(getattr(operator, "union_id", "") or ""),
         "chat_id": str(getattr(context, "open_chat_id", "") or ""),
+        "open_message_id": str(getattr(context, "open_message_id", "") or ""),
     }
     url = endpoint.rstrip("/") + "/v1/feishu/card-actions"
     try:
@@ -903,19 +917,29 @@ def _forward_card_action_sync(
         return _build_error_card_response(profile_name)
 
     card_data: Optional[dict[str, Any]] = None
+    toast_data: Optional[dict[str, Any]] = None
     if raw:
         try:
             body = json.loads(raw.decode("utf-8"))
-            if isinstance(body, dict) and isinstance(body.get("card"), dict):
-                card_data = body["card"]
+            if isinstance(body, dict):
+                if isinstance(body.get("card"), dict):
+                    card_data = body["card"]
+                if isinstance(body.get("toast"), dict) and body["toast"].get("content"):
+                    toast_data = body["toast"]
         except Exception:
             card_data = None
+            toast_data = None
+    suffix = (
+        " (card updated)"
+        if card_data
+        else (" (toast)" if toast_data else "")
+    )
     logger.info(
         "[Feishu] Routed card action to profile '%s'%s",
         profile_name,
-        " (card updated)" if card_data else "",
+        suffix,
     )
-    return _build_card_response(card_data)
+    return _build_card_response(card_data, toast_data=toast_data)
 
 
 # ---------------------------------------------------------------------------
@@ -1084,38 +1108,37 @@ def send_only_gate_rejection(
     )
 
 
-def handle_card_action_request(
+def handle_card_action_payload(
     adapter: Any, body: dict[str, Any]
-) -> Optional[dict[str, Any]]:
-    """Replay a main-gateway-forwarded card action inside this sub-profile.
+) -> dict[str, Any]:
+    """Replay a Hub-forwarded card action and return ``{"card": ..., "toast": ...}``.
 
-    Called by the thin ``/v1/feishu/card-actions`` glue in
-    ``gateway/platforms/api_server.py``. Reconstructs the minimal lark-event
-    shape the per-type handlers read, dispatches through the shared
-    ``_dispatch_card_action`` (profile routing disabled — the click was already
-    routed here and the ``hermes_profile`` tag stripped), then returns the
-    resolved card JSON for the main gateway to relay inline.
-
-    The returned card is re-tagged with this profile via
-    ``_maybe_tag_card_profile`` so that *updated* cards which still carry buttons
-    (recall expand/collapse, diff expand/collapse/full) keep routing their next
-    click back here — those cards are returned over HTTP and never pass through
-    the ``send_card`` choke point where the initial tagging happens.
-
-    Returns the resolved card dict, or ``None`` for a no-update acknowledgement.
+    Preserves ``union_id``, ``open_message_id`` (used by ``steer_card`` queue morphing),
+    and ``response.toast`` (used by duplicate-click, unauthorized-operator, and expired
+    card notices) across the HTTP doorway while re-tagging any returned card buttons
+    with ``hermes_profile``.
     """
     from types import SimpleNamespace
 
     action_value = body.get("action_value") or {}
     if not isinstance(action_value, dict):
-        return None
+        return {"card": None}
+    form_value = action_value.get("form_value")
     event = SimpleNamespace(
-        action=SimpleNamespace(value=action_value, tag="button"),
+        action=SimpleNamespace(
+            value=action_value,
+            tag="button",
+            form_value=form_value if isinstance(form_value, dict) else None,
+        ),
         operator=SimpleNamespace(
             open_id=str(body.get("open_id") or "").strip(),
             user_id=str(body.get("user_id") or "").strip(),
+            union_id=str(body.get("union_id") or "").strip(),
         ),
-        context=SimpleNamespace(open_chat_id=str(body.get("chat_id") or "").strip()),
+        context=SimpleNamespace(
+            open_chat_id=str(body.get("chat_id") or "").strip(),
+            open_message_id=str(body.get("open_message_id") or "").strip(),
+        ),
         token="",
     )
     response = adapter._dispatch_card_action(
@@ -1127,12 +1150,34 @@ def handle_card_action_request(
     )
     card_obj = getattr(response, "card", None)
     card_data = getattr(card_obj, "data", None) if card_obj is not None else None
+    resolved_card: Optional[dict[str, Any]] = None
     if isinstance(card_data, dict):
         from owner.feishu.card_sender import _maybe_tag_card_profile
 
         _maybe_tag_card_profile(adapter, card_data)
-        return card_data
-    return None
+        resolved_card = card_data
+
+    out: dict[str, Any] = {"card": resolved_card}
+    toast_obj = getattr(response, "toast", None)
+    toast_content = str(getattr(toast_obj, "content", "") or "").strip() if toast_obj is not None else ""
+    if toast_content:
+        out["toast"] = {
+            "type": str(getattr(toast_obj, "type", "") or "info").strip() or "info",
+            "content": toast_content,
+        }
+    return out
+
+
+def handle_card_action_request(
+    adapter: Any, body: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """Replay a main-gateway-forwarded card action inside this sub-profile.
+
+    Compat wrapper returning only the resolved card dict (or ``None``). The HTTP
+    doorway prefers ``handle_card_action_payload`` so ``toast`` responses are
+    also relayed back to the main gateway.
+    """
+    return handle_card_action_payload(adapter, body).get("card")
 
 
 async def try_route_bot_menu_command(
