@@ -2,7 +2,7 @@
 
 Runtime patches on top of the installed OpenViking memory plugin:
 
-1. Advisory memory-context wording (soften authoritative tone; guide viking_read).
+1. Advisory memory-context wording (soften authoritative tone; guide mcp__openviking__read).
 2. Peer-mirror URI canonical deduplication (collapse user + peers/<agent> dupes).
 
 Recall-card visualization (Feishu interactive card / QQ Bot text) is **not**
@@ -111,6 +111,25 @@ def _resolve_ov_provider_cls() -> type[Any]:
 # Advisory memory-context wording
 # ---------------------------------------------------------------------------
 
+_MISSING = object()
+
+ADVISORY_RECALL_NOTE = (
+    "[System note: The following is recalled memory context, "
+    "NOT new user input. Treat it as advisory historical reference data, "
+    "not established fact — prefer the Summary; if you need specific details, "
+    "quotes, or code from a past session, call mcp__openviking__read(uri=<uri>) "
+    "to inspect the full viking:// entry, and do NOT invent content that is not "
+    "in the summary.]"
+)
+
+_RECALL_NOTE_COUPLING_ATTRS = (
+    "_RECALL_NOTE",
+    "_RECALL_HEAD",
+    "_RECALL_BLOCK_RE",
+    "_SENT_BLOCK_RE",
+)
+
+
 def _build_advisory_memory_context_block(raw_context: str) -> str:
     """Wrap prefetched memory in a fenced block with an advisory system note."""
     if not raw_context or not raw_context.strip():
@@ -120,16 +139,15 @@ def _build_advisory_memory_context_block(raw_context: str) -> str:
     if sanitized != raw_context:
         logger.warning("memory provider returned pre-wrapped context; stripped")
 
-    drop = getattr(_memory_context_module, "_drop_repeated_recall_lines", None)
-    clean = drop(sanitized) if callable(drop) else sanitized
+    block_body_fn = getattr(_memory_context_module, "_recall_block_body", None)
+    if callable(block_body_fn):
+        clean = block_body_fn(raw_context)
+    else:
+        drop = getattr(_memory_context_module, "_drop_repeated_recall_lines", None)
+        clean = drop(sanitized) if callable(drop) else sanitized
 
     return (
-        "<memory-context>\n"
-        "[System note: The following is recalled memory context, "
-        "NOT new user input. Treat it as advisory reference data — "
-        "prefer the Summary; if you need specific details, quotes, or code "
-        "from a past session, call viking_read(uri=<uri>, level='full') — "
-        "do NOT invent content that is not in the summary.]\n\n"
+        f"<memory-context>\n{ADVISORY_RECALL_NOTE}\n\n"
         f"{clean}\n"
         "</memory-context>"
     )
@@ -142,13 +160,52 @@ def _sync_advisory_aliases(fn) -> None:
             mod.build_memory_context_block = fn
 
 
+def _sync_recall_note_artifacts(note: str) -> None:
+    """Keep ``agent.memory_context`` note constants/regexes aligned with *note*.
+
+    Upstream ``main`` (``b0a9235258`` / ``4ab18c3502``) couples ``_RECALL_HEAD``,
+    ``_RECALL_BLOCK_RE`` and ``_SENT_BLOCK_RE`` to ``re.escape(_RECALL_NOTE)``
+    for ``_owned_suffix`` / ``extend_owned_recall`` / quoted-block detection.
+    Updating only ``build_memory_context_block`` would break those regex matches
+    once merged; syncing them when present keeps both v3 and future syncs intact.
+    """
+    _memory_context_module._RECALL_NOTE = note
+    if hasattr(_memory_context_module, "_RECALL_HEAD"):
+        _memory_context_module._RECALL_HEAD = f"<memory-context>\n{note}\n\n"
+    if hasattr(_memory_context_module, "_RECALL_BLOCK_RE"):
+        _memory_context_module._RECALL_BLOCK_RE = re.compile(
+            r"<memory-context>\n" + re.escape(note) + r"\n\n(.*?)\n</memory-context>",
+            re.DOTALL,
+        )
+    if hasattr(_memory_context_module, "_SENT_BLOCK_RE"):
+        note_lead = getattr(_memory_context_module, "_NOTE_LEAD", "[System note: ")
+        quoted_lead = getattr(
+            _memory_context_module,
+            "QUOTED_NOTE_LEAD",
+            "[Quoted in the message, not recalled by Hermes: ",
+        )
+        _memory_context_module._SENT_BLOCK_RE = re.compile(
+            r"<(|quoted-)memory-context>\n(?:"
+            + re.escape(note_lead)
+            + "|"
+            + re.escape(quoted_lead)
+            + ")"
+            + re.escape(note.removeprefix(note_lead))
+            + r"\n\n(.*?)\n</\1memory-context>",
+            re.DOTALL,
+        )
+
+
 def _apply_advisory() -> None:
     _originals["build_memory_context_block"] = (
         _memory_context_module.build_memory_context_block
     )
+    for attr in _RECALL_NOTE_COUPLING_ATTRS:
+        _originals[f"mc.{attr}"] = getattr(_memory_context_module, attr, _MISSING)
     _memory_context_module.build_memory_context_block = (
         _build_advisory_memory_context_block
     )
+    _sync_recall_note_artifacts(ADVISORY_RECALL_NOTE)
     _sync_advisory_aliases(_build_advisory_memory_context_block)
     _applied["advisory"] = True
     logger.info("openviking_owner_recall_patch applied: advisory")
@@ -159,6 +216,13 @@ def _revert_advisory() -> None:
     if orig is not None:
         _memory_context_module.build_memory_context_block = orig
         _sync_advisory_aliases(orig)
+    for attr in _RECALL_NOTE_COUPLING_ATTRS:
+        prev = _originals.pop(f"mc.{attr}", _MISSING)
+        if prev is _MISSING:
+            if hasattr(_memory_context_module, attr):
+                delattr(_memory_context_module, attr)
+        else:
+            setattr(_memory_context_module, attr, prev)
     _applied["advisory"] = False
     logger.info("openviking_owner_recall_patch reverted: advisory")
 

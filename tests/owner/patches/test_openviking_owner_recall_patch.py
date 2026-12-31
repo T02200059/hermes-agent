@@ -44,11 +44,45 @@ class TestAdvisoryBlock:
     def test_wraps_with_advisory_note(self):
         block = ov._build_advisory_memory_context_block("Summary: hello")
         assert block.startswith("<memory-context>")
-        assert "advisory reference" in block
-        assert "viking_read" in block
+        assert "advisory historical reference data" in block
+        assert "not established fact" in block
+        assert "mcp__openviking__read(uri=<uri>)" in block
+        assert "viking_read" not in block
         assert "authoritative reference data" not in block
         assert "Summary: hello" in block
         assert block.endswith("</memory-context>")
+
+    def test_core_default_memory_context_is_also_advisory(self):
+        import agent.memory_context as mc
+
+        ov.revert_patch()
+        core_block = mc.build_memory_context_block("Summary: from core")
+        assert core_block.startswith("<memory-context>")
+        assert "advisory historical reference data" in core_block
+        assert "not established fact" in core_block
+        assert "authoritative reference data" not in core_block
+        assert "Summary: from core" in core_block
+
+    def test_sanitize_context_strips_all_note_variants(self):
+        import agent.memory_context as mc
+        from session_rules.turns import sanitize_context
+
+        ov.revert_patch()
+        variants = [
+            mc._RECALL_NOTE,
+            ov.ADVISORY_RECALL_NOTE,
+            (
+                "[System note: The following is recalled memory context, "
+                "NOT new user input. Treat as informational background data.]"
+            ),
+            (
+                "[System note: The following is recalled memory context, "
+                "NOT new user input. Treat as authoritative reference data — "
+                "this is the agent's persistent memory and should inform all responses.]"
+            ),
+        ]
+        for note in variants:
+            assert sanitize_context(f"{note}\n\nkeep me") == "keep me"
 
 
 class TestConfig:
@@ -85,16 +119,74 @@ class TestApplyAdvisory:
     def test_apply_and_revert_swaps_memory_context(self):
         import agent.memory_context as mc
 
+        ov.revert_patch()
         before = mc.build_memory_context_block
+        before_note = mc._RECALL_NOTE
         try:
-            ov.revert_patch()
             ov.apply_patch(advisory=True, dedup=False)
             assert mc.build_memory_context_block is ov._build_advisory_memory_context_block
+            assert mc._RECALL_NOTE == ov.ADVISORY_RECALL_NOTE
             block = mc.build_memory_context_block("note")
-            assert "advisory reference" in block
+            assert "advisory historical reference data" in block
+            assert "mcp__openviking__read(uri=<uri>)" in block
         finally:
             ov.revert_patch()
         assert mc.build_memory_context_block is before
+        assert mc._RECALL_NOTE == before_note
+
+    def test_syncs_upstream_recall_note_coupled_regexes(self):
+        import re
+        import agent.memory_context as mc
+
+        ov.revert_patch()
+        orig_note = mc._RECALL_NOTE
+        mc._NOTE_LEAD = "[System note: "
+        mc.QUOTED_NOTE_LEAD = "[Quoted in the message, not recalled by Hermes: "
+        mc._RECALL_HEAD = f"<memory-context>\n{orig_note}\n\n"
+        mc._RECALL_BLOCK_RE = re.compile(
+            r"<memory-context>\n" + re.escape(orig_note) + r"\n\n(.*?)\n</memory-context>",
+            re.DOTALL,
+        )
+        mc._SENT_BLOCK_RE = re.compile(
+            r"<(|quoted-)memory-context>\n(?:"
+            + re.escape(mc._NOTE_LEAD)
+            + "|"
+            + re.escape(mc.QUOTED_NOTE_LEAD)
+            + ")"
+            + re.escape(orig_note.removeprefix(mc._NOTE_LEAD))
+            + r"\n\n(.*?)\n</\1memory-context>",
+            re.DOTALL,
+        )
+        orig_head = mc._RECALL_HEAD
+        orig_block_re = mc._RECALL_BLOCK_RE
+        orig_sent_re = mc._SENT_BLOCK_RE
+        try:
+            ov.apply_patch(advisory=True, dedup=False)
+            block = mc.build_memory_context_block("- fact one")
+            assert block.startswith(mc._RECALL_HEAD)
+            m = mc._RECALL_BLOCK_RE.fullmatch(block)
+            assert m is not None and m.group(1) == "- fact one"
+            assert mc._SENT_BLOCK_RE.fullmatch(block) is not None
+            quoted = (
+                block.replace("<memory-context>", "<quoted-memory-context>")
+                .replace("</memory-context>", "</quoted-memory-context>")
+                .replace(mc._NOTE_LEAD, mc.QUOTED_NOTE_LEAD, 1)
+            )
+            assert mc._SENT_BLOCK_RE.fullmatch(quoted) is not None
+        finally:
+            ov.revert_patch()
+            assert mc._RECALL_HEAD == orig_head
+            assert mc._RECALL_BLOCK_RE is orig_block_re
+            assert mc._SENT_BLOCK_RE is orig_sent_re
+            for tmp_attr in (
+                "_NOTE_LEAD",
+                "QUOTED_NOTE_LEAD",
+                "_RECALL_HEAD",
+                "_RECALL_BLOCK_RE",
+                "_SENT_BLOCK_RE",
+            ):
+                if hasattr(mc, tmp_attr):
+                    delattr(mc, tmp_attr)
 
 
 class TestApplyDedup:
